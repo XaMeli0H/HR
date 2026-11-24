@@ -73,7 +73,8 @@ src/app/api/files/[id]/route.ts        выдача документа посл�
 | `vacancies` | id, employerId, title, location?, headcount, salaryMinor?, salaryCurrency, defaultCommissionBps?, status (`open`/`closed`), notes? |
 | `placements` | id, candidateId, vacancyId, salaryMinor, currency, commissionBps, commissionMonths? (пусто = без срока), agreedAt, startDate?, endDate?, status (`agreed`/`working`/`ended`/`cancelled`), notes? |
 | `commissionAccruals` | id, placementId, period, baseMinor, commissionBps, amountMinor, currency, baseAmountMinor, status (`accrued`/`received`), receivedAt?; уникально (placementId, period) |
-| `expenses` | id, candidateId, category, stage?, date, amountMinor, currency, baseAmountMinor, description?, createdByUserId, createdAt |
+| `expenses` | id, candidateId, category, stage?, date, amountMinor, currency, baseAmountMinor, reimbursableBy (`none`/`worker`/`employer`, по умолчанию `none`), description?, createdByUserId, createdAt |
+| `reimbursements` | id, candidateId, payer (`worker`/`employer`), date, amountMinor, currency, baseAmountMinor, expenseId?, notes?, createdByUserId, createdAt |
 | `documents` | id, candidateId, type, title?, fileName, storedPath, mimeType, sizeBytes, issuedAt?, expiresAt?, notes?, uploadedByUserId, createdAt |
 | `deadlines` | id, candidateId?, title, dueDate, doneAt?, assignedUserId?, notes?, createdAt |
 
@@ -130,14 +131,16 @@ src/app/api/files/[id]/route.ts        выдача документа посл�
 - [ ] Реализация: списки, формы, карточка работодателя со списком его вакансий, страница вакансии (в задаче 6 там появятся трудоустроенные).
 - [ ] Общая проверка, коммит.
 
-### Task 4: Расходы на кандидата
+### Task 4: Расходы на кандидата и их возврат
 
 **Files:** `src/features/expenses/*`, `src/app/(app)/candidates/[id]/expenses/page.tsx`, `src/app/(app)/expenses/page.tsx`, сообщения `expenses`.
 
-**Consumes:** `getRates`, `toBase`, `parseMoney`. **Produces:** `addExpense(db, input, userId)` (сам считает `baseAmountMinor` по текущему курсу), `updateExpense`, `deleteExpense`, `listExpenses(db, { candidateId?, category?, from?, to? })`, `expenseTotals(db, candidateId): Promise<{ baseTotalMinor: number; byCategory: Record<string, number> }>`.
+**Consumes:** `getRates`, `toBase`, `parseMoney`. **Produces:** `addExpense(db, input, userId)` (сам считает `baseAmountMinor` по текущему курсу), `updateExpense`, `deleteExpense`, `listExpenses(db, { candidateId?, category?, from?, to? })`, `expenseTotals(db, candidateId): Promise<{ baseTotalMinor: number; byCategory: Record<string, number>; reimbursableBaseMinor: number; reimbursedBaseMinor: number; outstandingBaseMinor: number }>` (`outstanding = max(0, reimbursable − reimbursed)`), `addReimbursement(db, input, userId)` (считает `baseAmountMinor` по текущему курсу), `deleteReimbursement`, `listReimbursements(db, { candidateId?, payer?, from?, to? })`.
 
-- [ ] Тесты: при курсе EUR 19,50 расход 450,00 EUR даёт `baseAmountMinor === 877500`; расход в базовой валюте переносится без изменений; смена курса не меняет уже записанные расходы; итог по кандидату = сумме `baseAmountMinor`; фильтр по датам включает границы.
-- [ ] Реализация: вкладка «Расходы» (таблица, добавление/правка/удаление, итог в базовой валюте и по категориям), общая страница расходов с фильтрами.
+Решение владельца №10: расходы возвращаются «по-разному» — у каждого расхода отметка, кто должен вернуть (`none` — никто, `worker` — работник, `employer` — работодатель), фактические возвраты записываются отдельно.
+
+- [ ] Тесты: при курсе EUR 19,50 расход 450,00 EUR даёт `baseAmountMinor === 877500`; расход в базовой валюте переносится без изменений; смена курса не меняет уже записанные расходы; итог по кандидату = сумме `baseAmountMinor`; фильтр по датам включает границы; расход по умолчанию `reimbursableBy = 'none'`; при расходах к возврату на 1 780,00 и возврате 500,00 — `reimbursableBaseMinor === 178000`, `reimbursedBaseMinor === 50000`, `outstandingBaseMinor === 128000`; возврат больше ожидаемого не делает остаток отрицательным.
+- [ ] Реализация: вкладка «Расходы» (таблица, добавление/правка/удаление, отметка «кто возвращает», итог в базовой валюте и по категориям, блок «Возвраты»: список, добавление/удаление, остаток к возврату), общая страница расходов с фильтрами.
 - [ ] Общая проверка, коммит.
 
 ### Task 5: Документы
@@ -176,7 +179,7 @@ src/app/api/files/[id]/route.ts        выдача документа посл�
 
 **Files:** `src/features/reports/*`, `src/app/(app)/reports/**`, сообщения `reports`.
 
-**Produces:** `funnelReport(db)`, `expensesReport(db, { from?, to? })` (по категориям и по кандидатам), `commissionReport(db, { from?, to? })` (по месяцам: начислено/получено), `paybackReport(db)` → строки `{ candidateId, name, expensesBaseMinor, accruedBaseMinor, receivedBaseMinor, balanceMinor }` (`balance = received − expenses`), `employersReport(db)`, `toCsv(headers, rows): string`.
+**Produces:** `funnelReport(db)`, `expensesReport(db, { from?, to? })` (по категориям и по кандидатам), `commissionReport(db, { from?, to? })` (по месяцам: начислено/получено), `paybackReport(db)` → строки `{ candidateId, name, expensesBaseMinor, reimbursedBaseMinor, accruedBaseMinor, receivedBaseMinor, balanceMinor }` (`balance = received + reimbursed − expenses`), `employersReport(db)`, `toCsv(headers, rows): string`.
 
 - [ ] Тесты: на маленьком наборе данных суммы отчётов совпадают с посчитанными вручную; `toCsv` экранирует кавычки, запятые и переносы строк и начинается с BOM (чтобы Excel открывал кириллицу).
 - [ ] Реализация: страница отчётов с вкладками, фильтр периода, выгрузка CSV.
@@ -186,7 +189,7 @@ src/app/api/files/[id]/route.ts        выдача документа посл�
 
 **Files:** `src/test/acceptance.test.ts`, `src/db/seed.ts`, `README.md`.
 
-- [ ] Тест из анкеты «один кандидат проходит все этапы, расходы и процент считаются верно»: кандидат проходит все 9 этапов по порядку (в истории 9 записей); курсы EUR 19,50 и USD 17,80; расходы 450,00 EUR + 1 200,00 MDL + 100,00 USD → итог 11 755,00 MDL; трудоустройство 12 000,00 MDL, 10 %, срок 3 месяца → три начисления по 1 200,00, всего 3 600,00; два отмечены полученными → получено 2 400,00; в отчёте окупаемости баланс −9 355,00. Трудоустройство создаётся с явной датой выхода `startDate` до перехода на этап `working` (иначе переход запрещён правилом задачи 6), начисления генерируются с `upTo` не раньше третьего месяца.
+- [ ] Тест из анкеты «один кандидат проходит все этапы, расходы и процент считаются верно»: кандидат проходит все 9 этапов по порядку (в истории 9 записей); курсы EUR 19,50 и USD 17,80; расходы 450,00 EUR + 1 200,00 MDL + 100,00 USD → итог 11 755,00 MDL; трудоустройство 12 000,00 MDL, 10 %, срок 3 месяца → три начисления по 1 200,00, всего 3 600,00; два отмечены полученными → получено 2 400,00; расход 100,00 USD отмечен «возвращает работник», записан возврат 500,00 MDL от работника → к возврату осталось 1 280,00; в отчёте окупаемости баланс 2 400,00 + 500,00 − 11 755,00 = −8 855,00. Трудоустройство создаётся с явной датой выхода `startDate` до перехода на этап `working` (иначе переход запрещён правилом задачи 6), начисления генерируются с `upTo` не раньше третьего месяца.
 - [ ] `seed.ts`: демо-пользователь, 2 работодателя, 3 вакансии, ~8 кандидатов на разных этапах с расходами, документами и сроками.
 - [ ] `README.md`: как запустить локально. Прогон сценария руками во встроенном просмотре Outpost.
 - [ ] Общая проверка, коммит.
@@ -194,4 +197,5 @@ src/app/api/files/[id]/route.ts        выдача документа посл�
 ## После первой версии (не входит в план)
 
 - Где хранить данные и документы с учётом молдавских требований к персональным данным, и где размещать систему — отдельное исследование перед выкладкой.
+- Решение владельца №9: процент настраивается для каждого трудоустройства отдельно (процент, зарплата-основа, срок или без срока) — так и построена задача 6.
 - Напоминания наружу (почта, Telegram), роли и права, импорт из Excel.
