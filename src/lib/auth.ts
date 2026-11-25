@@ -27,7 +27,8 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const [scheme, saltHex, hashHex] = stored.split('$');
   if (scheme !== 'scrypt' || !saltHex || !hashHex) return false;
   const expected = Buffer.from(hashHex, 'hex');
-  const actual = await scryptAsync(password, Buffer.from(saltHex, 'hex'), expected.length);
+  if (expected.length !== KEY_LENGTH) return false;
+  const actual = await scryptAsync(password, Buffer.from(saltHex, 'hex'), KEY_LENGTH);
   return timingSafeEqual(actual, expected);
 }
 
@@ -56,7 +57,9 @@ export async function createSession(db: Db, userId: number): Promise<void> {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    // HR_COOKIE_SECURE=true marks the cookie Secure; set it only when the app is served over HTTPS
+    // (off by default, otherwise sign-in loops on plain-HTTP `pnpm start`).
+    secure: process.env.HR_COOKIE_SECURE === 'true',
     path: '/',
     expires: new Date(expiresAt),
   });

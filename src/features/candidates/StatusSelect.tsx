@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import { Select } from '@/components/ui';
-import { CANDIDATE_STATUSES } from '@/db/schema';
+import { CANDIDATE_STATUSES } from '@/db/enums';
 import { setStatusAction } from './actions';
 import type { CandidateStatus } from './service';
 

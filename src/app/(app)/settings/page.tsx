@@ -5,6 +5,7 @@ import { AddUserButton } from '@/features/settings/AddUserButton';
 import { BaseCurrencyForm } from '@/features/settings/BaseCurrencyForm';
 import { RateForm } from '@/features/settings/RateForm';
 import { getBaseCurrency, getRates, listUsers } from '@/features/settings/service';
+import { requireUser } from '@/lib/auth';
 import { CURRENCIES } from '@/lib/money';
 
 export async function generateMetadata() {
@@ -13,6 +14,7 @@ export async function generateMetadata() {
 }
 
 export default async function SettingsPage() {
+  await requireUser();
   const [t, format, users, base, rates] = await Promise.all([
     getTranslations('settings'),
     getFormatter(),

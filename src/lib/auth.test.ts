@@ -18,6 +18,13 @@ describe('passwords', () => {
   it('rejects a malformed stored hash', async () => {
     expect(await verifyPassword('x', 'garbage')).toBe(false);
   });
+
+  it('rejects a stored key of the wrong length instead of comparing a short key', async () => {
+    expect(await verifyPassword('any password', 'scrypt$aa$zz')).toBe(false);
+    expect(await verifyPassword('any password', 'scrypt$aa$')).toBe(false);
+    const [scheme, salt, key] = (await hashPassword('pw')).split('$');
+    expect(await verifyPassword('pw', `${scheme}$${salt}$${key.slice(0, 32)}`)).toBe(false);
+  });
 });
 
 describe('authenticate', () => {

@@ -1,6 +1,16 @@
 import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { CURRENCIES } from '@/lib/money';
 import { STAGES } from '@/lib/stages';
+import {
+  ACCRUAL_STATUSES,
+  CANDIDATE_STATUSES,
+  DOCUMENT_TYPES,
+  EXPENSE_CATEGORIES,
+  PLACEMENT_STATUSES,
+  REIMBURSABLE_BY,
+  REIMBURSEMENT_PAYERS,
+  VACANCY_STATUSES,
+} from './enums';
 
 /*
  * Conventions: ids are autoincrement integers; `*Minor` are integer minor units;
@@ -8,37 +18,7 @@ import { STAGES } from '@/lib/stages';
  * periods `YYYY-MM`; timestamps (`*At` except dates) are integer milliseconds.
  */
 
-export const CANDIDATE_STATUSES = ['active', 'rejected', 'withdrawn'] as const;
-export const VACANCY_STATUSES = ['open', 'closed'] as const;
-export const PLACEMENT_STATUSES = ['agreed', 'working', 'ended', 'cancelled'] as const;
-export const ACCRUAL_STATUSES = ['accrued', 'received'] as const;
-export const REIMBURSABLE_BY = ['none', 'worker', 'employer'] as const;
-export const REIMBURSEMENT_PAYERS = ['worker', 'employer'] as const;
-export const EXPENSE_CATEGORIES = [
-  'flight',
-  'visa',
-  'permit',
-  'housing',
-  'medical',
-  'documents',
-  'translation',
-  'transport',
-  'food',
-  'other',
-] as const;
-export const DOCUMENT_TYPES = [
-  'passport',
-  'visa',
-  'work_permit',
-  'residence_permit',
-  'contract',
-  'medical',
-  'diploma',
-  'criminal_record',
-  'insurance',
-  'photo',
-  'other',
-] as const;
+export * from './enums';
 
 const id = () => integer('id').primaryKey({ autoIncrement: true });
 const createdAt = () =>

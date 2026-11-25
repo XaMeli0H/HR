@@ -1,6 +1,13 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { Db } from '@/db';
-import { currencyRates, settings, users } from '@/db/schema';
+import {
+  commissionAccruals,
+  currencyRates,
+  expenses,
+  reimbursements,
+  settings,
+  users,
+} from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { hashPassword, normalizeLogin, userColumns, type User } from '@/lib/auth';
 import { CURRENCIES, type Currency } from '@/lib/money';
@@ -28,6 +35,13 @@ export async function getRates(db: Db): Promise<Record<Currency, number>> {
   return rates;
 }
 
+/** The rate of `currency` to the base; refuses a rate that was never entered. */
+export async function requireRate(db: Db, currency: Currency): Promise<number> {
+  const rate = (await getRates(db))[currency];
+  if (!rate) throw new AppError('settings.errors.rateNotSet');
+  return rate;
+}
+
 export async function setRate(db: Db, currency: Currency, rateMicro: number): Promise<void> {
   if (currency === (await getBaseCurrency(db))) throw new AppError('settings.errors.baseRate');
   if (!Number.isSafeInteger(rateMicro) || rateMicro <= 0) {
@@ -39,9 +53,22 @@ export async function setRate(db: Db, currency: Currency, rateMicro: number): Pr
     .onConflictDoUpdate({ target: currencyRates.currency, set: { rateMicro } });
 }
 
-/** Switching the base invalidates all stored rates, which referred to the old base. */
+/** True once any amount has been converted to the base currency and stored. */
+async function hasBaseAmounts(db: Db): Promise<boolean> {
+  const [row] = await db.all<{ used: number }>(sql`
+    SELECT EXISTS (SELECT 1 FROM ${expenses})
+        OR EXISTS (SELECT 1 FROM ${reimbursements})
+        OR EXISTS (SELECT 1 FROM ${commissionAccruals}) AS used`);
+  return row.used === 1;
+}
+
+/**
+ * Switching the base invalidates all stored rates, which referred to the old
+ * base; refused once stored base amounts exist, as they would silently change meaning.
+ */
 export async function setBaseCurrency(db: Db, currency: Currency): Promise<void> {
   if (currency === (await getBaseCurrency(db))) return;
+  if (await hasBaseAmounts(db)) throw new AppError('settings.errors.baseCurrencyInUse');
   await db.batch([
     db
       .insert(settings)
@@ -76,5 +103,23 @@ export async function createUser(
     .insert(users)
     .values({ login, name: input.name.trim(), passwordHash: await hashPassword(input.password) })
     .returning(userColumns);
+  return user;
+}
+
+/**
+ * Creates the very first user. The insert only happens while the users table
+ * is empty (one atomic statement), so concurrent setups cannot both succeed.
+ */
+export async function createFirstUser(
+  db: Db,
+  input: { login: string; name: string; password: string },
+): Promise<User> {
+  const passwordHash = await hashPassword(input.password);
+  const [user] = await db.all<User>(sql`
+    INSERT INTO ${users} (login, name, passwordHash, createdAt)
+    SELECT ${normalizeLogin(input.login)}, ${input.name.trim()}, ${passwordHash}, ${Date.now()}
+    WHERE NOT EXISTS (SELECT 1 FROM ${users})
+    RETURNING id, login, name`);
+  if (!user) throw new AppError('auth.errors.alreadySetUp');
   return user;
 }
