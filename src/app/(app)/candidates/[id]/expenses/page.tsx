@@ -75,7 +75,7 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
                   {amountCell(e)}
                   <Td className="text-muted">{t(`expenses.reimbursableBy.${e.reimbursableBy}`)}</Td>
                   <Td className="text-muted">{e.description}</Td>
-                  <Td>
+                  <Td actions>
                     <div className="flex items-start justify-end gap-1">
                       <ExpenseFormButton
                         candidateId={candidate.id}
@@ -151,7 +151,7 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
                     {r.expenseId ? (labels.get(r.expenseId) ?? t('expenses.noExpense')) : t('expenses.noExpense')}
                   </Td>
                   <Td className="text-muted">{r.notes}</Td>
-                  <Td>
+                  <Td actions>
                     <div className="flex justify-end">
                       <DeleteRecordButton kind="reimbursement" id={r.id} />
                     </div>

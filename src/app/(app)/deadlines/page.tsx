@@ -77,7 +77,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
                     )}
                   </Td>
                   <Td className="text-muted">{d.assignedUserName ?? t('noAssignee')}</Td>
-                  <Td>
+                  <Td actions>
                     <div className="flex justify-end">
                       <DeadlineRowActions id={d.id} done />
                     </div>

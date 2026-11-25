@@ -33,7 +33,7 @@ export default async function FunnelPage() {
       <PageHeader title={t('candidates.funnel.title')} description={t('candidates.funnel.description')} />
       <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-4 md:-mx-6 md:px-6">
         {columns.map(({ stage, items }) => (
-          <section key={stage} className="bg-surface flex w-64 shrink-0 flex-col rounded-lg border">
+          <section key={stage} className="bg-surface flex w-56 shrink-0 flex-col rounded-lg border">
             <header className="flex items-center justify-between gap-2 border-b px-3 py-2">
               <h2 className="text-sm font-semibold">{t(`stages.${stage}`)}</h2>
               <span className="text-muted text-xs">{items.length}</span>
@@ -42,8 +42,11 @@ export default async function FunnelPage() {
               {items.length === 0 && <li className="text-muted px-1 py-2 text-sm">{t('candidates.funnel.empty')}</li>}
               {items.map((c) => (
                 <li key={c.id} className="bg-bg flex flex-col gap-2 rounded-md border p-2.5">
-                  <div>
-                    <Link href={`/candidates/${c.id}`} className="hover:text-accent text-sm font-medium">
+                  <div className="min-w-0">
+                    <Link
+                      href={`/candidates/${c.id}`}
+                      className="hover:text-accent line-clamp-2 text-sm font-medium break-words"
+                    >
                       {c.firstName} {c.lastName}
                     </Link>
                     <p className="text-muted text-xs">

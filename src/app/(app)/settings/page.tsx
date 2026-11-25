@@ -52,7 +52,7 @@ export default async function SettingsPage() {
                       <Badge>{t('users.deactivated')}</Badge>
                     )}
                   </Td>
-                  <Td className="text-right">
+                  <Td actions>
                     <UserRowActions
                       id={user.id}
                       name={user.name}

@@ -72,14 +72,15 @@ export default async function DashboardPage() {
           </Link>
         </Card>
         <Card title={t('commission.title', { month: monthLabel })}>
-          <dl className="grid grid-cols-2 gap-4">
-            <div>
+          {/* Side by side while both fit, otherwise one under the other (large scale, narrow card). */}
+          <dl className="flex flex-wrap gap-x-8 gap-y-4">
+            <div className="min-w-0">
               <dt className="text-muted text-xs">{t('commission.accrued')}</dt>
-              <dd className="text-2xl font-semibold">{money(commission.accruedBaseMinor)}</dd>
+              <dd className="text-2xl font-semibold whitespace-nowrap">{money(commission.accruedBaseMinor)}</dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className="text-muted text-xs">{t('commission.received')}</dt>
-              <dd className="text-2xl font-semibold">{money(commission.receivedBaseMinor)}</dd>
+              <dd className="text-2xl font-semibold whitespace-nowrap">{money(commission.receivedBaseMinor)}</dd>
             </div>
           </dl>
           <Link href="/commission" className="text-accent mt-2 inline-block text-sm hover:underline">

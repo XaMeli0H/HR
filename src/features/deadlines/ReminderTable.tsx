@@ -89,7 +89,7 @@ export function ReminderTable({ reminders, showCandidate = true, actions = true 
                 <Badge tone={r.source === 'manual' ? 'neutral' : 'accent'}>{t(`deadlines.sources.${r.source}`)}</Badge>
               </Td>
               {actions && (
-                <Td>
+                <Td actions>
                   <div className="flex justify-end">{r.source === 'manual' && <DeadlineRowActions id={r.id} />}</div>
                 </Td>
               )}

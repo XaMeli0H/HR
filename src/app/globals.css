@@ -67,3 +67,28 @@
     outline-offset: 2px;
   }
 }
+
+@layer components {
+  /*
+   * Horizontal scroll box of a table. The "local" gradients cover the shadows
+   * while that edge is reached; the "scroll" shadows stay at the box edges, so a
+   * shade appears exactly on the side where more columns are hidden.
+   */
+  .table-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    background:
+      linear-gradient(to right, var(--bg) 30%, transparent) left center / 2rem 100% no-repeat local,
+      linear-gradient(to left, var(--bg) 30%, transparent) right center / 2rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, color-mix(in oklab, var(--fg) 22%, transparent), transparent)
+        left center / 0.75rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, color-mix(in oklab, var(--fg) 22%, transparent), transparent)
+        right center / 0.75rem 100% no-repeat scroll;
+  }
+
+  .table-scroll:focus-visible {
+    outline-offset: 0.125rem;
+  }
+}

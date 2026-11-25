@@ -72,7 +72,7 @@ export default async function CandidateDocumentsPage({ params }: PageProps<'/can
                 <Td>{status(documentStatus(d.expiresAt, todayDate))}</Td>
                 <Td className="text-muted text-right whitespace-nowrap">{size(d.sizeBytes)}</Td>
                 <Td className="text-muted">{d.uploadedByName}</Td>
-                <Td>
+                <Td actions>
                   <div className="flex justify-end">
                     <DeleteDocumentButton id={d.id} fileName={d.fileName} />
                   </div>

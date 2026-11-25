@@ -63,7 +63,7 @@ export function AccrualTable({ rows, baseCurrency, today, showCandidate }: Props
               <Badge tone={r.status === 'received' ? 'success' : 'warning'}>{t(`statuses.${r.status}`)}</Badge>
             </Td>
             <Td className="text-muted whitespace-nowrap">{r.receivedAt ?? t('notSet')}</Td>
-            <Td>
+            <Td actions>
               <AccrualActions accrual={r} today={today} />
             </Td>
           </tr>
