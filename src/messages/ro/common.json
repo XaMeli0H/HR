@@ -1,0 +1,20 @@
+{
+  "appName": "HRmanager",
+  "actions": {
+    "save": "Salvează",
+    "cancel": "Anulează",
+    "add": "Adaugă",
+    "confirm": "Confirmă",
+    "close": "Închide"
+  },
+  "errors": {
+    "unauthorized": "Autentificați-vă pentru a continua",
+    "invalid": "Verificați datele introduse",
+    "required": "Câmp obligatoriu",
+    "unknown": "Ceva nu a mers bine. Încercați din nou"
+  },
+  "saved": "Salvat",
+  "confirmTitle": "Sunteți sigur?",
+  "amount": "Sumă",
+  "currency": "Valută"
+}

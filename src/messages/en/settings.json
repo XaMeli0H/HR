@@ -1,0 +1,25 @@
+{
+  "title": "Settings",
+  "users": {
+    "title": "Employees",
+    "add": "Add employee",
+    "name": "Name",
+    "login": "Login",
+    "password": "Password",
+    "createdAt": "Added"
+  },
+  "currency": {
+    "title": "Currencies",
+    "base": "Base currency",
+    "baseHint": "All totals are calculated in the base currency. After changing it, rates must be entered again.",
+    "baseConfirm": "Change the base currency? Entered rates will be reset.",
+    "rates": "Exchange rates",
+    "rateLabel": "1 {currency} = ? {base}",
+    "notSet": "Rate not set"
+  },
+  "errors": {
+    "loginTaken": "This login is already taken",
+    "baseRate": "The base currency rate is always 1",
+    "rateInvalid": "Enter a rate above zero with at most 6 decimal places"
+  }
+}

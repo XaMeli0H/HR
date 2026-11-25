@@ -1,0 +1,25 @@
+{
+  "title": "Setări",
+  "users": {
+    "title": "Angajați",
+    "add": "Adaugă angajat",
+    "name": "Nume",
+    "login": "Utilizator",
+    "password": "Parolă",
+    "createdAt": "Adăugat"
+  },
+  "currency": {
+    "title": "Valute",
+    "base": "Valuta de bază",
+    "baseHint": "Toate totalurile se calculează în valuta de bază. După schimbarea ei, cursurile trebuie introduse din nou.",
+    "baseConfirm": "Schimbați valuta de bază? Cursurile introduse vor fi resetate.",
+    "rates": "Cursuri",
+    "rateLabel": "1 {currency} = ? {base}",
+    "notSet": "Cursul nu este setat"
+  },
+  "errors": {
+    "loginTaken": "Acest utilizator este deja folosit",
+    "baseRate": "Cursul valutei de bază este întotdeauna 1",
+    "rateInvalid": "Introduceți un curs mai mare decât zero, cu cel mult 6 zecimale"
+  }
+}

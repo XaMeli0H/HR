@@ -1,0 +1,22 @@
+{
+  "menu": "Меню",
+  "dashboard": "Главная",
+  "funnel": "Воронка",
+  "candidates": "Кандидаты",
+  "employers": "Работодатели",
+  "vacancies": "Вакансии",
+  "expenses": "Расходы",
+  "commission": "Процент",
+  "deadlines": "Сроки",
+  "reports": "Отчёты",
+  "settings": "Настройки",
+  "theme": {
+    "label": "Тема",
+    "light": "Светлая",
+    "dark": "Тёмная",
+    "system": "Как в системе"
+  },
+  "scale": "Масштаб",
+  "language": "Язык",
+  "signOut": "Выйти"
+}

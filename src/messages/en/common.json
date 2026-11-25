@@ -1,0 +1,20 @@
+{
+  "appName": "HRmanager",
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "add": "Add",
+    "confirm": "Confirm",
+    "close": "Close"
+  },
+  "errors": {
+    "unauthorized": "Sign in to continue",
+    "invalid": "Please check the entered data",
+    "required": "Required field",
+    "unknown": "Something went wrong. Please try again"
+  },
+  "saved": "Saved",
+  "confirmTitle": "Are you sure?",
+  "amount": "Amount",
+  "currency": "Currency"
+}

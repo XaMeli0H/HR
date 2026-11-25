@@ -1,0 +1,90 @@
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { and, eq, gt } from 'drizzle-orm';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { cache } from 'react';
+import { db as appDb, type Db } from '@/db';
+import { sessions, users } from '@/db/schema';
+import { SESSION_COOKIE } from './auth-cookie';
+
+export type User = { id: number; login: string; name: string };
+
+const SESSION_DAYS = 30;
+const SESSION_MS = SESSION_DAYS * 86_400_000;
+const KEY_LENGTH = 64;
+
+const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
+
+/** Stored as `scrypt$<salt hex>$<hash hex>`. */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  const hash = await scryptAsync(password, salt, KEY_LENGTH);
+  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [scheme, saltHex, hashHex] = stored.split('$');
+  if (scheme !== 'scrypt' || !saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, 'hex');
+  const actual = await scryptAsync(password, Buffer.from(saltHex, 'hex'), expected.length);
+  return timingSafeEqual(actual, expected);
+}
+
+export const userColumns = { id: users.id, login: users.login, name: users.name };
+
+export function normalizeLogin(login: string): string {
+  return login.trim().toLowerCase();
+}
+
+/** Returns the user when login and password match, otherwise null. */
+export async function authenticate(db: Db, login: string, password: string): Promise<User | null> {
+  const [row] = await db.select().from(users).where(eq(users.login, normalizeLogin(login)));
+  if (!row || !(await verifyPassword(password, row.passwordHash))) return null;
+  return { id: row.id, login: row.login, name: row.name };
+}
+
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+/** Starts a session for the user and sets the session cookie (server action only). */
+export async function createSession(db: Db, userId: number): Promise<void> {
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = Date.now() + SESSION_MS;
+  await db.insert(sessions).values({ id: hashToken(token), userId, expiresAt });
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    expires: new Date(expiresAt),
+  });
+}
+
+/** Ends the current session and clears the cookie (server action only). */
+export async function destroySession(db: Db): Promise<void> {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (token) await db.delete(sessions).where(eq(sessions.id, hashToken(token)));
+  store.delete(SESSION_COOKIE);
+}
+
+/** The signed-in user of the current request, or null. */
+export const getCurrentUser = cache(async (): Promise<User | null> => {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const [row] = await appDb
+    .select(userColumns)
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, Date.now())));
+  return row ?? null;
+});
+
+/** The signed-in user; redirects to /login when there is none. */
+export async function requireUser(): Promise<User> {
+  const user = await getCurrentUser();
+  if (!user) redirect('/login');
+  return user;
+}

@@ -1,0 +1,10 @@
+import type { ComponentProps } from 'react';
+import { cn } from '@/lib/cn';
+
+export const controlClass =
+  'w-full rounded-md border bg-bg px-3 py-1.5 text-sm text-fg placeholder:text-muted ' +
+  'focus:border-accent focus:outline-none aria-[invalid=true]:border-danger disabled:opacity-60';
+
+export function Input({ className, ...props }: ComponentProps<'input'>) {
+  return <input className={cn(controlClass, 'h-9', className)} {...props} />;
+}

@@ -1,0 +1,69 @@
+@import 'tailwindcss';
+
+/*
+ * Colour tokens. `light-dark()` follows `color-scheme`, which the root layout
+ * drives through <html data-theme>: "system" leaves both schemes allowed, so
+ * the browser picks one from prefers-color-scheme before first paint.
+ */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0f1115);
+  --surface: light-dark(#f7f7f8, #171a21);
+  --surface-hover: light-dark(#eeeef1, #20242d);
+  --fg: light-dark(#17181c, #e8e9ec);
+  --muted: light-dark(#6b6f7a, #9a9fab);
+  --border: light-dark(#e3e4e8, #2a2f3a);
+  --accent: light-dark(#2f5bea, #6d8dff);
+  --accent-fg: light-dark(#ffffff, #0f1115);
+  --accent-soft: light-dark(#e8eeff, #1d2742);
+  --danger: light-dark(#c62f3c, #ff6b76);
+  --danger-soft: light-dark(#fdecee, #3a1d22);
+  --success: light-dark(#1f7a4d, #5fd39a);
+  --success-soft: light-dark(#e6f5ed, #173226);
+  --warning: light-dark(#9a6200, #f0b54d);
+  --warning-soft: light-dark(#fdf3e1, #3a2c12);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+}
+
+@layer base {
+  body {
+    @apply bg-bg text-fg font-sans antialiased;
+  }
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}

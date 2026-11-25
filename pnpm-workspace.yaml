@@ -1,0 +1,9 @@
+# Install scripts are not needed: these packages ship prebuilt binaries
+# through platform-specific optional dependencies.
+allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
+  esbuild: false
+minimumReleaseAgeExclude:
+  - lucide-react@1.79.0
+  - next-intl@4.16.1

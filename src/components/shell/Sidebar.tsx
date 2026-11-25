@@ -1,0 +1,37 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { cn } from '@/lib/cn';
+import { NAV_ITEMS } from './nav';
+
+function isActive(pathname: string, href: string) {
+  return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const t = useTranslations('nav');
+  return (
+    <nav aria-label={t('menu')} className="flex gap-0.5 overflow-x-auto md:flex-col">
+      {NAV_ITEMS.map(({ href, key, icon: Icon }) => {
+        const active = isActive(pathname, href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap',
+              active ? 'bg-accent-soft text-accent font-medium' : 'text-fg hover:bg-surface-hover',
+            )}
+          >
+            <Icon className="size-4 shrink-0" aria-hidden />
+            {t(key)}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

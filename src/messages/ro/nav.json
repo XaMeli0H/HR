@@ -1,0 +1,22 @@
+{
+  "menu": "Meniu",
+  "dashboard": "Pagina principală",
+  "funnel": "Pâlnie",
+  "candidates": "Candidați",
+  "employers": "Angajatori",
+  "vacancies": "Posturi vacante",
+  "expenses": "Cheltuieli",
+  "commission": "Comision",
+  "deadlines": "Termene",
+  "reports": "Rapoarte",
+  "settings": "Setări",
+  "theme": {
+    "label": "Temă",
+    "light": "Luminoasă",
+    "dark": "Întunecată",
+    "system": "Ca în sistem"
+  },
+  "scale": "Scară",
+  "language": "Limbă",
+  "signOut": "Ieșire"
+}
