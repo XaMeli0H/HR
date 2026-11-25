@@ -165,7 +165,7 @@ function plans(d: Demand): Plan[] {
     {
       person: { firstName: 'Dilshod', lastName: 'Rakhimov', country: 'UZ', birthDate: '1993-04-27', source: 'Telegram', profession: 'Продавец', languages: 'Russian, Uzbek' },
       stage: 'working',
-      placement: { vacancy: d.shop, startDate: monthDay(-2, 3), months: 6, salaryMinor: 1_050_000, currency: 'MDL', commissionBps: 1000 },
+      placement: { vacancy: d.shop, startDate: daysFromToday(-5), months: 6, salaryMinor: 1_050_000, currency: 'MDL', commissionBps: 1000 },
     },
     {
       person: { firstName: 'Nguyen', lastName: 'Van An', country: 'VN', birthDate: '1990-08-15', source: 'Агент в Ханое', profession: 'Комплектовщик', languages: 'English, Vietnamese' },
@@ -188,7 +188,7 @@ async function advance(ctx: Ctx, candidate: Candidate, to: Stage): Promise<void>
 }
 
 /** Creates the candidate and walks it through the stages; the placement is created on "employer agreement". */
-async function seedCandidate(ctx: Ctx, plan: Plan): Promise<Candidate> {
+async function seedCandidate(ctx: Ctx, plan: Plan, agreedAt: string): Promise<Candidate> {
   const created = await createCandidate(ctx.db, { ...plan.person, responsibleUserId: ctx.userId }, ctx.userId);
   const target = STAGES.indexOf(plan.stage);
   const agreement = STAGES.indexOf('employer_agreement');
@@ -198,7 +198,7 @@ async function seedCandidate(ctx: Ctx, plan: Plan): Promise<Candidate> {
     await createPlacement(ctx.db, {
       candidateId: created.id,
       vacancyId: p.vacancy.id,
-      agreedAt: p.startDate ? shiftDate(p.startDate, -21) : daysFromToday(-30),
+      agreedAt,
       startDate: p.startDate,
       salaryMinor: p.salaryMinor,
       currency: p.currency,
@@ -212,9 +212,14 @@ async function seedCandidate(ctx: Ctx, plan: Plan): Promise<Candidate> {
   return created;
 }
 
-async function seedCandidates(ctx: Ctx, demand: Demand): Promise<Candidate[]> {
+async function seedCandidates(ctx: Ctx, demand: Demand, timeline: Record<string, number[]>, now: number): Promise<Candidate[]> {
   const result: Candidate[] = [];
-  for (const plan of plans(demand)) result.push(await seedCandidate(ctx, plan));
+  const agreement = STAGES.indexOf('employer_agreement');
+  for (const plan of plans(demand)) {
+    // The placement is agreed on the day the candidate entered "employer agreement".
+    const ago = timeline[plan.person.lastName]?.[agreement];
+    result.push(await seedCandidate(ctx, plan, shiftDate(dayOf(now), -(ago ?? 0))));
+  }
   return result;
 }
 
@@ -245,24 +250,27 @@ function timelines(startAgo: Record<string, number>): Record<string, number[]> {
     Perera: [90, 80, 68, 50, 18],
     Santos: [80, 70, 58, 44, 28, 6],
     Mahmood: [75, 65, 54, 40, 24, 12, 5],
-    Rakhimov: before(startAgo.Rakhimov),
+    Rakhimov: [140, 125, 112, 102, 87, 81, 20, startAgo.Rakhimov],
     'Van An': [...before(startAgo['Van An']), 60],
     Gurung: [45, 38],
   };
+}
+
+function demoTimelines(demand: Demand, now: number): Record<string, number[]> {
+  const startAgo: Record<string, number> = {};
+  for (const p of plans(demand)) {
+    if (p.person.lastName === 'Rakhimov' || p.person.lastName === 'Van An') {
+      startAgo[p.person.lastName] = daysBetween(p.placement!.startDate!, dayOf(now));
+    }
+  }
+  return timelines(startAgo);
 }
 
 /**
  * The services stamp every change with "now"; here the stage history (and the
  * candidate's creation, which is its first entry) is moved into the past, at midday.
  */
-async function backdateStages(ctx: Ctx, people: Candidate[], plan: Plan[], now: number): Promise<void> {
-  const startAgo: Record<string, number> = {};
-  for (const p of plan) {
-    if (p.person.lastName === 'Rakhimov' || p.person.lastName === 'Van An') {
-      startAgo[p.person.lastName] = daysBetween(p.placement!.startDate!, dayOf(now));
-    }
-  }
-  const days = timelines(startAgo);
+async function backdateStages(ctx: Ctx, people: Candidate[], days: Record<string, number[]>, now: number): Promise<void> {
   await ctx.db.transaction(async (tx) => {
     for (const person of people) {
       const ago = days[person.lastName];
@@ -361,12 +369,13 @@ async function seedMoney(ctx: Ctx, people: Candidate[]): Promise<void> {
 async function seedPlacements(ctx: Ctx, people: Candidate[]): Promise<void> {
   const current = monthOf(today());
   for (const person of people.filter((p) => p.lastName === 'Rakhimov' || p.lastName === 'Van An')) {
+    const paid = person.lastName === 'Van An';
     for (const placement of await listPlacements(ctx.db, { candidateId: person.id })) {
       await generateAccruals(ctx.db, placement.id, current);
     }
-    // Everything older than the current month has already been paid by the employer.
+    // Only the long-working person has been paid (everything before the current month); the new one has just started.
     for (const accrual of await listAccruals(ctx.db, { status: 'accrued' })) {
-      if (accrual.candidateId === person.id && accrual.period < current) {
+      if (paid && accrual.candidateId === person.id && accrual.period < current) {
         await markReceived(ctx.db, accrual.id, `${accrual.period}-28`);
       }
     }
@@ -446,8 +455,10 @@ export async function seed(db: Db, uploadDir?: string, options: SeedOptions = {}
     await ensureRates(db);
     const ctx: Ctx = { db, userId };
     const demand = await seedEmployers(ctx);
-    const people = await seedCandidates(ctx, demand);
-    await backdateStages(ctx, people, plans(demand), options.now ?? Date.now());
+    const now = options.now ?? Date.now();
+    const timeline = demoTimelines(demand, now);
+    const people = await seedCandidates(ctx, demand, timeline, now);
+    await backdateStages(ctx, people, timeline, now);
     await seedMoney(ctx, people);
     await seedPlacements(ctx, people);
     await seedDocuments(ctx, people);

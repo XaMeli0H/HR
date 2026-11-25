@@ -131,7 +131,6 @@ describe('demo timeline', () => {
     const rejected = people.find((p) => p.status === 'rejected')!;
     expect(daysOnStage(since.get(rejected.lastName)!, now)).toBeGreaterThan(0);
 
-    const [rakhimov] = await db.select().from(placements).where(eq(placements.candidateId, people.find((p) => p.lastName === 'Rakhimov')!.id));
     const expected: Record<string, number> = {
       Thapa: 1,
       Kumar: 4,
@@ -140,24 +139,26 @@ describe('demo timeline', () => {
       Perera: 18,
       Santos: 6,
       Karimov: 35,
-      Rakhimov: daysBetween(rakhimov.startDate!, dayOf(now)),
+      Rakhimov: 5,
       'Van An': 60,
     };
     for (const [last, days] of Object.entries(expected)) expect(daysOnStage(since.get(last)!, now), last).toBe(days);
 
-    // Working and commission: the history agrees with the placements.
-    for (const last of ['Rakhimov', 'Van An']) {
-      const person = people.find((p) => p.lastName === last)!;
-      const [placement] = await db.select().from(placements).where(eq(placements.candidateId, person.id));
-      const working = (await db.select().from(stageHistory).where(eq(stageHistory.candidateId, person.id))).find((h) => h.toStage === 'working')!;
-      expect(dayOf(working.at)).toBe(placement.startDate);
+    // Every placement agrees with the history: agreed on the day of "employer agreement", start on the day of "working".
+    const allPlacements = await db.select().from(placements);
+    expect(allPlacements.length).toBeGreaterThan(0);
+    for (const placement of allPlacements) {
+      const history = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, placement.candidateId));
+      const enteredOn = (stage: string) => dayOf(history.find((h) => h.toStage === stage)!.at);
+      expect(placement.agreedAt).toBe(enteredOn('employer_agreement'));
+      if (placement.startDate) expect(placement.agreedAt! <= placement.startDate).toBe(true);
+      if (history.some((h) => h.toStage === 'working')) expect(placement.startDate).toBe(enteredOn('working'));
     }
 
     const rows = await attentionList(db, { now, today: dayOf(now), limit: 20 });
     expect(rows.some((r) => r.name === 'Nguyen Van An')).toBe(false);
-    // The only longer one is the person already working (their start date is fixed by the placement).
-    const beforeWork = rows.filter((r) => r.stage !== 'working');
-    expect(beforeWork[0].daysOnStage).toBe(35);
+    expect(rows[0].daysOnStage).toBe(35);
+    expect(rows.every((r) => r.daysOnStage <= 35)).toBe(true);
     expect(rows.some((r) => r.daysOnStage === 15)).toBe(true);
     expect(rows.filter((r) => r.daysOnStage <= 5).length).toBeGreaterThanOrEqual(2);
     expect(rows.filter((r) => r.daysOnStage >= 14 && r.daysOnStage <= 29).length).toBeGreaterThanOrEqual(2);
