@@ -4,13 +4,13 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
-import { expenses, users } from '@/db/schema';
-import { changeStage, createCandidate, listStageHistory } from '@/features/candidates/service';
+import { expenses } from '@/db/schema';
+import { changeStage, createCandidate, getCandidate, listStageHistory } from '@/features/candidates/service';
 import { commissionTotals, generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
 import { createEmployer } from '@/features/employers/service';
 import { addReimbursement } from '@/features/expenses/reimbursements';
 import { addExpense, expenseTotals } from '@/features/expenses/service';
-import { createPlacement } from '@/features/placements/service';
+import { createPlacement, listPlacements } from '@/features/placements/service';
 import { paybackReport } from '@/features/reports/service';
 import { createUser, getRates, setRate } from '@/features/settings/service';
 import { createVacancy } from '@/features/vacancies/service';
@@ -60,7 +60,8 @@ describe('один кандидат проходит все этапы, расх
 
     // Этапы по порядку; работодатель, вакансия и трудоустройство — после договорённости и до выхода.
     for (const stage of STAGES.slice(1, 3)) {
-      await changeStage(db, { candidateId: candidate.id, toStage: stage }, user.id);
+      const moved = await changeStage(db, { candidateId: candidate.id, toStage: stage }, user.id);
+      expect(moved.stage).toBe(stage);
     }
     const employer = await createEmployer(db, { name: 'Kaufland Moldova SRL' });
     const vacancy = await createVacancy(db, { employerId: employer.id, title: 'Продавец-консультант', salaryMinor: 1_200_000 });
@@ -77,13 +78,17 @@ describe('один кандидат проходит все этапы, расх
     });
     expect(placement.status).toBe('agreed');
     for (const stage of STAGES.slice(3)) {
-      await changeStage(db, { candidateId: candidate.id, toStage: stage }, user.id);
+      const moved = await changeStage(db, { candidateId: candidate.id, toStage: stage }, user.id);
+      expect(moved.stage).toBe(stage);
     }
+    expect((await getCandidate(db, candidate.id))?.stage).toBe('commission');
+    const [working] = await listPlacements(db, { candidateId: candidate.id });
+    expect(working.status).toBe('working');
 
     const history = await listStageHistory(db, candidate.id);
     expect(history).toHaveLength(9);
-    expect(history.map((h) => h.toStage).sort()).toEqual([...STAGES].sort());
-    expect(history[0].fromStage).toBeNull();
+    expect(history.map((h) => h.toStage)).toEqual([...STAGES]);
+    expect(history.map((h) => h.fromStage)).toEqual([null, ...STAGES.slice(0, -1)]);
 
     // Начисления: три по 1 200,00, повторная генерация ничего не добавляет.
     const upTo = addMonths(startMonth, 3);
@@ -92,9 +97,10 @@ describe('один кандидат проходит все этапы, расх
     const accruals = await listAccruals(db, { placementId: placement.id });
     expect(accruals).toHaveLength(3);
     expect(accruals.map((a) => a.amountMinor)).toEqual([120_000, 120_000, 120_000]);
+    const byPeriod = [...accruals].sort((a, b) => a.period.localeCompare(b.period));
+    expect(byPeriod.map((a) => a.period)).toEqual([startMonth, addMonths(startMonth, 1), addMonths(startMonth, 2)]);
 
     // Два начисления получены; возврат 500,00 MDL от работника.
-    const byPeriod = [...accruals].sort((a, b) => a.period.localeCompare(b.period));
     await markReceived(db, byPeriod[0].id, date);
     await markReceived(db, byPeriod[1].id, date);
     await addReimbursement(db, { candidateId: candidate.id, payer: 'worker', date, amountMinor: 50_000, currency: 'MDL', expenseId: usd.id }, user.id);
@@ -117,7 +123,7 @@ describe('один кандидат проходит все этапы, расх
   });
 
   it('внешние ключи на файловой базе соблюдаются', async () => {
-    const [user] = await db.select({ id: users.id }).from(users);
+    const user = await createUser(db, { login: 'fk', name: 'FK', password: 'password123' });
     await expect(
       db.insert(expenses).values({
         candidateId: 9999,

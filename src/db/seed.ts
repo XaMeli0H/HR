@@ -1,9 +1,10 @@
 import { count } from 'drizzle-orm';
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { pathToFileURL } from 'node:url';
 import { createDb, DEFAULT_DB_URL, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
-import { candidates } from '@/db/schema';
+import { candidates, deadlines, documents, employers, expenses, placements, users, vacancies } from '@/db/schema';
 import { changeStage, createCandidate, setStatus, type Candidate, type CandidateInput } from '@/features/candidates/service';
 import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
 import { completeDeadline, createDeadline } from '@/features/deadlines/service';
@@ -12,11 +13,12 @@ import { createEmployer, type Employer } from '@/features/employers/service';
 import { addReimbursement } from '@/features/expenses/reimbursements';
 import { addExpense } from '@/features/expenses/service';
 import { createPlacement, listPlacements } from '@/features/placements/service';
-import { createUser, getRates, listUsers, setRate } from '@/features/settings/service';
+import { createUser, getRates, setRate } from '@/features/settings/service';
 import { createVacancy, type Vacancy } from '@/features/vacancies/service';
 import type { DocumentType } from '@/db/enums';
 import { addMonths, monthOf, today } from '@/lib/dates';
 import type { Currency } from '@/lib/money';
+import { DEFAULT_UPLOAD_DIR } from '@/lib/storage';
 import { STAGES, type Stage } from '@/lib/stages';
 
 export const DEMO_LOGIN = 'demo';
@@ -30,6 +32,11 @@ function daysFromToday(days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
+function shiftDate(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
 /** First day of the month `offset` months from the current one, plus a day of month. */
 function monthDay(offset: number, day: number): string {
   return `${addMonths(monthOf(today()), offset)}-${String(day).padStart(2, '0')}`;
@@ -37,11 +44,9 @@ function monthDay(offset: number, day: number): string {
 
 type Ctx = { db: Db; userId: number };
 
-async function ensureUser(db: Db): Promise<{ userId: number; created: boolean }> {
-  const existing = await listUsers(db);
-  if (existing.length > 0) return { userId: existing[0].id, created: false };
+async function createDemoUser(db: Db): Promise<number> {
   const user = await createUser(db, { login: DEMO_LOGIN, name: 'Демо Сотрудник', password: DEMO_PASSWORD });
-  return { userId: user.id, created: true };
+  return user.id;
 }
 
 async function ensureRates(db: Db): Promise<void> {
@@ -128,7 +133,7 @@ function plans(d: Demand): Plan[] {
       stage: 'search',
     },
     {
-      person: { firstName: 'Anil', lastName: 'Kumar', country: 'IN', birthDate: '1992-07-02', phone: '+91 98 7654 3210', source: 'Агент в Дели', profession: 'Грузчик', languages: 'English, Hindi', passportNumber: 'IN7654321', passportExpiry: daysFromToday(-20) },
+      person: { firstName: 'Anil', lastName: 'Kumar', country: 'IN', birthDate: '1992-07-02', phone: '+91 98 7654 3210', source: 'Агент в Дели', profession: 'Грузчик', languages: 'English, Hindi', passportNumber: 'IN7654321' },
       stage: 'selection',
     },
     {
@@ -192,7 +197,7 @@ async function seedCandidate(ctx: Ctx, plan: Plan): Promise<Candidate> {
     await createPlacement(ctx.db, {
       candidateId: created.id,
       vacancyId: p.vacancy.id,
-      agreedAt: daysFromToday(-60),
+      agreedAt: p.startDate ? shiftDate(p.startDate, -21) : daysFromToday(-30),
       startDate: p.startDate,
       salaryMinor: p.salaryMinor,
       currency: p.currency,
@@ -349,18 +354,28 @@ async function seedDeadlines(ctx: Ctx, people: Candidate[]): Promise<void> {
 // Entry points
 
 /**
- * Fills an empty database with demo data through the services. Does nothing
- * (`seeded: false`) when candidates already exist.
+ * Fills a pristine database (no users and no business data) with demo data
+ * through the services. Does nothing (`seeded: false`) otherwise.
  */
+const PRISTINE_TABLES: SQLiteTable[] = [users, candidates, employers, vacancies, expenses, deadlines, documents, placements];
+
+/** Demo data goes only into a database with no rows in the main tables. */
+async function isPristine(db: Db): Promise<boolean> {
+  for (const table of PRISTINE_TABLES) {
+    const [{ n }] = await db.select({ n: count() }).from(table);
+    if (n > 0) return false;
+  }
+  return true;
+}
+
 export async function seed(db: Db, uploadDir?: string): Promise<SeedResult> {
   await migrate(db);
-  const [{ n }] = await db.select({ n: count() }).from(candidates);
-  if (n > 0) return { seeded: false, createdUser: false };
+  if (!(await isPristine(db))) return { seeded: false, createdUser: false };
 
   const previousDir = process.env.HR_UPLOAD_DIR;
   if (uploadDir) process.env.HR_UPLOAD_DIR = uploadDir;
   try {
-    const { userId, created } = await ensureUser(db);
+    const userId = await createDemoUser(db);
     await ensureRates(db);
     const ctx: Ctx = { db, userId };
     const demand = await seedEmployers(ctx);
@@ -369,7 +384,7 @@ export async function seed(db: Db, uploadDir?: string): Promise<SeedResult> {
     await seedPlacements(ctx, people);
     await seedDocuments(ctx, people);
     await seedDeadlines(ctx, people);
-    return { seeded: true, createdUser: created };
+    return { seeded: true, createdUser: true };
   } finally {
     if (previousDir === undefined) delete process.env.HR_UPLOAD_DIR;
     else process.env.HR_UPLOAD_DIR = previousDir;
@@ -378,15 +393,29 @@ export async function seed(db: Db, uploadDir?: string): Promise<SeedResult> {
 
 async function main(): Promise<void> {
   const url = process.env.HR_DB_URL ?? DEFAULT_DB_URL;
+  const uploads = process.env.HR_UPLOAD_DIR || DEFAULT_UPLOAD_DIR;
   const db = createDb(url);
-  const result = await seed(db);
-  if (!result.seeded) {
-    console.error(`База ${url} уже содержит кандидатов: демо-данные не добавлены. Для чистой демо-базы укажите другой HR_DB_URL.`);
+  try {
+    const result = await seed(db);
+    if (!result.seeded) {
+      console.error(
+        `В базе ${url} уже есть данные. Демо-данные можно загрузить только в пустую базу: ` +
+          'укажите отдельную через HR_DB_URL и HR_UPLOAD_DIR. Ничего не изменено.',
+      );
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`Демо-данные добавлены в ${url}`);
+    console.log(`Вход: логин ${DEMO_LOGIN}, пароль ${DEMO_PASSWORD}`);
+  } catch (error) {
+    console.error(
+      `Не удалось загрузить демо-данные: ${error instanceof Error ? error.message : String(error)}\n` +
+        `Демо-база теперь неполная. Удалите файл базы ${url} и папку загрузок ${uploads}, затем запустите заново.`,
+    );
     process.exitCode = 1;
-    return;
+  } finally {
+    (db as unknown as { $client: { close(): void } }).$client.close();
   }
-  console.log(`Демо-данные добавлены в ${url}`);
-  if (result.createdUser) console.log(`Вход: логин ${DEMO_LOGIN}, пароль ${DEMO_PASSWORD}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
