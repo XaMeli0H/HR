@@ -4,6 +4,7 @@ import { Badge, Table, Td, Th } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/dates';
 import { DeadlineRowActions } from './DeadlineRowActions';
+import { reminderTitle } from './reminderTitle';
 import type { Reminder } from './reminders';
 
 /** A reminder is "soon" when this many days or fewer are left. */
@@ -21,12 +22,7 @@ type Props = {
 export function ReminderTable({ reminders, showCandidate = true, actions = true }: Props) {
   const t = useTranslations();
 
-  const titleOf = (r: Reminder) => {
-    if (r.source === 'manual') return r.title;
-    if (r.source === 'passport') return t('deadlines.passportExpires');
-    const type = t(`documents.types.${r.documentType}`);
-    return r.title ? `${t('deadlines.documentExpires', { type })}: ${r.title}` : t('deadlines.documentExpires', { type });
-  };
+  const titleOf = (r: Reminder) => reminderTitle(t, r);
   const hrefOf = (r: Reminder) =>
     r.source === 'document'
       ? `/candidates/${r.candidateId}/documents`

@@ -1,7 +1,14 @@
 {
   "title": "Dashboard",
-  "stages": {
-    "title": "Candidates by stage"
+  "attention": {
+    "title": "Candidates in progress",
+    "total": "In progress: {count}",
+    "all": "All candidates",
+    "longest": "Longest on a stage",
+    "nextReminder": "Next deadline",
+    "allActive": "All candidates in progress",
+    "empty": "No candidates in progress yet",
+    "noneToWatch": "All candidates in progress are already on the last stage"
   },
   "expenses": {
     "title": "Expenses for {month}",

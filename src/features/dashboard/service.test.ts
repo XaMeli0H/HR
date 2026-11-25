@@ -8,7 +8,11 @@ import { createPlacement } from '@/features/placements/service';
 import { createVacancy } from '@/features/vacancies/service';
 import { createUser, setRate } from '@/features/settings/service';
 import { createTestDb } from '@/test/db';
-import { commissionForPeriod, expensesForMonth, stageCounts } from './service';
+import { buildTracker } from '@/features/candidates/tracker';
+import { createDeadline } from '@/features/deadlines/service';
+import { candidates as candidatesTable, documents, stageHistory } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+import { attentionList, commissionForPeriod, expensesForMonth, stageCounts } from './service';
 
 let db: Db;
 let userId: number;
@@ -85,5 +89,88 @@ describe('commissionForPeriod', () => {
     expect(totals.receivedBaseMinor).toBe(june.baseAmountMinor);
     expect(totals.accruedBaseMinor).toBeGreaterThan(totals.receivedBaseMinor);
     expect(await commissionForPeriod(db, '2026-04')).toEqual({ accruedBaseMinor: 0, receivedBaseMinor: 0 });
+  });
+});
+
+describe('attentionList', () => {
+  const DAY = 86_400_000;
+  // Noon in Chisinau, far from a day boundary.
+  const NOW = Date.UTC(2026, 5, 20, 9, 0);
+  const TODAY = '2026-06-20';
+  const run = (limit = 10) => attentionList(db, { now: NOW, today: TODAY, limit });
+  /** Pins the moment the candidate entered the current stage. */
+  const since = (id: number, daysAgo: number) =>
+    db.update(stageHistory).set({ at: NOW - daysAgo * DAY }).where(eq(stageHistory.candidateId, id));
+
+  it('lists active candidates not on the last stage, longest on the stage first, ties by id', async () => {
+    const a = await person('A');
+    const b = await person('B');
+    const c = await person('C');
+    const d = await person('D');
+    await since(a.id, 3);
+    await since(b.id, 12);
+    await since(c.id, 12);
+    await since(d.id, 1);
+    const rows = await run();
+    expect(rows.map((r) => [r.name, r.daysOnStage])).toEqual([
+      ['B X', 12],
+      ['C X', 12],
+      ['A X', 3],
+      ['D X', 1],
+    ]);
+    expect(rows[0]).toMatchObject({ candidateId: b.id, country: 'IN', stage: 'search', nextReminder: null, responsibleName: null });
+  });
+
+  it('leaves out candidates on the last stage and non-active ones', async () => {
+    const a = await person('A');
+    const done = await person('Done');
+    const rejected = await person('Rejected');
+    await db.update(candidatesTable).set({ stage: 'commission' }).where(eq(candidatesTable.id, done.id));
+    await setStatus(db, rejected.id, 'rejected');
+    expect((await run()).map((r) => r.candidateId)).toEqual([a.id]);
+  });
+
+  it('respects the limit after sorting', async () => {
+    const a = await person('A');
+    const b = await person('B');
+    await person('C');
+    await since(a.id, 2);
+    await since(b.id, 9);
+    expect((await run(2)).map((r) => r.candidateId)).toEqual([b.id, a.id]);
+  });
+
+  it('returns the earliest reminder per candidate without mixing candidates, flags overdue ones, names the responsible', async () => {
+    const a = await person('A');
+    const b = await person('B');
+    const c = await person('C');
+    await createDeadline(db, { candidateId: a.id, title: 'Later', dueDate: '2026-07-30' });
+    await db.insert(documents).values({
+      candidateId: a.id, type: 'visa', title: 'Visa', fileName: 'v.pdf', storedPath: 'x/v.pdf', mimeType: 'application/pdf',
+      sizeBytes: 1, expiresAt: '2026-07-05', uploadedByUserId: userId,
+    });
+    await createDeadline(db, { candidateId: b.id, title: 'Long ago', dueDate: '2026-01-10' });
+    await createDeadline(db, { candidateId: b.id, title: 'Next', dueDate: '2026-09-01' });
+    await db.update(candidatesTable).set({ responsibleUserId: userId }).where(eq(candidatesTable.id, c.id));
+    await since(a.id, 5);
+    await since(b.id, 4);
+    await since(c.id, 3);
+    const byId = new Map((await run()).map((r) => [r.candidateId, r]));
+    expect(byId.get(a.id)!.nextReminder).toEqual({
+      dueDate: '2026-07-05', title: 'Visa', overdue: false, source: 'document', documentType: 'visa',
+    });
+    expect(byId.get(b.id)!.nextReminder).toMatchObject({ dueDate: '2026-01-10', title: 'Long ago', overdue: true, source: 'manual' });
+    expect(byId.get(c.id)!.nextReminder).toBeNull();
+    expect(byId.get(c.id)!.responsibleName).toBe('Boss');
+    expect(byId.get(a.id)!.responsibleName).toBeNull();
+  });
+
+  it('days on stage equal the tracker value for the same candidate and instant', async () => {
+    const a = await person('A');
+    await changeStage(db, { candidateId: a.id, toStage: 'selection' }, userId);
+    await db.update(stageHistory).set({ at: NOW - 17 * DAY - 3 * 3_600_000 }).where(eq(stageHistory.candidateId, a.id));
+    const history = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, a.id));
+    const [row] = await run();
+    expect(row.daysOnStage).toBe(buildTracker('selection', history, NOW).daysOnCurrent);
+    expect(row.daysOnStage).toBe(17);
   });
 });

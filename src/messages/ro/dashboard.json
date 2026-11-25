@@ -1,7 +1,14 @@
 {
   "title": "Pagina principală",
-  "stages": {
-    "title": "Candidați pe etape"
+  "attention": {
+    "title": "Candidați în lucru",
+    "total": "În lucru: {count}",
+    "all": "Toți candidații",
+    "longest": "Cel mai mult timp pe etapă",
+    "nextReminder": "Cel mai apropiat termen",
+    "allActive": "Toți candidații în lucru",
+    "empty": "Nu există încă candidați în lucru",
+    "noneToWatch": "Toți candidații în lucru sunt deja la ultima etapă"
   },
   "expenses": {
     "title": "Cheltuieli în luna {month}",

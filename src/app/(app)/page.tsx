@@ -1,15 +1,15 @@
 import Link from 'next/link';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { Card, PageHeader } from '@/components/ui';
 import { db } from '@/db';
-import { commissionForPeriod, expensesForMonth, stageCounts } from '@/features/dashboard/service';
+import { AttentionBlock } from '@/features/dashboard/AttentionBlock';
+import { attentionList, commissionForPeriod, expensesForMonth, stageCounts } from '@/features/dashboard/service';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
 import { listReminders } from '@/features/deadlines/reminders';
 import { getBaseCurrency } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { monthOf, today } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
-import { STAGES } from '@/lib/stages';
 
 export async function generateMetadata() {
   const t = await getTranslations('dashboard');
@@ -18,22 +18,27 @@ export async function generateMetadata() {
 
 /** Overdue reminders first, then at most this many upcoming ones. */
 const UPCOMING_LIMIT = 10;
+const ATTENTION_LIMIT = 10;
 const HORIZON_DAYS = 30;
 
 export default async function DashboardPage() {
   await requireUser();
   const todayDate = today();
   const month = monthOf(todayDate);
-  const [t, ts, locale, baseCurrency, counts, reminders, expenses, commission] = await Promise.all([
+  const now = (await getNow()).getTime();
+  // Open reminders are read once (no horizon): the "who waits longest" table needs overdue ones from long ago,
+  // the nearest-deadlines block takes the 30-day window from the same list.
+  const [t, locale, baseCurrency, counts, allReminders, expenses, commission] = await Promise.all([
     getTranslations('dashboard'),
-    getTranslations('stages'),
     getLocale(),
     getBaseCurrency(db),
     stageCounts(db),
-    listReminders(db, { today: todayDate, horizonDays: HORIZON_DAYS }),
+    listReminders(db, { today: todayDate, horizonDays: null }),
     expensesForMonth(db, month),
     commissionForPeriod(db, month),
   ]);
+  const attention = await attentionList(db, { now, today: todayDate, limit: ATTENTION_LIMIT, reminders: allReminders });
+  const reminders = allReminders.filter((r) => r.daysLeft <= HORIZON_DAYS);
   const [y, m] = month.split('-').map(Number);
   const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(y, m - 1, 1)),
@@ -48,21 +53,7 @@ export default async function DashboardPage() {
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} />
 
-      <Card title={t('stages.title')}>
-        <ul className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          {STAGES.map((stage) => (
-            <li key={stage}>
-              <Link
-                href={`/candidates?stage=${stage}&status=active`}
-                className="hover:bg-surface-hover flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
-              >
-                <span>{ts(stage)}</span>
-                <span className="text-lg font-semibold">{counts[stage]}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <AttentionBlock counts={counts} rows={attention} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title={t('expenses.title', { month: monthLabel })}>

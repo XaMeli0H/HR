@@ -94,6 +94,20 @@ function matches(candidate: Candidate, q: string): boolean {
 }
 
 /**
+ * Latest stage-history entry per candidate, as a subquery to left-join. A grouped
+ * join rather than a correlated subquery: in a single-table select drizzle drops
+ * table qualifiers inside `sql`, which would uncorrelate it. The stage-since value is
+ * `coalesce(lastStageChange.at, candidates.createdAt)`.
+ */
+export function lastStageChange(db: Db) {
+  return db
+    .select({ candidateId: stageHistory.candidateId, at: max(stageHistory.at).as('lastAt') })
+    .from(stageHistory)
+    .groupBy(stageHistory.candidateId)
+    .as('lastChange');
+}
+
+/**
  * Newest first. `q` matches first name, last name and passport number,
  * case-insensitively for any alphabet. SQLite's LOWER/LIKE fold only ASCII,
  * so the text search runs in JS after the SQL filters.
@@ -104,13 +118,7 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
   if (filter.status) conditions.push(eq(candidates.status, filter.status));
   if (filter.country) conditions.push(eq(candidates.country, filter.country.toUpperCase()));
 
-  // A grouped join rather than a correlated subquery: in a single-table select
-  // drizzle drops table qualifiers inside `sql`, which would uncorrelate it.
-  const lastChange = db
-    .select({ candidateId: stageHistory.candidateId, at: max(stageHistory.at).as('lastAt') })
-    .from(stageHistory)
-    .groupBy(stageHistory.candidateId)
-    .as('lastChange');
+  const lastChange = lastStageChange(db);
 
   const rows = await db
     .select({
