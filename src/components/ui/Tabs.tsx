@@ -11,7 +11,7 @@ export type TabItem = { href: string; label: ReactNode };
 export function Tabs({ items }: { items: TabItem[] }) {
   const pathname = usePathname();
   return (
-    <nav className="mb-4 flex gap-1 overflow-x-auto border-b">
+    <nav className="relative mb-4 flex gap-1 overflow-x-auto border-b">
       {items.map((item) => {
         const active = pathname === item.href;
         return (

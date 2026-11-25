@@ -75,6 +75,8 @@
    * shade appears exactly on the side where more columns are hidden.
    */
   .table-scroll {
+    /* Positioned, so absolutely positioned descendants (sr-only spans in action buttons) are clipped by it. */
+    position: relative;
     overflow-x: auto;
     max-width: 100%;
     scrollbar-width: thin;

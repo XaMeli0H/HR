@@ -15,7 +15,7 @@ export function Sidebar({ overdueCount = 0 }: { overdueCount?: number }) {
   const pathname = usePathname();
   const t = useTranslations('nav');
   return (
-    <nav aria-label={t('menu')} className="flex w-full max-w-full min-w-0 gap-0.5 overflow-x-auto md:flex-col">
+    <nav aria-label={t('menu')} className="relative flex w-full max-w-full min-w-0 gap-0.5 overflow-x-auto md:flex-col">
       {NAV_ITEMS.map(({ href, key, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (

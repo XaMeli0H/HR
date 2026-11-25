@@ -7,7 +7,7 @@ import { REPORT_IDS, reportQuery, type ReportId } from './filter';
 export function ReportNav({ current, range }: { current: ReportId; range: { from?: string; to?: string } }) {
   const t = useTranslations('reports.tabs');
   return (
-    <nav className="mb-4 flex gap-1 overflow-x-auto border-b">
+    <nav className="relative mb-4 flex gap-1 overflow-x-auto border-b">
       {REPORT_IDS.map((id) => (
         <Link
           key={id}

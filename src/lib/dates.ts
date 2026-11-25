@@ -92,12 +92,14 @@ function partsOf(ms: number): Record<string, string> {
   return parts;
 }
 
+// Server components only: in a client bundle HR_TIME_ZONE is undefined, so the default zone would be used silently (hydration mismatch).
 /** A timestamp as `25.11.2026` in APP_TIME_ZONE. */
 export function formatDay(ms: number): string {
   const p = partsOf(ms);
   return `${p.day}.${p.month}.${p.year}`;
 }
 
+// Server components only: in a client bundle HR_TIME_ZONE is undefined, so the default zone would be used silently (hydration mismatch).
 /** A timestamp as `25.11.2026 14:30` (24-hour) in APP_TIME_ZONE. */
 export function formatDateTime(ms: number): string {
   const p = partsOf(ms);
