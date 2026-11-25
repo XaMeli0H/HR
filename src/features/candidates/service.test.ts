@@ -136,6 +136,14 @@ describe('changeStage to working or commission', () => {
     expect((await getCandidate(db, id))?.stage).toBe('commission');
   });
 
+  it('moving back from working leaves the placement working (revertStart is the undo)', async () => {
+    const { id } = await createCandidate(db, base, userId);
+    await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-15' });
+    await changeStage(db, { candidateId: id, toStage: 'working' }, userId);
+    await changeStage(db, { candidateId: id, toStage: 'paperwork' }, userId);
+    expect(await getActivePlacement(db, id)).toMatchObject({ status: 'working', startDate: '2026-11-15' });
+  });
+
   it('keeps a start date that is already set', async () => {
     const { id } = await createCandidate(db, base, userId);
     await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-15' });

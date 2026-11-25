@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
-import { createCandidate, setStatus } from '@/features/candidates/service';
+import { changeStage, createCandidate, getCandidate, setStatus } from '@/features/candidates/service';
 import { createEmployer } from '@/features/employers/service';
 import { createUser } from '@/features/settings/service';
 import { createVacancy } from '@/features/vacancies/service';
+import { addMonths, monthOf, today } from '@/lib/dates';
 import { createTestDb } from '@/test/db';
+import { commissionAccruals } from '@/db/schema';
+import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
+import { createPlacementSchema } from './schema';
 import {
   cancelPlacement,
+  revertStart,
   createPlacement,
   endPlacement,
   getActivePlacement,
@@ -188,5 +193,120 @@ describe('listPlacements', () => {
       [a.id, 'Ravi Kumar'],
     ]);
     expect(await listPlacements(db, { vacancyId: bareVacancyId })).toEqual([]);
+  });
+});
+
+const terms = { salaryMinor: 1_200_000, currency: 'MDL' as const, commissionBps: 1000, agreedAt: '2026-11-01' };
+const periods = async (placementId: number) => (await listAccruals(db, { placementId })).map((r) => r.period);
+
+describe('updatePlacement and accruals', () => {
+  it('requires a start date while working', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    await changeStage(db, { candidateId: ravi, toStage: 'working' }, userId);
+    await expect(updatePlacement(db, p.id, { ...terms, startDate: null })).rejects.toMatchObject({
+      key: 'placements.errors.startRequired',
+      field: 'startDate',
+    });
+  });
+
+  it('removes unreceived accruals outside the new start or term, keeps the rest untouched', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    await generateAccruals(db, p.id, '2027-03');
+    await updatePlacement(db, p.id, { ...terms, salaryMinor: 999, startDate: '2026-12-05', commissionMonths: 2 });
+    expect(await periods(p.id)).toEqual(['2026-12', '2027-01']);
+    expect((await listAccruals(db, { placementId: p.id }))[0].baseMinor).toBe(1_200_000);
+  });
+
+  it('removes every unreceived accrual when the start date is cleared', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    await generateAccruals(db, p.id, '2026-12');
+    await updatePlacement(db, p.id, { ...terms, startDate: null });
+    expect(await periods(p.id)).toEqual([]);
+  });
+
+  it('refuses when a received accrual would fall outside the new range', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    await generateAccruals(db, p.id, '2026-12');
+    const [first] = await listAccruals(db, { placementId: p.id });
+    await markReceived(db, first.id, '2026-12-10');
+    await expect(updatePlacement(db, p.id, { ...terms, startDate: '2026-12-01' })).rejects.toMatchObject({
+      key: 'placements.errors.receivedOutOfRange',
+    });
+    expect(await periods(p.id)).toEqual(['2026-11', '2026-12']);
+    expect((await getActivePlacement(db, ravi))?.startDate).toBe('2026-11-10');
+  });
+});
+
+describe('a placement on a candidate already at work', () => {
+  it('becomes working when created or updated with a start date after a previous placement ended', async () => {
+    const first = await link(ravi, { startDate: '2026-11-10' });
+    await changeStage(db, { candidateId: ravi, toStage: 'working' }, userId);
+    await endPlacement(db, first.id, '2026-11-30');
+
+    const withStart = await link(ravi, { startDate: '2026-12-01' });
+    expect(withStart.status).toBe('working');
+    await endPlacement(db, withStart.id, '2026-12-31');
+
+    const noStart = await link(ravi);
+    expect(noStart.status).toBe('agreed');
+    expect((await updatePlacement(db, noStart.id, { ...terms, startDate: '2027-01-10' })).status).toBe('working');
+  });
+
+  it('stays agreed with a start date while the candidate is on an earlier stage', async () => {
+    expect((await link(ravi, { startDate: '2026-11-10' })).status).toBe('agreed');
+  });
+});
+
+describe('revertStart', () => {
+  it('undoes a move to working: agreed again, no start date, unreceived accruals removed, stage kept', async () => {
+    const p = await link(ravi);
+    await changeStage(db, { candidateId: ravi, toStage: 'working' }, userId);
+    expect(await generateAccruals(db, p.id, addMonths(monthOf(today()), 1))).toBe(2);
+    expect(await revertStart(db, p.id)).toMatchObject({ status: 'agreed', startDate: null });
+    expect(await periods(p.id)).toEqual([]);
+    expect((await db.select().from(commissionAccruals)).length).toBe(0);
+    expect((await getCandidate(db, ravi))?.stage).toBe('working');
+  });
+
+  it('refuses with received accruals and for a placement that is not working', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    await expect(revertStart(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.notWorking' });
+    await changeStage(db, { candidateId: ravi, toStage: 'working' }, userId);
+    await generateAccruals(db, p.id, '2026-11');
+    const [row] = await listAccruals(db, { placementId: p.id });
+    await markReceived(db, row.id, '2026-12-01');
+    await expect(revertStart(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.hasReceived' });
+    expect(await periods(p.id)).toEqual(['2026-11']);
+  });
+});
+
+describe('cancelPlacement with accruals', () => {
+  it('refuses an agreed placement that already has accruals', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    await generateAccruals(db, p.id, '2026-11');
+    await expect(cancelPlacement(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.hasAccruals' });
+  });
+});
+
+describe('createPlacementSchema start date bounds', () => {
+  const form = (startDate: string) => ({
+    candidateId: '1',
+    vacancyId: '1',
+    salary: '',
+    currency: 'MDL',
+    commission: '',
+    commissionMonths: '',
+    agreedAt: '2026-11-01',
+    startDate,
+  });
+
+  it('accepts a sensible date or none, refuses before 2000 and more than two years ahead', () => {
+    expect(createPlacementSchema.safeParse(form('2026-11-10')).success).toBe(true);
+    expect(createPlacementSchema.safeParse(form('')).success).toBe(true);
+    for (const bad of ['1999-12-31', '2206-11-10']) {
+      const result = createPlacementSchema.safeParse(form(bad));
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]).toMatchObject({ path: ['startDate'], message: 'placements.errors.startDateOutOfRange' });
+    }
   });
 });

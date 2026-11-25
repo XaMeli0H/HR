@@ -91,6 +91,7 @@ export function PlacementForm(props: FormProps) {
         <input type="hidden" name="id" value={props.placement.id} />
       )}
       <FormError message={formError} />
+      {props.mode === 'edit' && <p className="text-muted text-sm">{t('editHint')}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {props.mode === 'create' && (
           <Field

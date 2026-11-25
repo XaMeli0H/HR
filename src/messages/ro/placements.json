@@ -54,6 +54,13 @@
     "endBeforeStart": "Data încheierii este înaintea datei începerii",
     "receivedAfterEnd": "După această dată există deja sume încasate",
     "hasAccruals": "Angajarea are deja calcule: încheiați-o în loc să o anulați",
-    "noActivePlacement": "Mai întâi legați un post vacant"
-  }
+    "noActivePlacement": "Mai întâi legați un post vacant",
+    "receivedOutOfRange": "Unele sume încasate ar ieși din noua durată: anulați mai întâi marcajul „încasat”",
+    "notWorking": "Începerea lucrului se poate anula doar pentru o angajare în care persoana lucrează",
+    "hasReceived": "Angajarea are deja sume încasate: anulați mai întâi marcajul „încasat”",
+    "startDateOutOfRange": "Data începerii trebuie să fie nu mai devreme de anul 2000 și nu mai târziu de peste doi ani"
+  },
+  "editHint": "Calculele încă neîncasate din afara noii durate sau dinaintea noii date de începere vor fi șterse.",
+  "revertStart": "Anulează începerea lucrului",
+  "revertStartConfirm": "Readuceți angajarea la starea „Convenit” și ștergeți data începerii? Calculele neîncasate vor fi șterse. Etapa candidatului nu se schimbă: mutați-o separat."
 }

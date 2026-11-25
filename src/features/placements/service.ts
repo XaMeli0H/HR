@@ -2,9 +2,11 @@ import { and, desc, eq, gt, inArray, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
 import type { PlacementStatus } from '@/db/enums';
 import { candidates, commissionAccruals, employers, placements, vacancies } from '@/db/schema';
+import { isAccrualPeriod } from '@/features/commission/calc';
 import { AppError } from '@/lib/action';
 import { monthOf } from '@/lib/dates';
 import type { Currency } from '@/lib/money';
+import type { Stage } from '@/lib/stages';
 
 export type Placement = typeof placements.$inferSelect;
 /** A placement plus the names shown next to it. */
@@ -25,6 +27,17 @@ export type PlacementTerms = {
   notes?: string | null;
 };
 export type PlacementInput = PlacementTerms & { candidateId: number; vacancyId: number };
+
+/** Candidate stages at which a placement with a start date is already a working one. */
+const AT_WORK_STAGES: readonly Stage[] = ['working', 'commission'];
+
+/**
+ * Status of an agreed / working placement after its start date is set or
+ * changed: a placement with a start date of a candidate already at work is working.
+ */
+function statusFor(current: PlacementStatus, startDate: string | null, stage: Stage): PlacementStatus {
+  return current === 'agreed' && startDate && AT_WORK_STAGES.includes(stage) ? 'working' : current;
+}
 
 function notFound(): never {
   throw new AppError('placements.errors.notFound');
@@ -61,7 +74,7 @@ function textOrNull(value: string | null | undefined): string | null {
 export async function createPlacement(db: Db, input: PlacementInput): Promise<Placement> {
   return db.transaction(async (tx) => {
     const [candidate] = await tx
-      .select({ status: candidates.status })
+      .select({ status: candidates.status, stage: candidates.stage })
       .from(candidates)
       .where(eq(candidates.id, input.candidateId));
     if (!candidate) throw new AppError('candidates.errors.notFound');
@@ -94,7 +107,7 @@ export async function createPlacement(db: Db, input: PlacementInput): Promise<Pl
         currency: fromVacancy ? vacancy.salaryCurrency : (input.currency ?? vacancy.salaryCurrency),
         agreedAt: input.agreedAt,
         startDate: input.startDate || null,
-        status: 'agreed',
+        status: statusFor('agreed', input.startDate || null, candidate.stage),
         notes: textOrNull(input.notes),
       })
       .returning();
@@ -112,25 +125,74 @@ function assertActive(placement: Placement | undefined): Placement {
 
 /**
  * Changes the terms of an agreed or working placement. Existing accruals keep
- * their snapshot; only months accrued later use the new terms.
+ * their snapshot; only months accrued later use the new terms. Unreceived
+ * accruals that fall outside the new start / term are removed; a received one
+ * there refuses the change (undo "received" first). With a start date and the
+ * candidate already at work, an agreed placement becomes working.
  */
 export async function updatePlacement(db: Db, id: number, input: PlacementTerms): Promise<Placement> {
-  const current = assertActive((await db.select().from(placements).where(eq(placements.id, id)))[0]);
-  const terms = checkTerms(input.salaryMinor, input.commissionBps, input.commissionMonths);
-  const startDate = input.startDate || null;
-  if (current.status === 'working' && !startDate) throw new AppError('placements.errors.startRequired', 'startDate');
-  const [placement] = await db
-    .update(placements)
-    .set({
-      ...terms,
-      currency: input.currency ?? current.currency,
-      agreedAt: input.agreedAt,
-      startDate,
-      notes: textOrNull(input.notes),
-    })
-    .where(eq(placements.id, id))
-    .returning();
-  return placement;
+  return db.transaction(async (tx) => {
+    const current = assertActive((await tx.select().from(placements).where(eq(placements.id, id)))[0]);
+    const terms = checkTerms(input.salaryMinor, input.commissionBps, input.commissionMonths);
+    const startDate = input.startDate || null;
+    if (current.status === 'working' && !startDate) {
+      throw new AppError('placements.errors.startRequired', 'startDate');
+    }
+
+    const accruals = await tx
+      .select({ id: commissionAccruals.id, period: commissionAccruals.period, status: commissionAccruals.status })
+      .from(commissionAccruals)
+      .where(eq(commissionAccruals.placementId, id));
+    const outside = accruals.filter((a) => !isAccrualPeriod(a.period, startDate, current.endDate, terms.commissionMonths));
+    if (outside.some((a) => a.status === 'received')) throw new AppError('placements.errors.receivedOutOfRange');
+    if (outside.length > 0) {
+      await tx.delete(commissionAccruals).where(inArray(commissionAccruals.id, outside.map((a) => a.id)));
+    }
+
+    const [candidate] = await tx
+      .select({ stage: candidates.stage })
+      .from(candidates)
+      .where(eq(candidates.id, current.candidateId));
+    const [placement] = await tx
+      .update(placements)
+      .set({
+        ...terms,
+        currency: input.currency ?? current.currency,
+        agreedAt: input.agreedAt,
+        startDate,
+        status: statusFor(current.status, startDate, candidate.stage),
+        notes: textOrNull(input.notes),
+      })
+      .where(eq(placements.id, id))
+      .returning();
+    return placement;
+  });
+}
+
+/**
+ * Undoes a mistaken start of work: the working placement is agreed again, without
+ * a start date, and its unreceived accruals are removed. Refused once any accrual
+ * was received. The candidate's stage is not changed here.
+ */
+export async function revertStart(db: Db, id: number): Promise<Placement> {
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(placements).where(eq(placements.id, id));
+    if (!current) notFound();
+    if (current.status !== 'working') throw new AppError('placements.errors.notWorking');
+    const [received] = await tx
+      .select({ id: commissionAccruals.id })
+      .from(commissionAccruals)
+      .where(and(eq(commissionAccruals.placementId, id), eq(commissionAccruals.status, 'received')))
+      .limit(1);
+    if (received) throw new AppError('placements.errors.hasReceived');
+    await tx.delete(commissionAccruals).where(eq(commissionAccruals.placementId, id));
+    const [placement] = await tx
+      .update(placements)
+      .set({ status: 'agreed', startDate: null })
+      .where(eq(placements.id, id))
+      .returning();
+    return placement;
+  });
 }
 
 /**

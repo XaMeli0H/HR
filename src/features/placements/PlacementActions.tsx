@@ -1,11 +1,11 @@
 'use client';
 
-import { Ban, CircleStop } from 'lucide-react';
+import { Ban, CircleStop, Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button, ConfirmButton, Dialog, Field, FormError, Input, useActionForm } from '@/components/ui';
 import type { PlacementStatus } from '@/db/enums';
-import { cancelPlacementAction, endPlacementAction } from './actions';
+import { cancelPlacementAction, endPlacementAction, revertStartAction } from './actions';
 
 function EndForm({ id, today, onDone }: { id: number; today: string; onDone: () => void }) {
   const t = useTranslations('placements');
@@ -30,7 +30,10 @@ function EndForm({ id, today, onDone }: { id: number; today: string; onDone: () 
   );
 }
 
-/** "End" for a started placement, "cancel" for an agreement where the person never started. */
+/**
+ * "End" for a started placement, "cancel" for an agreement where the person never
+ * started, "undo start of work" for a working placement (a mistaken move to working).
+ */
 export function PlacementActions({
   id,
   status,
@@ -46,8 +49,8 @@ export function PlacementActions({
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
 
-  async function cancel() {
-    const result = await cancelPlacementAction({ id });
+  async function run(action: typeof cancelPlacementAction) {
+    const result = await action({ id });
     setError(result.ok ? undefined : t(result.error));
   }
 
@@ -60,8 +63,14 @@ export function PlacementActions({
             {t('placements.end')}
           </Button>
         )}
+        {status === 'working' && (
+          <ConfirmButton size="sm" message={t('placements.revertStartConfirm')} onConfirm={() => run(revertStartAction)}>
+            <Undo2 className="size-4" aria-hidden />
+            {t('placements.revertStart')}
+          </ConfirmButton>
+        )}
         {status === 'agreed' && (
-          <ConfirmButton size="sm" message={t('placements.cancelConfirm')} onConfirm={cancel}>
+          <ConfirmButton size="sm" message={t('placements.cancelConfirm')} onConfirm={() => run(cancelPlacementAction)}>
             <Ban className="size-4" aria-hidden />
             {t('placements.cancel')}
           </ConfirmButton>

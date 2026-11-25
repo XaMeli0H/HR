@@ -10,7 +10,7 @@
   "totalReceived": "Încasat",
   "totalOutstanding": "De încasat",
   "editBase": "Modifică baza",
-  "editBaseHint": "De exemplu, pentru o primă lună incompletă. Suma se recalculează după procentul acestui calcul.",
+  "editBaseHint": "De exemplu, pentru o primă lună incompletă; 0 înseamnă fără comision în această lună. Suma se recalculează după procentul acestui calcul.",
   "markReceived": "Marchează ca încasat",
   "unmark": "Anulează marcajul",
   "notSet": "—",
@@ -35,7 +35,8 @@
   },
   "errors": {
     "notFound": "Calculul nu a fost găsit",
-    "baseInvalid": "Introduceți o sumă mai mare ca zero, de exemplu 12000 sau 12000,50",
-    "alreadyReceived": "Suma este deja încasată: anulați mai întâi marcajul"
+    "baseInvalid": "Introduceți o sumă de 0 sau mai mare, de exemplu 12000 sau 12000,50",
+    "alreadyReceived": "Suma este deja încasată: anulați mai întâi marcajul",
+    "notReceived": "Suma nu este încă încasată"
   }
 }

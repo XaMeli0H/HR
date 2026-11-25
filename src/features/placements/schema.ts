@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parsePercentToBps } from '@/features/vacancies/percent';
+import { today } from '@/lib/dates';
 import { CURRENCIES, parseMoney } from '@/lib/money';
 
 const id = z.coerce.number().int().positive();
@@ -32,13 +33,25 @@ const commissionMonths = z.union([
     .min(1, 'placements.errors.monthsInvalid'),
 ]);
 
+const EARLIEST_START = '2000-01-01';
+/** The same day two years ahead (2028-02-29 → 2030-02-29, still fine for comparing). */
+const latestStart = () => `${Number(today().slice(0, 4)) + 2}${today().slice(4)}`;
+
+/** A typo in the year would otherwise create dozens of accruals in one click. */
+const startDate = z.union([
+  emptyToNull,
+  z.iso
+    .date()
+    .refine((d) => d >= EARLIEST_START && d <= latestStart(), 'placements.errors.startDateOutOfRange'),
+]);
+
 const termsSchema = z.object({
   salary,
   currency: z.enum(CURRENCIES),
   commission,
   commissionMonths,
   agreedAt: z.iso.date(),
-  startDate: z.union([emptyToNull, z.iso.date()]).optional(),
+  startDate: startDate.optional(),
   notes: z.string().trim().max(2000).optional(),
 });
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { createCandidate } from '@/features/candidates/service';
 import { createEmployer } from '@/features/employers/service';
-import { createPlacement, endPlacement, updatePlacement, type PlacementInput } from '@/features/placements/service';
+import { cancelPlacement, createPlacement, endPlacement, updatePlacement, type PlacementInput } from '@/features/placements/service';
 import { createUser, setRate } from '@/features/settings/service';
 import { createVacancy } from '@/features/vacancies/service';
 import { createTestDb } from '@/test/db';
@@ -114,6 +114,13 @@ describe('generateAccruals', () => {
     expect(await generateAccruals(db, notStarted.id, '2027-06')).toBe(0);
   });
 
+  it('creates nothing for a cancelled placement even with a start date', async () => {
+    const p = await place(ravi);
+    await cancelPlacement(db, p.id);
+    expect(await generateAccruals(db, p.id, '2027-06')).toBe(0);
+    expect(await generateAllAccruals(db, '2027-06')).toBe(0);
+  });
+
   it('refuses an unknown placement', async () => {
     await expect(generateAccruals(db, 999, '2026-11')).rejects.toMatchObject({ key: 'placements.errors.notFound' });
   });
@@ -142,11 +149,20 @@ describe('updateAccrual', () => {
     });
   });
 
-  it('refuses a received accrual and an invalid base', async () => {
+  it('accepts a zero base: no commission this month, and generation still skips the month', async () => {
+    const p = await place(ravi, { salaryMinor: 100_000, currency: 'EUR' });
+    await generateAccruals(db, p.id, '2026-11');
+    const [row] = await listAccruals(db, { placementId: p.id });
+    expect(await updateAccrual(db, row.id, { baseMinor: 0 })).toMatchObject({ baseMinor: 0, amountMinor: 0, baseAmountMinor: 0 });
+    expect(await generateAccruals(db, p.id, '2026-11')).toBe(0);
+    expect(await commissionTotals(db, ravi)).toEqual({ accruedBaseMinor: 0, receivedBaseMinor: 0 });
+  });
+
+  it('refuses a received accrual and a negative base', async () => {
     const p = await place(ravi);
     await generateAccruals(db, p.id, '2026-11');
     const [row] = await listAccruals(db, { placementId: p.id });
-    await expect(updateAccrual(db, row.id, { baseMinor: 0 })).rejects.toMatchObject({ field: 'base' });
+    await expect(updateAccrual(db, row.id, { baseMinor: -1 })).rejects.toMatchObject({ field: 'base' });
     await markReceived(db, row.id, '2026-12-05');
     await expect(updateAccrual(db, row.id, { baseMinor: 1 })).rejects.toMatchObject({
       key: 'commission.errors.alreadyReceived',
@@ -157,7 +173,7 @@ describe('updateAccrual', () => {
 describe('markReceived and commissionTotals', () => {
   it('moves an accrual into received and back, per candidate', async () => {
     const pr = await place(ravi);
-    const pa = await place(anna, { salaryMinor: 100_000, currency: 'EUR', commissionBps: 1000 });
+    await place(anna, { salaryMinor: 100_000, currency: 'EUR', commissionBps: 1000 });
     await generateAllAccruals(db, '2026-12');
     expect(await commissionTotals(db, ravi)).toEqual({ accruedBaseMinor: 240_000, receivedBaseMinor: 0 });
     expect(await commissionTotals(db, anna)).toEqual({ accruedBaseMinor: 390_000, receivedBaseMinor: 0 });
@@ -169,7 +185,6 @@ describe('markReceived and commissionTotals', () => {
 
     expect(await unmarkReceived(db, first.id)).toMatchObject({ status: 'accrued', receivedAt: null });
     expect(await commissionTotals(db, ravi)).toEqual({ accruedBaseMinor: 240_000, receivedBaseMinor: 0 });
-    expect(pa.currency).toBe('EUR');
   });
 
   it('sums over all placements of the candidate', async () => {
@@ -210,5 +225,20 @@ describe('endPlacement and accruals', () => {
     await unmarkReceived(db, rows[3].id);
     await endPlacement(db, p.id, '2026-12-15');
     expect((await listAccruals(db, { placementId: p.id })).map((r) => r.period)).toEqual(['2026-11', '2026-12']);
+  });
+});
+
+describe('markReceived and unmarkReceived guards', () => {
+  it('refuses to re-mark a received accrual or to unmark an accrued one', async () => {
+    const p = await place(ravi);
+    await generateAccruals(db, p.id, '2026-11');
+    const [row] = await listAccruals(db, { placementId: p.id });
+    await expect(unmarkReceived(db, row.id)).rejects.toMatchObject({ key: 'commission.errors.notReceived' });
+    await markReceived(db, row.id, '2026-12-10');
+    await expect(markReceived(db, row.id, '2026-12-20')).rejects.toMatchObject({
+      key: 'commission.errors.alreadyReceived',
+    });
+    expect((await listAccruals(db, { placementId: p.id }))[0].receivedAt).toBe('2026-12-10');
+    await expect(markReceived(db, 999, '2026-12-20')).rejects.toMatchObject({ key: 'commission.errors.notFound' });
   });
 });

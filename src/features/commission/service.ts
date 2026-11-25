@@ -77,11 +77,11 @@ export async function generateAllAccruals(db: Db, upTo: string): Promise<number>
 
 /**
  * Corrects the salary base of an accrual not yet received (e.g. a partial first
- * month). The amount is recomputed with the row's own percent, the base-currency
+ * month; 0 = no commission this month, the month stays so it is not accrued again). The amount is recomputed with the row's own percent, the base-currency
  * amount at the current rate.
  */
 export async function updateAccrual(db: Db, id: number, input: { baseMinor: number }): Promise<Accrual> {
-  if (!Number.isSafeInteger(input.baseMinor) || input.baseMinor <= 0) {
+  if (!Number.isSafeInteger(input.baseMinor) || input.baseMinor < 0) {
     throw new AppError('commission.errors.baseInvalid', 'base');
   }
   const [current] = await db.select().from(commissionAccruals).where(eq(commissionAccruals.id, id));
@@ -97,23 +97,27 @@ export async function updateAccrual(db: Db, id: number, input: { baseMinor: numb
   return row ?? notFound();
 }
 
-async function setReceived(db: Db, id: number, receivedAt: string | null): Promise<Accrual> {
+/** Moves an accrual from one status to the other; refuses a row not in `from` (no silent overwrite). */
+async function setReceived(db: Db, id: number, from: AccrualStatus, receivedAt: string | null): Promise<Accrual> {
   const [row] = await db
     .update(commissionAccruals)
     .set({ status: receivedAt ? 'received' : 'accrued', receivedAt })
-    .where(eq(commissionAccruals.id, id))
+    .where(and(eq(commissionAccruals.id, id), eq(commissionAccruals.status, from)))
     .returning();
-  return row ?? notFound();
+  if (row) return row;
+  const [exists] = await db.select({ id: commissionAccruals.id }).from(commissionAccruals).where(eq(commissionAccruals.id, id));
+  if (!exists) notFound();
+  throw new AppError(from === 'accrued' ? 'commission.errors.alreadyReceived' : 'commission.errors.notReceived');
 }
 
-/** Marks the money as received on `receivedAt` (`YYYY-MM-DD`). */
+/** Marks the money as received on `receivedAt` (`YYYY-MM-DD`); refuses an already received accrual. */
 export async function markReceived(db: Db, id: number, receivedAt: string): Promise<Accrual> {
-  return setReceived(db, id, receivedAt);
+  return setReceived(db, id, 'accrued', receivedAt);
 }
 
-/** Undoes markReceived: back to accrued, without a date. */
+/** Undoes markReceived: back to accrued, without a date; refuses an accrual that is not received. */
 export async function unmarkReceived(db: Db, id: number): Promise<Accrual> {
-  return setReceived(db, id, null);
+  return setReceived(db, id, 'received', null);
 }
 
 export type AccrualFilter = { placementId?: number; period?: string; status?: AccrualStatus };

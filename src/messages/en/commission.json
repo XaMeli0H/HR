@@ -10,7 +10,7 @@
   "totalReceived": "Received",
   "totalOutstanding": "Outstanding",
   "editBase": "Change base",
-  "editBaseHint": "For example, for a partial first month. The amount is recomputed with this accrual's percent.",
+  "editBaseHint": "For example, for a partial first month; 0 means no commission this month. The amount is recomputed with this accrual's percent.",
   "markReceived": "Mark as received",
   "unmark": "Undo received",
   "notSet": "—",
@@ -35,7 +35,8 @@
   },
   "errors": {
     "notFound": "Accrual not found",
-    "baseInvalid": "Enter an amount above zero, for example 12000 or 12000.50",
-    "alreadyReceived": "This accrual is already received: undo the mark first"
+    "baseInvalid": "Enter an amount of 0 or more, for example 12000 or 12000.50",
+    "alreadyReceived": "This accrual is already received: undo the mark first",
+    "notReceived": "This accrual is not received yet"
   }
 }

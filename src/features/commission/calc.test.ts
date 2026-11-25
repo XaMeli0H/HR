@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accrualPeriods } from './calc';
+import { accrualPeriods, isAccrualPeriod } from './calc';
 
 describe('accrualPeriods', () => {
   it('stops after the term', () => {
@@ -24,5 +24,27 @@ describe('accrualPeriods', () => {
 
   it('counts the start month when upTo is that month', () => {
     expect(accrualPeriods('2026-11-24', null, null, '2026-11')).toEqual(['2026-11']);
+  });
+});
+
+describe('accrualPeriods bounds', () => {
+  it('never goes beyond upTo, even with a far end date and no term', () => {
+    expect(accrualPeriods('2026-11-24', '2099-12-31', null, '2027-01')).toEqual(['2026-11', '2026-12', '2027-01']);
+  });
+});
+
+describe('isAccrualPeriod', () => {
+  it('is true from the start month through the term and the end month', () => {
+    expect(isAccrualPeriod('2026-11', '2026-11-24', null, null)).toBe(true);
+    expect(isAccrualPeriod('2030-05', '2026-11-24', null, null)).toBe(true);
+    expect(isAccrualPeriod('2027-01', '2026-11-24', null, 3)).toBe(true);
+    expect(isAccrualPeriod('2026-12', '2026-11-24', '2026-12-01', null)).toBe(true);
+  });
+
+  it('is false before the start, after the term, after the end and without a start', () => {
+    expect(isAccrualPeriod('2026-10', '2026-11-24', null, null)).toBe(false);
+    expect(isAccrualPeriod('2027-02', '2026-11-24', null, 3)).toBe(false);
+    expect(isAccrualPeriod('2027-01', '2026-11-24', '2026-12-01', null)).toBe(false);
+    expect(isAccrualPeriod('2026-11', null, null, null)).toBe(false);
   });
 });

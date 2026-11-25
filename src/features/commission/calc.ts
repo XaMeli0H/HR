@@ -22,3 +22,21 @@ export function accrualPeriods(
   for (let period = first; comparePeriods(period, last) <= 0; period = addMonths(period, 1)) periods.push(period);
   return periods;
 }
+
+/**
+ * Whether `period` lies in the commission range of a placement (the same range
+ * as accrualPeriods without an upTo limit). False without a start date.
+ */
+export function isAccrualPeriod(
+  period: string,
+  startDate: string | null,
+  endDate: string | null,
+  commissionMonths: number | null,
+): boolean {
+  if (!startDate) return false;
+  const first = monthOf(startDate);
+  if (comparePeriods(period, first) < 0) return false;
+  if (endDate && comparePeriods(period, monthOf(endDate)) > 0) return false;
+  if (commissionMonths != null && comparePeriods(period, addMonths(first, commissionMonths - 1)) > 0) return false;
+  return true;
+}
