@@ -33,12 +33,14 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
       {r.currency !== baseCurrency && <span className="text-muted block text-xs">{money(r.baseAmountMinor)}</span>}
     </Td>
   );
-  const reimbursable = expenses
-    .filter((e) => e.reimbursableBy !== 'none')
-    .map((e) => ({
-      id: e.id,
-      label: `${e.date} · ${t(`expenses.categories.${e.category}`)} · ${money(e.amountMinor, e.currency)}`,
-    }));
+  const labelOf = (e: (typeof expenses)[number]) =>
+    t('expenses.expenseLabel', {
+      date: e.date,
+      category: t(`expenses.categories.${e.category}`),
+      amount: money(e.amountMinor, e.currency),
+    });
+  const labels = new Map(expenses.map((e) => [e.id, labelOf(e)]));
+  const reimbursable = expenses.filter((e) => e.reimbursableBy !== 'none').map((e) => ({ id: e.id, label: labelOf(e) }));
   const categories = Object.entries(totals.byCategory).sort((a, b) => b[1] - a[1]);
 
   return (
@@ -69,7 +71,7 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
                 <tr key={e.id}>
                   <Td className="text-muted whitespace-nowrap">{e.date}</Td>
                   <Td>{t(`expenses.categories.${e.category}`)}</Td>
-                  <Td className="text-muted">{e.stage ? t(`stages.${e.stage}`) : '—'}</Td>
+                  <Td className="text-muted">{e.stage ? t(`stages.${e.stage}`) : t('expenses.noStage')}</Td>
                   {amountCell(e)}
                   <Td className="text-muted">{t(`expenses.reimbursableBy.${e.reimbursableBy}`)}</Td>
                   <Td className="text-muted">{e.description}</Td>
@@ -134,6 +136,7 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
                 <Th>{t('expenses.fields.date')}</Th>
                 <Th>{t('expenses.fields.payer')}</Th>
                 <Th className="text-right">{t('expenses.fields.amount')}</Th>
+                <Th>{t('expenses.fields.expense')}</Th>
                 <Th>{t('expenses.fields.notes')}</Th>
                 <Th />
               </tr>
@@ -144,6 +147,9 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
                   <Td className="text-muted whitespace-nowrap">{r.date}</Td>
                   <Td>{t(`expenses.payers.${r.payer}`)}</Td>
                   {amountCell(r)}
+                  <Td className="text-muted">
+                    {r.expenseId ? (labels.get(r.expenseId) ?? t('expenses.noExpense')) : t('expenses.noExpense')}
+                  </Td>
                   <Td className="text-muted">{r.notes}</Td>
                   <Td>
                     <div className="flex justify-end">

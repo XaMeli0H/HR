@@ -68,6 +68,10 @@
     "notFound": "Expense not found",
     "hasReimbursements": "Cannot delete the expense: reimbursements are linked to it. Delete them first.",
     "expenseMismatch": "This expense belongs to another candidate",
-    "reimbursementNotFound": "Reimbursement not found"
-  }
+    "reimbursementNotFound": "Reimbursement not found",
+    "expenseNotReimbursable": "This expense is not marked as reimbursable",
+    "expenseNotFound": "Expense not found"
+  },
+  "summary": "Records: {count} · Total: {total}",
+  "expenseLabel": "{date} · {category} · {amount}"
 }

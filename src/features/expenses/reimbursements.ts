@@ -25,12 +25,12 @@ export async function addReimbursement(db: Db, input: ReimbursementInput, userId
   await assertCandidate(db, input.candidateId);
   if (input.expenseId) {
     const [expense] = await db
-      .select({ candidateId: expenses.candidateId })
+      .select({ candidateId: expenses.candidateId, reimbursableBy: expenses.reimbursableBy })
       .from(expenses)
       .where(eq(expenses.id, input.expenseId));
-    if (!expense || expense.candidateId !== input.candidateId) {
-      throw new AppError('expenses.errors.expenseMismatch', 'expenseId');
-    }
+    if (!expense) throw new AppError('expenses.errors.expenseNotFound', 'expenseId');
+    if (expense.candidateId !== input.candidateId) throw new AppError('expenses.errors.expenseMismatch', 'expenseId');
+    if (expense.reimbursableBy === 'none') throw new AppError('expenses.errors.expenseNotReimbursable', 'expenseId');
   }
   const baseAmountMinor = toBase(input.amountMinor, await requireRate(db, input.currency));
   const [row] = await db

@@ -31,7 +31,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<'/expense
     <>
       <PageHeader
         title={t('expenses.title')}
-        description={`${t('expenses.count', { count: rows.length })} · ${t('expenses.total')}: ${formatMoney(total, baseCurrency, locale)}`}
+        description={t('expenses.summary', { count: rows.length, total: formatMoney(total, baseCurrency, locale) })}
       />
       <ExpenseFilters filter={filter} />
       <Card>
@@ -62,7 +62,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<'/expense
                     </Link>
                   </Td>
                   <Td>{t(`expenses.categories.${e.category}`)}</Td>
-                  <Td className="text-muted">{e.stage ? t(`stages.${e.stage}`) : '—'}</Td>
+                  <Td className="text-muted">{e.stage ? t(`stages.${e.stage}`) : t('expenses.noStage')}</Td>
                   <Td className="text-right whitespace-nowrap">
                     {formatMoney(e.amountMinor, e.currency, locale)}
                     {e.currency !== baseCurrency && (

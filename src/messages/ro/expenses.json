@@ -68,6 +68,10 @@
     "notFound": "Cheltuiala nu a fost găsită",
     "hasReimbursements": "Cheltuiala nu poate fi ștearsă: are restituiri legate. Ștergeți-le mai întâi.",
     "expenseMismatch": "Această cheltuială aparține altui candidat",
-    "reimbursementNotFound": "Restituirea nu a fost găsită"
-  }
+    "reimbursementNotFound": "Restituirea nu a fost găsită",
+    "expenseNotReimbursable": "Această cheltuială nu este marcată pentru restituire",
+    "expenseNotFound": "Cheltuiala nu a fost găsită"
+  },
+  "summary": "Înregistrări: {count} · Total: {total}",
+  "expenseLabel": "{date} · {category} · {amount}"
 }

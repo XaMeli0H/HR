@@ -198,9 +198,22 @@ describe('reimbursements', () => {
   it('refuses a link to another candidate\'s expense and a zero amount', async () => {
     const e = await addExpense(db, flight(anna, { reimbursableBy: 'worker' }), userId);
     const base = { candidateId: ravi, payer: 'worker' as const, date: '2026-04-01', currency: 'MDL' as const };
-    await expect(addReimbursement(db, { ...base, amountMinor: 100, expenseId: e.id }, userId)).rejects.toBeInstanceOf(
-      AppError,
-    );
-    await expect(addReimbursement(db, { ...base, amountMinor: 0 }, userId)).rejects.toBeInstanceOf(AppError);
+    await expect(addReimbursement(db, { ...base, amountMinor: 100, expenseId: e.id }, userId)).rejects.toMatchObject({
+      key: 'expenses.errors.expenseMismatch',
+    });
+    await expect(addReimbursement(db, { ...base, amountMinor: 0 }, userId)).rejects.toMatchObject({
+      key: 'expenses.errors.amountInvalid',
+    });
+  });
+
+  it('refuses a missing expense and an expense not marked reimbursable', async () => {
+    const plain = await addExpense(db, flight(ravi), userId);
+    const base = { candidateId: ravi, payer: 'worker' as const, date: '2026-04-01', currency: 'MDL' as const, amountMinor: 100 };
+    await expect(addReimbursement(db, { ...base, expenseId: 9999 }, userId)).rejects.toMatchObject({
+      key: 'expenses.errors.expenseNotFound',
+    });
+    await expect(addReimbursement(db, { ...base, expenseId: plain.id }, userId)).rejects.toMatchObject({
+      key: 'expenses.errors.expenseNotReimbursable',
+    });
   });
 });
