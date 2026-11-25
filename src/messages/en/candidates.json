@@ -1,1 +1,101 @@
-{}
+{
+  "title": "Candidates",
+  "new": "New candidate",
+  "edit": "Edit",
+  "editTitle": "Edit candidate",
+  "delete": "Delete",
+  "deleteConfirm": "Delete candidate {name} together with the stage history and deadlines?",
+  "empty": "No candidates yet",
+  "emptyFiltered": "Nobody found. Change the search criteria.",
+  "count": "{count, plural, one {# candidate} other {# candidates}}",
+  "fields": {
+    "name": "Name",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "country": "Country",
+    "birthDate": "Date of birth",
+    "phone": "Phone",
+    "email": "Email",
+    "messenger": "Messenger",
+    "passportNumber": "Passport number",
+    "passportExpiry": "Passport valid until",
+    "source": "Source",
+    "profession": "Profession",
+    "languages": "Languages",
+    "notes": "Notes",
+    "responsibleUserId": "Responsible",
+    "stage": "Stage",
+    "status": "Status",
+    "createdAt": "Added",
+    "daysOnStage": "On stage"
+  },
+  "sections": {
+    "personal": "Personal details",
+    "contacts": "Contacts",
+    "passport": "Passport",
+    "work": "Work and notes"
+  },
+  "placeholders": {
+    "messenger": "WhatsApp, Telegram, Viber…",
+    "source": "Partner, advert, referral…",
+    "languages": "English, Russian…"
+  },
+  "country": {
+    "choose": "Choose a country",
+    "frequent": "Frequent",
+    "all": "All countries"
+  },
+  "notSet": "—",
+  "nobody": "Not assigned",
+  "statuses": {
+    "active": "Active",
+    "rejected": "Rejected",
+    "withdrawn": "Withdrew"
+  },
+  "filters": {
+    "q": "Search",
+    "qPlaceholder": "Name or passport number",
+    "anyStage": "All stages",
+    "anyStatus": "All statuses",
+    "anyCountry": "All countries",
+    "apply": "Search",
+    "reset": "Reset"
+  },
+  "tabs": {
+    "overview": "Overview",
+    "work": "Work",
+    "expenses": "Expenses",
+    "documents": "Documents",
+    "deadlines": "Deadlines",
+    "history": "History"
+  },
+  "days": "{count, plural, one {# day} other {# days}}",
+  "stage": {
+    "next": "Next stage",
+    "nextTo": "Move to “{stage}”",
+    "moveTo": "Move to…",
+    "moveTitle": "Move to another stage",
+    "toStage": "New stage",
+    "comment": "Comment",
+    "commentHint": "Optional: why the move",
+    "move": "Move",
+    "last": "Last stage"
+  },
+  "history": {
+    "empty": "No history yet",
+    "created": "Added at stage “{stage}”",
+    "moved": "{from} → {to}",
+    "by": "{user}, {date}"
+  },
+  "funnel": {
+    "title": "Funnel",
+    "description": "Active candidates by stage",
+    "empty": "Empty"
+  },
+  "errors": {
+    "notFound": "Candidate not found",
+    "sameStage": "The candidate is already at this stage",
+    "hasRecords": "This candidate cannot be deleted: expenses, reimbursements, documents or a placement are attached. Change the status instead.",
+    "countryInvalid": "Choose a country from the list"
+  }
+}

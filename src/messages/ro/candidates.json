@@ -1,1 +1,101 @@
-{}
+{
+  "title": "Candidați",
+  "new": "Candidat nou",
+  "edit": "Editează",
+  "editTitle": "Editarea candidatului",
+  "delete": "Șterge",
+  "deleteConfirm": "Ștergeți candidatul {name} împreună cu istoricul etapelor și termenele?",
+  "empty": "Încă nu există candidați",
+  "emptyFiltered": "Nu am găsit pe nimeni. Modificați criteriile de căutare.",
+  "count": "{count, plural, one {# candidat} few {# candidați} other {# de candidați}}",
+  "fields": {
+    "name": "Nume și prenume",
+    "firstName": "Prenume",
+    "lastName": "Nume",
+    "country": "Țara",
+    "birthDate": "Data nașterii",
+    "phone": "Telefon",
+    "email": "E-mail",
+    "messenger": "Messenger",
+    "passportNumber": "Numărul pașaportului",
+    "passportExpiry": "Pașaport valabil până la",
+    "source": "Sursa",
+    "profession": "Profesia",
+    "languages": "Limbi",
+    "notes": "Notițe",
+    "responsibleUserId": "Responsabil",
+    "stage": "Etapa",
+    "status": "Statut",
+    "createdAt": "Adăugat",
+    "daysOnStage": "Pe etapă"
+  },
+  "sections": {
+    "personal": "Date personale",
+    "contacts": "Contacte",
+    "passport": "Pașaport",
+    "work": "Muncă și notițe"
+  },
+  "placeholders": {
+    "messenger": "WhatsApp, Telegram, Viber…",
+    "source": "Partener, publicitate, recomandare…",
+    "languages": "engleză, rusă…"
+  },
+  "country": {
+    "choose": "Alegeți țara",
+    "frequent": "Frecvente",
+    "all": "Toate țările"
+  },
+  "notSet": "—",
+  "nobody": "Neatribuit",
+  "statuses": {
+    "active": "În lucru",
+    "rejected": "Respins",
+    "withdrawn": "S-a retras"
+  },
+  "filters": {
+    "q": "Căutare",
+    "qPlaceholder": "Prenume, nume sau pașaport",
+    "anyStage": "Toate etapele",
+    "anyStatus": "Toate statuturile",
+    "anyCountry": "Toate țările",
+    "apply": "Caută",
+    "reset": "Resetează"
+  },
+  "tabs": {
+    "overview": "Prezentare",
+    "work": "Muncă",
+    "expenses": "Cheltuieli",
+    "documents": "Documente",
+    "deadlines": "Termene",
+    "history": "Istoric"
+  },
+  "days": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
+  "stage": {
+    "next": "Etapa următoare",
+    "nextTo": "Mută la etapa „{stage}”",
+    "moveTo": "Mută…",
+    "moveTitle": "Mutare la altă etapă",
+    "toStage": "Etapa nouă",
+    "comment": "Comentariu",
+    "commentHint": "Opțional: de ce mutăm",
+    "move": "Mută",
+    "last": "Ultima etapă"
+  },
+  "history": {
+    "empty": "Istoricul este gol",
+    "created": "Adăugat la etapa „{stage}”",
+    "moved": "{from} → {to}",
+    "by": "{user}, {date}"
+  },
+  "funnel": {
+    "title": "Pâlnie",
+    "description": "Candidații în lucru pe etape",
+    "empty": "Gol"
+  },
+  "errors": {
+    "notFound": "Candidatul nu a fost găsit",
+    "sameStage": "Candidatul este deja la această etapă",
+    "hasRecords": "Candidatul nu poate fi șters: are cheltuieli, rambursări, documente sau angajare atașate. Schimbați statutul în loc de ștergere.",
+    "countryInvalid": "Alegeți o țară din listă"
+  }
+}

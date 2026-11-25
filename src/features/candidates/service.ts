@@ -1,0 +1,181 @@
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
+import type { Db } from '@/db';
+import {
+  candidates,
+  documents,
+  expenses,
+  placements,
+  reimbursements,
+  stageHistory,
+  users,
+  type CANDIDATE_STATUSES,
+} from '@/db/schema';
+import { AppError } from '@/lib/action';
+import type { Stage } from '@/lib/stages';
+
+export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
+export type Candidate = typeof candidates.$inferSelect;
+/** A candidate plus when it entered its current stage (ms). */
+export type CandidateListItem = Candidate & { stageSince: number };
+
+const OPTIONAL_FIELDS = [
+  'birthDate',
+  'phone',
+  'email',
+  'messenger',
+  'passportNumber',
+  'passportExpiry',
+  'source',
+  'profession',
+  'languages',
+  'notes',
+] as const;
+
+export type CandidateInput = {
+  firstName: string;
+  lastName: string;
+  country: string;
+  responsibleUserId?: number | null;
+} & { [K in (typeof OPTIONAL_FIELDS)[number]]?: string | null };
+
+/** Trims the text fields; empty optional fields become null. */
+function toRow(input: CandidateInput) {
+  const row = {
+    firstName: input.firstName.trim(),
+    lastName: input.lastName.trim(),
+    country: input.country.trim().toUpperCase(),
+    responsibleUserId: input.responsibleUserId ?? null,
+  } as Pick<Candidate, 'firstName' | 'lastName' | 'country' | 'responsibleUserId' | (typeof OPTIONAL_FIELDS)[number]>;
+  for (const field of OPTIONAL_FIELDS) row[field] = input[field]?.trim() || null;
+  return row;
+}
+
+function notFound(): never {
+  throw new AppError('candidates.errors.notFound');
+}
+
+export async function createCandidate(db: Db, input: CandidateInput, userId: number): Promise<Candidate> {
+  return db.transaction(async (tx) => {
+    const now = Date.now();
+    const [candidate] = await tx
+      .insert(candidates)
+      .values({ ...toRow(input), stage: 'search', status: 'active', createdAt: now, updatedAt: now })
+      .returning();
+    await tx.insert(stageHistory).values({ candidateId: candidate.id, fromStage: null, toStage: 'search', at: now, userId });
+    return candidate;
+  });
+}
+
+/** Updates the profile fields; stage and status change only through changeStage / setStatus. */
+export async function updateCandidate(db: Db, id: number, input: CandidateInput): Promise<Candidate> {
+  const [candidate] = await db
+    .update(candidates)
+    .set({ ...toRow(input), updatedAt: Date.now() })
+    .where(eq(candidates.id, id))
+    .returning();
+  return candidate ?? notFound();
+}
+
+export async function getCandidate(db: Db, id: number): Promise<Candidate | null> {
+  const [candidate] = await db.select().from(candidates).where(eq(candidates.id, id));
+  return candidate ?? null;
+}
+
+export type CandidateFilter = { q?: string; stage?: Stage; status?: CandidateStatus; country?: string };
+
+function matches(candidate: Candidate, q: string): boolean {
+  const { firstName, lastName, passportNumber } = candidate;
+  const text = [`${firstName} ${lastName}`, `${lastName} ${firstName}`, passportNumber ?? ''].join('\n');
+  return text.toLocaleLowerCase().includes(q);
+}
+
+/**
+ * Newest first. `q` matches first name, last name and passport number,
+ * case-insensitively for any alphabet. SQLite's LOWER/LIKE fold only ASCII,
+ * so the text search runs in JS after the SQL filters.
+ */
+export async function listCandidates(db: Db, filter: CandidateFilter = {}): Promise<CandidateListItem[]> {
+  const conditions: SQL[] = [];
+  if (filter.stage) conditions.push(eq(candidates.stage, filter.stage));
+  if (filter.status) conditions.push(eq(candidates.status, filter.status));
+  if (filter.country) conditions.push(eq(candidates.country, filter.country.toUpperCase()));
+
+  const rows = await db
+    .select({
+      candidate: candidates,
+      stageSince: sql<number>`coalesce((select max(${stageHistory.at}) from ${stageHistory} where ${stageHistory.candidateId} = ${candidates.id}), ${candidates.createdAt})`,
+    })
+    .from(candidates)
+    .where(and(...conditions))
+    .orderBy(desc(candidates.createdAt), desc(candidates.id));
+
+  const q = filter.q?.trim().toLocaleLowerCase();
+  return rows
+    .filter((row) => !q || matches(row.candidate, q))
+    .map((row) => ({ ...row.candidate, stageSince: Number(row.stageSince) }));
+}
+
+export type StageChange = { candidateId: number; toStage: Stage; comment?: string | null };
+
+/** Moves a candidate to any other stage (forward or back) and records it in the history. */
+export async function changeStage(db: Db, change: StageChange, userId: number): Promise<Candidate> {
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(candidates).where(eq(candidates.id, change.candidateId));
+    if (!current) notFound();
+    if (current.stage === change.toStage) throw new AppError('candidates.errors.sameStage');
+
+    const now = Date.now();
+    const [candidate] = await tx
+      .update(candidates)
+      .set({ stage: change.toStage, updatedAt: now })
+      .where(eq(candidates.id, current.id))
+      .returning();
+    await tx.insert(stageHistory).values({
+      candidateId: current.id,
+      fromStage: current.stage,
+      toStage: change.toStage,
+      at: now,
+      userId,
+      comment: change.comment?.trim() || null,
+    });
+    return candidate;
+  });
+}
+
+export async function setStatus(db: Db, id: number, status: CandidateStatus): Promise<Candidate> {
+  const [candidate] = await db
+    .update(candidates)
+    .set({ status, updatedAt: Date.now() })
+    .where(eq(candidates.id, id))
+    .returning();
+  return candidate ?? notFound();
+}
+
+export type StageHistoryItem = typeof stageHistory.$inferSelect & { userName: string };
+
+/** Oldest first. */
+export async function listStageHistory(db: Db, candidateId: number): Promise<StageHistoryItem[]> {
+  const rows = await db
+    .select({ entry: stageHistory, userName: users.name })
+    .from(stageHistory)
+    .innerJoin(users, eq(users.id, stageHistory.userId))
+    .where(eq(stageHistory.candidateId, candidateId))
+    .orderBy(asc(stageHistory.at), asc(stageHistory.id));
+  return rows.map((row) => ({ ...row.entry, userName: row.userName }));
+}
+
+/**
+ * Deletes a candidate with its stage history and deadlines. Refuses when money
+ * or documents are attached: those must not disappear silently.
+ */
+export async function deleteCandidate(db: Db, id: number): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [candidate] = await tx.select({ id: candidates.id }).from(candidates).where(eq(candidates.id, id));
+    if (!candidate) notFound();
+    for (const table of [expenses, documents, placements, reimbursements]) {
+      const [row] = await tx.select({ id: table.id }).from(table).where(eq(table.candidateId, id)).limit(1);
+      if (row) throw new AppError('candidates.errors.hasRecords');
+    }
+    await tx.delete(candidates).where(eq(candidates.id, id));
+  });
+}

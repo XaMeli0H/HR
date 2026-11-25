@@ -1,0 +1,21 @@
+import { getTranslations } from 'next-intl/server';
+import { db } from '@/db';
+import { CandidateForm } from '@/features/candidates/CandidateForm';
+import { loadCandidate } from '@/features/candidates/load';
+import { listUsers } from '@/features/settings/service';
+import { requireUser } from '@/lib/auth';
+
+export default async function EditCandidatePage({ params }: PageProps<'/candidates/[id]/edit'>) {
+  await requireUser();
+  const [candidate, t, users] = await Promise.all([
+    loadCandidate((await params).id),
+    getTranslations('candidates'),
+    listUsers(db),
+  ]);
+  return (
+    <>
+      <h2 className="mb-4 text-lg font-semibold">{t('editTitle')}</h2>
+      <CandidateForm candidate={candidate} users={users.map(({ id, name }) => ({ id, name }))} />
+    </>
+  );
+}

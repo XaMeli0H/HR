@@ -1,1 +1,101 @@
-{}
+{
+  "title": "Кандидаты",
+  "new": "Новый кандидат",
+  "edit": "Редактировать",
+  "editTitle": "Редактирование кандидата",
+  "delete": "Удалить",
+  "deleteConfirm": "Удалить кандидата {name} вместе с историей этапов и сроками?",
+  "empty": "Кандидатов пока нет",
+  "emptyFiltered": "Никого не нашли. Измените условия поиска.",
+  "count": "{count, plural, one {# кандидат} few {# кандидата} many {# кандидатов} other {# кандидата}}",
+  "fields": {
+    "name": "Имя и фамилия",
+    "firstName": "Имя",
+    "lastName": "Фамилия",
+    "country": "Страна",
+    "birthDate": "Дата рождения",
+    "phone": "Телефон",
+    "email": "Эл. почта",
+    "messenger": "Мессенджер",
+    "passportNumber": "Номер паспорта",
+    "passportExpiry": "Паспорт действует до",
+    "source": "Источник",
+    "profession": "Профессия",
+    "languages": "Языки",
+    "notes": "Заметки",
+    "responsibleUserId": "Ответственный",
+    "stage": "Этап",
+    "status": "Статус",
+    "createdAt": "Добавлен",
+    "daysOnStage": "На этапе"
+  },
+  "sections": {
+    "personal": "Личные данные",
+    "contacts": "Контакты",
+    "passport": "Паспорт",
+    "work": "Работа и заметки"
+  },
+  "placeholders": {
+    "messenger": "WhatsApp, Telegram, Viber…",
+    "source": "Партнёр, реклама, рекомендация…",
+    "languages": "английский, русский…"
+  },
+  "country": {
+    "choose": "Выберите страну",
+    "frequent": "Частые",
+    "all": "Все страны"
+  },
+  "notSet": "—",
+  "nobody": "Не назначен",
+  "statuses": {
+    "active": "В работе",
+    "rejected": "Отказ",
+    "withdrawn": "Отказался сам"
+  },
+  "filters": {
+    "q": "Поиск",
+    "qPlaceholder": "Имя, фамилия или паспорт",
+    "anyStage": "Все этапы",
+    "anyStatus": "Все статусы",
+    "anyCountry": "Все страны",
+    "apply": "Найти",
+    "reset": "Сбросить"
+  },
+  "tabs": {
+    "overview": "Обзор",
+    "work": "Работа",
+    "expenses": "Расходы",
+    "documents": "Документы",
+    "deadlines": "Сроки",
+    "history": "История"
+  },
+  "days": "{count, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+  "stage": {
+    "next": "Следующий этап",
+    "nextTo": "Перевести на этап «{stage}»",
+    "moveTo": "Перевести…",
+    "moveTitle": "Перевод на другой этап",
+    "toStage": "Новый этап",
+    "comment": "Комментарий",
+    "commentHint": "Необязательно: почему переводим",
+    "move": "Перевести",
+    "last": "Последний этап"
+  },
+  "history": {
+    "empty": "История пуста",
+    "created": "Добавлен на этап «{stage}»",
+    "moved": "{from} → {to}",
+    "by": "{user}, {date}"
+  },
+  "funnel": {
+    "title": "Воронка",
+    "description": "Кандидаты в работе по этапам",
+    "empty": "Пусто"
+  },
+  "errors": {
+    "notFound": "Кандидат не найден",
+    "sameStage": "Кандидат уже на этом этапе",
+    "hasRecords": "Нельзя удалить кандидата: к нему привязаны расходы, возвраты, документы или трудоустройство. Вместо удаления смените статус.",
+    "countryInvalid": "Выберите страну из списка"
+  }
+}
