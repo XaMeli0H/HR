@@ -1,1 +1,48 @@
-{}
+{
+  "title": "Documente",
+  "add": "Încarcă document",
+  "upload": "Încarcă",
+  "uploading": "Se încarcă…",
+  "download": "Deschide sau descarcă",
+  "delete": "Șterge",
+  "deleteConfirm": "Ștergeți documentul „{name}”? Fișierul va fi șters definitiv.",
+  "empty": "Nu există încă documente",
+  "fileHint": "PDF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX, ODT sau TXT, până la 20 MB",
+  "fields": {
+    "type": "Tip",
+    "title": "Denumire",
+    "file": "Fișier",
+    "issuedAt": "Data eliberării",
+    "expiresAt": "Valabil până la",
+    "status": "Valabilitate",
+    "size": "Mărime",
+    "uploadedBy": "Încărcat de",
+    "notes": "Notă"
+  },
+  "types": {
+    "passport": "Pașaport",
+    "visa": "Viză",
+    "work_permit": "Permis de muncă",
+    "residence_permit": "Permis de ședere",
+    "contract": "Contract",
+    "medical": "Certificat medical",
+    "diploma": "Diplomă",
+    "criminal_record": "Cazier judiciar",
+    "insurance": "Asigurare",
+    "photo": "Fotografie",
+    "other": "Altele"
+  },
+  "status": {
+    "ok": "Valabil",
+    "expiring": "Expiră curând",
+    "expired": "Expirat"
+  },
+  "errors": {
+    "fileRequired": "Alegeți un fișier",
+    "fileType": "Acest tip de fișier nu este acceptat. Puteți încărca PDF, imagini (JPG, PNG, WEBP, HEIC), documente Word, Excel, ODT sau TXT",
+    "fileEmpty": "Fișierul este gol",
+    "fileTooLarge": "Fișierul depășește 20 MB",
+    "expiresBeforeIssued": "Data expirării este înainte de data eliberării",
+    "notFound": "Documentul nu a fost găsit"
+  }
+}

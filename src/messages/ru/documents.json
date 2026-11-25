@@ -1,1 +1,48 @@
-{}
+{
+  "title": "Документы",
+  "add": "Загрузить документ",
+  "upload": "Загрузить",
+  "uploading": "Загрузка…",
+  "download": "Открыть или скачать",
+  "delete": "Удалить",
+  "deleteConfirm": "Удалить документ «{name}»? Файл будет удалён без возможности восстановления.",
+  "empty": "Документов пока нет",
+  "fileHint": "PDF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX, ODT или TXT, до 20 МБ",
+  "fields": {
+    "type": "Тип",
+    "title": "Название",
+    "file": "Файл",
+    "issuedAt": "Дата выдачи",
+    "expiresAt": "Действует до",
+    "status": "Срок",
+    "size": "Размер",
+    "uploadedBy": "Загрузил",
+    "notes": "Заметка"
+  },
+  "types": {
+    "passport": "Паспорт",
+    "visa": "Виза",
+    "work_permit": "Разрешение на работу",
+    "residence_permit": "Вид на жительство",
+    "contract": "Договор",
+    "medical": "Медицинская справка",
+    "diploma": "Диплом",
+    "criminal_record": "Справка о несудимости",
+    "insurance": "Страховка",
+    "photo": "Фото",
+    "other": "Другое"
+  },
+  "status": {
+    "ok": "Действует",
+    "expiring": "Скоро истекает",
+    "expired": "Истёк"
+  },
+  "errors": {
+    "fileRequired": "Выберите файл",
+    "fileType": "Такой тип файла не поддерживается. Можно загрузить PDF, изображение (JPG, PNG, WEBP, HEIC), документ Word, Excel, ODT или TXT",
+    "fileEmpty": "Файл пустой",
+    "fileTooLarge": "Файл больше 20 МБ",
+    "expiresBeforeIssued": "Дата окончания раньше даты выдачи",
+    "notFound": "Документ не найден"
+  }
+}

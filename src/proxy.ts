@@ -13,5 +13,8 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  // `/api/*` route handlers check the session themselves and answer 401 (not a
+  // redirect to an HTML page); skipping the proxy also keeps it from buffering,
+  // and cutting at 10 MB, the body of a document upload.
+  matcher: ['/((?!api/|_next/static|_next/image|favicon.ico).*)'],
 };
