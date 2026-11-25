@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
 import { candidates, deadlines, users } from '@/db/schema';
 import { AppError } from '@/lib/action';
@@ -94,4 +94,28 @@ export async function listDeadlines(
     .where(and(...conditions))
     .orderBy(asc(deadlines.dueDate), asc(deadlines.id));
   return rows.map((r) => ({ ...r.deadline, assignedUserName: r.assignedUserName }));
+}
+
+export type DoneDeadlineItem = DeadlineListItem & { candidateName: string | null };
+
+/** The most recently completed deadlines (all candidates and general ones), newest first. */
+export async function listDoneDeadlines(db: Db, limit = 50): Promise<DoneDeadlineItem[]> {
+  const rows = await db
+    .select({
+      deadline: deadlines,
+      assignedUserName: users.name,
+      firstName: candidates.firstName,
+      lastName: candidates.lastName,
+    })
+    .from(deadlines)
+    .leftJoin(users, eq(users.id, deadlines.assignedUserId))
+    .leftJoin(candidates, eq(candidates.id, deadlines.candidateId))
+    .where(isNotNull(deadlines.doneAt))
+    .orderBy(desc(deadlines.doneAt), desc(deadlines.id))
+    .limit(limit);
+  return rows.map((r) => ({
+    ...r.deadline,
+    assignedUserName: r.assignedUserName,
+    candidateName: r.firstName === null ? null : `${r.firstName} ${r.lastName}`,
+  }));
 }

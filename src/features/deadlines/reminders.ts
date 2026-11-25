@@ -26,7 +26,12 @@ export type Reminder = {
   overdue: boolean;
 };
 
-export type ReminderFilter = { today: string; horizonDays: number; candidateId?: number };
+export type ReminderFilter = {
+  today: string;
+  /** Days ahead to include; null = no upper bound (overdue items are always included). */
+  horizonDays: number | null;
+  candidateId?: number;
+};
 
 /** Renewable identity and permit documents: only the latest expiry per candidate and type is a reminder. */
 export const RENEWABLE_DOCUMENT_TYPES: readonly DocumentType[] = ['passport', 'visa', 'work_permit', 'residence_permit'];
@@ -66,7 +71,7 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
   const all: Reminder[] = [];
   const add = (r: Omit<Reminder, 'daysLeft' | 'overdue'>) => {
     const daysLeft = daysBetween(today, r.dueDate);
-    if (daysLeft <= horizonDays) all.push({ ...r, daysLeft, overdue: daysLeft < 0 });
+    if (horizonDays === null || daysLeft <= horizonDays) all.push({ ...r, daysLeft, overdue: daysLeft < 0 });
   };
 
   const userNames = new Map((await db.select({ id: users.id, name: users.name }).from(users)).map((u) => [u.id, u.name]));

@@ -6,7 +6,8 @@ import { createCandidate, setStatus, updateCandidate } from '@/features/candidat
 import { createUser, deactivateUser } from '@/features/settings/service';
 import { createTestDb } from '@/test/db';
 import { countOverdue, listCandidateReminders, listReminders } from './reminders';
-import { completeDeadline, createDeadline, deleteDeadline, listDeadlines, reopenDeadline } from './service';
+import { completeDeadline, createDeadline, deleteDeadline, listDeadlines, listDoneDeadlines, reopenDeadline } from './service';
+import { deadlineFilterSchema } from './schema';
 
 const TODAY = '2026-06-10';
 
@@ -99,6 +100,48 @@ describe('complete, reopen, delete', () => {
     await expect(deleteDeadline(db, d.id)).rejects.toMatchObject({ key: 'deadlines.errors.notFound' });
     await expect(completeDeadline(db, 999)).rejects.toMatchObject({ key: 'deadlines.errors.notFound' });
     await expect(reopenDeadline(db, 999)).rejects.toMatchObject({ key: 'deadlines.errors.notFound' });
+  });
+});
+
+describe('the /deadlines page without an upper bound and with a done list', () => {
+  it('horizon "all" includes a deadline three years out', async () => {
+    await createDeadline(db, { title: 'Typo year', dueDate: '2029-06-10' }, userId);
+    await createDeadline(db, { title: 'Soon', dueDate: '2026-06-12', candidateId: ravi }, userId);
+    expect((await remind({ horizonDays: 365 })).map((r) => r.title)).toEqual(['Soon']);
+    expect((await remind({ horizonDays: null })).map((r) => r.title)).toEqual(['Soon', 'Typo year']);
+    expect(deadlineFilterSchema.parse({ horizon: 'all' }).horizon).toBe('all');
+    expect(deadlineFilterSchema.parse({ horizon: '90' }).horizon).toBe(90);
+    expect(deadlineFilterSchema.parse({ horizon: '12' }).horizon).toBe(30);
+  });
+
+  it('lists done deadlines newest first, general ones included; reopen returns one to the open list', async () => {
+    const general = await createDeadline(db, { title: 'Pay rent', dueDate: '2026-06-11' }, userId);
+    const call = await createDeadline(db, { title: 'Call', dueDate: '2026-06-12', candidateId: anna }, userId);
+    await createDeadline(db, { title: 'Open', dueDate: '2026-06-13' }, userId);
+    await completeDeadline(db, general.id);
+    await new Promise((r) => setTimeout(r, 2));
+    await completeDeadline(db, call.id);
+
+    const done = await listDoneDeadlines(db);
+    expect(done.map((d) => [d.title, d.candidateName])).toEqual([
+      ['Call', 'Anna Petrova'],
+      ['Pay rent', null],
+    ]);
+    expect((await remind()).map((r) => r.title)).toEqual(['Open']);
+
+    await reopenDeadline(db, general.id);
+    expect((await listDoneDeadlines(db)).map((d) => d.title)).toEqual(['Call']);
+    expect((await remind()).map((r) => r.title)).toEqual(['Pay rent', 'Open']);
+  });
+
+  it('keeps only the latest 50 done deadlines', async () => {
+    for (let i = 0; i < 52; i++) {
+      const d = await createDeadline(db, { title: `D${i}`, dueDate: TODAY }, userId);
+      await completeDeadline(db, d.id);
+    }
+    const done = await listDoneDeadlines(db);
+    expect(done).toHaveLength(50);
+    expect(done[0].title).toBe('D51');
   });
 });
 

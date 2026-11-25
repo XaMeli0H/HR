@@ -32,7 +32,8 @@
     "horizon": "Orizont",
     "within": "Următoarele {days} zile",
     "anySource": "Toate sursele",
-    "apply": "Afișează"
+    "apply": "Afișează",
+    "allDates": "Toate datele"
   },
   "errors": {
     "notFound": "Termenul nu a fost găsit",
@@ -40,5 +41,6 @@
     "dateInvalid": "Indicați data",
     "userNotFound": "Angajatul nu a fost găsit",
     "userDeactivated": "Acest angajat este dezactivat, alegeți altul"
-  }
+  },
+  "doneHint": "Ultimele 50 finalizate, cele mai recente primele. Un termen marcat din greșeală poate fi redeschis."
 }

@@ -32,7 +32,8 @@
     "horizon": "Horizon",
     "within": "Next {days} days",
     "anySource": "All sources",
-    "apply": "Show"
+    "apply": "Show",
+    "allDates": "All dates"
   },
   "errors": {
     "notFound": "Deadline not found",
@@ -40,5 +41,6 @@
     "dateInvalid": "Enter a date",
     "userNotFound": "User not found",
     "userDeactivated": "This employee is deactivated, choose someone else"
-  }
+  },
+  "doneHint": "The latest 50 completed, most recent first. A deadline marked done by mistake can be reopened."
 }

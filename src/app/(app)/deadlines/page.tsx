@@ -1,13 +1,16 @@
 import { CalendarClock } from 'lucide-react';
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Card, EmptyState, PageHeader } from '@/components/ui';
+import { Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { listCandidates } from '@/features/candidates/service';
 import { DeadlineFilters } from '@/features/deadlines/DeadlineFilters';
 import { DeadlineFormButton } from '@/features/deadlines/DeadlineFormButton';
+import { DeadlineRowActions } from '@/features/deadlines/DeadlineRowActions';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
 import { listReminders } from '@/features/deadlines/reminders';
-import { deadlineFilterSchema } from '@/features/deadlines/schema';
+import { ALL_HORIZON, deadlineFilterSchema } from '@/features/deadlines/schema';
+import { listDoneDeadlines } from '@/features/deadlines/service';
 import { listActiveUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { today } from '@/lib/dates';
@@ -21,11 +24,12 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
   await requireUser();
   const { horizon, source } = deadlineFilterSchema.parse(await searchParams);
   const todayDate = today();
-  const [t, all, active, users] = await Promise.all([
+  const [t, all, active, users, done] = await Promise.all([
     getTranslations('deadlines'),
-    listReminders(db, { today: todayDate, horizonDays: horizon }),
+    listReminders(db, { today: todayDate, horizonDays: horizon === ALL_HORIZON ? null : horizon }),
     listCandidates(db, { status: 'active' }),
     listActiveUsers(db),
+    listDoneDeadlines(db),
   ]);
   const reminders = source ? all.filter((r) => r.source === source) : all;
   const candidates = active.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }));
@@ -45,6 +49,45 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
           <ReminderTable reminders={reminders} />
         )}
       </Card>
+      {done.length > 0 && (
+        <Card title={t('doneTitle')} className="mt-4">
+          <p className="text-muted mb-3 text-sm">{t('doneHint')}</p>
+          <Table>
+            <thead>
+              <tr>
+                <Th>{t('fields.dueDate')}</Th>
+                <Th>{t('fields.title')}</Th>
+                <Th>{t('fields.candidate')}</Th>
+                <Th>{t('fields.assignee')}</Th>
+                <Th />
+              </tr>
+            </thead>
+            <tbody>
+              {done.map((d) => (
+                <tr key={d.id}>
+                  <Td className="text-muted whitespace-nowrap">{d.dueDate}</Td>
+                  <Td className="text-muted">{d.title}</Td>
+                  <Td className="text-muted">
+                    {d.candidateId === null ? (
+                      t('noCandidate')
+                    ) : (
+                      <Link href={`/candidates/${d.candidateId}/deadlines`} className="hover:text-accent">
+                        {d.candidateName}
+                      </Link>
+                    )}
+                  </Td>
+                  <Td className="text-muted">{d.assignedUserName ?? t('noAssignee')}</Td>
+                  <Td>
+                    <div className="flex justify-end">
+                      <DeadlineRowActions id={d.id} done />
+                    </div>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </Card>
+      )}
     </>
   );
 }
