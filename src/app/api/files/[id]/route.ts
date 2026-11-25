@@ -23,18 +23,21 @@ export async function GET(_request: Request, { params }: RouteContext<'/api/file
     return notFound();
   }
 
-  return new Response(new Uint8Array(bytes), {
-    headers: {
-      'Content-Type': doc.mimeType,
-      'Content-Length': String(bytes.byteLength),
-      'Content-Disposition': contentDisposition(doc.fileName, isInline(doc.mimeType)),
-      'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'private, no-store',
-      // Even if a stored file were ever rendered as a page, it gets no scripts and no origin.
-      'Content-Security-Policy': 'sandbox',
-    },
-  });
+  const headers: Record<string, string> = {
+    'Content-Type': doc.mimeType,
+    'Content-Length': String(bytes.byteLength),
+    'Content-Disposition': contentDisposition(doc.fileName, isInline(doc.mimeType)),
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  };
+  // Even if a stored file were ever rendered as a page, it gets no scripts and no origin.
+  // Not for PDF: built-in PDF viewers do not run in a sandboxed document (blank tab); the
+  // fixed MIME type from the upload allow-list plus nosniff already keep it a PDF.
+  if (doc.mimeType !== PDF_MIME_TYPE) headers['Content-Security-Policy'] = 'sandbox';
+  return new Response(new Uint8Array(bytes), { headers });
 }
+
+const PDF_MIME_TYPE = 'application/pdf';
 
 function notFound() {
   return new Response('Not found', { status: 404 });

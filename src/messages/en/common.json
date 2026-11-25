@@ -16,5 +16,14 @@
   "saved": "Saved",
   "confirmTitle": "Are you sure?",
   "amount": "Amount",
-  "currency": "Currency"
+  "currency": "Currency",
+  "statusPages": {
+    "notFoundTitle": "Page not found",
+    "notFoundText": "This page does not exist or the record was deleted.",
+    "errorTitle": "Something went wrong",
+    "errorText": "The page could not be shown. Please try again; if the error persists, tell your administrator.",
+    "errorCode": "Error code: {code}.",
+    "retry": "Try again",
+    "home": "Go to the dashboard"
+  }
 }

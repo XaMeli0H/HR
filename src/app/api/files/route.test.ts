@@ -83,7 +83,8 @@ describe('GET /api/files/[id]', () => {
     expect(res.headers.get('content-type')).toBe('application/pdf');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
-    expect(res.headers.get('content-security-policy')).toBe('sandbox');
+    // Built-in PDF viewers do not run in a sandboxed document; the fixed MIME type and nosniff suffice.
+    expect(res.headers.has('content-security-policy')).toBe(false);
     const disposition = res.headers.get('content-disposition')!;
     expect(disposition).toMatch(/^inline; filename="[\x20-\x7e]+"; filename\*=UTF-8''/);
     const encoded = /filename\*=UTF-8''(.+)$/.exec(disposition)![1];

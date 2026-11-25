@@ -16,5 +16,14 @@
   "saved": "Salvat",
   "confirmTitle": "Sunteți sigur?",
   "amount": "Sumă",
-  "currency": "Valută"
+  "currency": "Valută",
+  "statusPages": {
+    "notFoundTitle": "Pagina nu a fost găsită",
+    "notFoundText": "Această pagină nu există sau înregistrarea a fost ștearsă.",
+    "errorTitle": "Ceva nu a mers bine",
+    "errorText": "Pagina nu a putut fi afișată. Încercați din nou; dacă eroarea se repetă, anunțați administratorul.",
+    "errorCode": "Codul erorii: {code}.",
+    "retry": "Încearcă din nou",
+    "home": "La pagina principală"
+  }
 }
