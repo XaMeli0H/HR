@@ -4,7 +4,7 @@ import path from 'node:path';
 import { count, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
-import { seed } from '@/db/seed';
+import { bulkCount, seed } from '@/db/seed';
 import {
   candidates,
   commissionAccruals,
@@ -102,5 +102,14 @@ describe('seed', () => {
     const before = await counts(db);
     expect(await seed(db, dir)).toEqual({ seeded: false, createdUser: false });
     expect(await counts(db)).toEqual(before);
+  });
+});
+
+describe('HR_SEED_BULK', () => {
+  it('is 0 when unset, a whole number 1..100000 when given, refused otherwise', () => {
+    expect(bulkCount(undefined)).toBe(0);
+    expect(bulkCount(' ')).toBe(0);
+    expect(bulkCount('2000')).toBe(2000);
+    for (const bad of ['0', '-5', '1.5', 'abc', '100001']) expect(bulkCount(bad)).toBeNull();
   });
 });

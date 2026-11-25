@@ -3,6 +3,7 @@ import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { pathToFileURL } from 'node:url';
 import { createDb, DEFAULT_DB_URL, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
+import { seedBulk } from '@/db/seed-bulk';
 import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
 import { candidates, deadlines, documents, employers, expenses, placements, users, vacancies } from '@/db/schema';
 import { changeStage, createCandidate, setStatus, type Candidate, type CandidateInput } from '@/features/candidates/service';
@@ -368,7 +369,12 @@ async function isPristine(db: Db): Promise<boolean> {
   return true;
 }
 
-export async function seed(db: Db, uploadDir?: string): Promise<SeedResult> {
+export type SeedOptions = {
+  /** Extra past candidates (mostly archived) for trying the system at size; `HR_SEED_BULK` in the CLI. */
+  bulk?: number;
+};
+
+export async function seed(db: Db, uploadDir?: string, options: SeedOptions = {}): Promise<SeedResult> {
   await migrate(db);
   if (!(await isPristine(db))) return { seeded: false, createdUser: false };
 
@@ -384,6 +390,7 @@ export async function seed(db: Db, uploadDir?: string): Promise<SeedResult> {
     await seedPlacements(ctx, people);
     await seedDocuments(ctx, people);
     await seedDeadlines(ctx, people);
+    if (options.bulk) await seedBulk(db, options.bulk, userId);
     return { seeded: true, createdUser: true };
   } finally {
     if (previousDir === undefined) delete process.env.HR_UPLOAD_DIR;
@@ -391,12 +398,26 @@ export async function seed(db: Db, uploadDir?: string): Promise<SeedResult> {
   }
 }
 
+/** `HR_SEED_BULK`: unset or empty = 0; otherwise a whole number 1..100000, else null (refused). */
+export function bulkCount(value: string | undefined): number | null {
+  if (!value?.trim()) return 0;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 100_000 ? n : null;
+}
+
 async function main(): Promise<void> {
   const url = process.env.HR_DB_URL ?? DEFAULT_DB_URL;
   const uploads = process.env.HR_UPLOAD_DIR || DEFAULT_UPLOAD_DIR;
+  const bulk = bulkCount(process.env.HR_SEED_BULK);
+  if (bulk === null) {
+    console.error('HR_SEED_BULK должно быть целым числом от 1 до 100000. Ничего не изменено.');
+    process.exitCode = 1;
+    return;
+  }
   const db = createDb(url);
+  const started = Date.now();
   try {
-    const result = await seed(db);
+    const result = await seed(db, undefined, { bulk });
     if (!result.seeded) {
       console.error(
         `В базе ${url} уже есть данные. Демо-данные можно загрузить только в пустую базу: ` +
@@ -405,7 +426,7 @@ async function main(): Promise<void> {
       process.exitCode = 1;
       return;
     }
-    console.log(`Демо-данные добавлены в ${url}`);
+    console.log(`Демо-данные добавлены в ${url}${bulk ? `, плюс ${bulk} прошлых кандидатов` : ''} за ${((Date.now() - started) / 1000).toFixed(1)} с`);
     console.log(`Вход: логин ${DEMO_LOGIN}, пароль ${DEMO_PASSWORD}`);
   } catch (error) {
     console.error(
