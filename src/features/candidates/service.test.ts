@@ -282,7 +282,7 @@ describe('archived candidates', () => {
     expect(ids((await listCandidatesPage(db, {})).rows)).toEqual([ravi, anvar]);
   });
 
-  it('the stage counters source and the candidate picker are built from active candidates only', async () => {
+  it('the default list and the candidate picker contain active candidates only', async () => {
     expect(ids((await listCandidatesPage(db, {})).rows)).toEqual([ravi]);
     expect(await listCandidateOptions(db)).toEqual([{ id: ravi, name: 'Ravi Kumar' }]);
   });

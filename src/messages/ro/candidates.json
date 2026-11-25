@@ -49,6 +49,7 @@
   "nobody": "Neatribuit",
   "statuses": {
     "active": "În lucru",
+    "monitoring": "În monitorizare",
     "archived": "În arhivă",
     "rejected": "Respins",
     "withdrawn": "S-a retras"
@@ -94,6 +95,8 @@
     "label": "Etapele candidatului",
     "title": "Etapa {current, number} din {total, number}",
     "onStage": "în etapă de {count, plural, one {# zi} few {# zile} other {# de zile}}",
+    "completed": "Toate etapele sunt parcurse",
+    "onStageToday": "în etapă din această zi",
     "done": "parcursă",
     "currentStep": "curentă",
     "upcoming": "urmează",

@@ -8,7 +8,19 @@ export type TrackerStep = {
   /** ms of the latest history entry into this stage; null when the candidate never was there. */
   enteredAt: number | null;
 };
-export type Tracker = { steps: TrackerStep[]; currentIndex: number; total: number; daysOnCurrent: number };
+export type Tracker = {
+  steps: TrackerStep[];
+  currentIndex: number;
+  total: number;
+  daysOnCurrent: number;
+  /** True exactly when the current stage is the last one: the whole journey is done. */
+  completed: boolean;
+};
+
+/** Calendar days (in the app time zone) from `since` to `now`, never negative; the one rule for the card and the list. */
+export function daysOnStage(since: number, now: number): number {
+  return Math.max(0, daysBetween(dayOf(since), dayOf(now)));
+}
 
 /**
  * Parcel-tracking view of the nine stages. The state follows the position
@@ -29,6 +41,6 @@ export function buildTracker(currentStage: Stage, history: { toStage: Stage; at:
     enteredAt: latest.get(stage) ?? null,
   }));
   const since = steps[currentIndex].enteredAt;
-  const daysOnCurrent = since === null ? 0 : Math.max(0, daysBetween(dayOf(since), dayOf(now)));
-  return { steps, currentIndex, total: STAGES.length, daysOnCurrent };
+  const daysOnCurrent = since === null ? 0 : daysOnStage(since, now);
+  return { steps, currentIndex, total: STAGES.length, daysOnCurrent, completed: currentIndex === STAGES.length - 1 };
 }

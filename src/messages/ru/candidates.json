@@ -49,6 +49,7 @@
   "nobody": "Не назначен",
   "statuses": {
     "active": "В работе",
+    "monitoring": "На контроле",
     "archived": "В архиве",
     "rejected": "Отказ",
     "withdrawn": "Отказался сам"
@@ -94,6 +95,8 @@
     "label": "Этапы кандидата",
     "title": "Этап {current, number} из {total, number}",
     "onStage": "на этапе {count, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+    "completed": "Все этапы пройдены",
+    "onStageToday": "на этапе с сегодняшнего дня",
     "done": "пройден",
     "currentStep": "текущий",
     "upcoming": "впереди",

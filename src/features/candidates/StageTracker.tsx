@@ -18,13 +18,16 @@ export type TrackerStepView = {
 type StageTrackerProps = {
   steps: TrackerStepView[];
   currentIndex: number;
+  stage: Stage;
   daysOnCurrent: number;
+  /** The current stage is the last one: every step is shown as completed, in green. */
+  completed: boolean;
   /** Candidate status; anything but `active` shows the tracker muted and not clickable. */
   status: CandidateStatus;
 };
 
 /** Nine stages like parcel tracking; a click on another step opens the "move to…" dialog of the card. */
-export function StageTracker({ steps, currentIndex, daysOnCurrent, status }: StageTrackerProps) {
+export function StageTracker({ steps, currentIndex, stage, daysOnCurrent, completed, status }: StageTrackerProps) {
   const t = useTranslations();
   const openMove = useOpenMove();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -42,8 +45,10 @@ export function StageTracker({ steps, currentIndex, daysOnCurrent, status }: Sta
   return (
     <section aria-label={t('candidates.tracker.label')} className="bg-surface mb-4 rounded-lg border p-4">
       <h2 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
-        {t('candidates.tracker.title', { current: currentIndex + 1, total: steps.length })}
-        {muted && <StatusBadge status={status} />}
+        {completed
+          ? t('candidates.tracker.completed')
+          : t('candidates.tracker.title', { current: currentIndex + 1, total: steps.length })}
+        {muted && <StatusBadge status={status} stage={stage} />}
       </h2>
       <div ref={boxRef} className="relative overflow-x-auto pb-1">
         <ol className="flex min-w-max">
@@ -56,8 +61,8 @@ export function StageTracker({ steps, currentIndex, daysOnCurrent, status }: Sta
               {i > 0 && (
                 <span
                   aria-hidden
-                  className={`absolute top-3.5 right-1/2 h-0.5 w-full -translate-y-1/2 ${
-                    step.state === 'upcoming' ? 'bg-border' : muted ? 'bg-muted' : 'bg-accent'
+                  className={`absolute top-[1.125rem] right-1/2 h-0.5 w-full -translate-y-1/2 ${
+                    step.state === 'upcoming' ? 'bg-border' : muted ? 'bg-muted' : completed ? 'bg-success' : 'bg-accent'
                   }`}
                 />
               )}
@@ -65,6 +70,7 @@ export function StageTracker({ steps, currentIndex, daysOnCurrent, status }: Sta
                 step={step}
                 muted={muted}
                 daysOnCurrent={daysOnCurrent}
+                completed={completed}
                 number={i + 1}
                 onOpen={interactive && step.state !== 'current' ? () => openMove?.(step.stage) : undefined}
               />
@@ -79,42 +85,50 @@ export function StageTracker({ steps, currentIndex, daysOnCurrent, status }: Sta
 function StepBody({
   step,
   muted,
+  completed,
   daysOnCurrent,
   number,
   onOpen,
 }: {
   step: TrackerStepView;
   muted: boolean;
+  completed: boolean;
   daysOnCurrent: number;
   number: number;
   onOpen?: () => void;
 }) {
   const t = useTranslations();
-  const marker =
-    step.state === 'done'
-      ? `${muted ? 'bg-muted' : 'bg-accent'} text-accent-fg border-transparent`
-      : step.state === 'current'
-        ? `${muted ? 'border-muted' : 'border-accent bg-accent-soft text-accent'} bg-surface ring-2 ring-offset-0 ring-current`
-        : 'bg-surface text-muted';
+  // Done steps (and every step once the journey is completed) carry a check mark.
+  const checked = step.state === 'done' || completed;
+  const fill = muted ? 'bg-muted' : completed ? 'bg-success' : 'bg-accent';
+  const marker = checked
+    ? `${fill} text-accent-fg border-transparent`
+    : step.state === 'current'
+      ? muted
+        ? 'bg-surface border-muted text-muted ring-2 ring-muted'
+        : 'bg-accent-soft border-accent text-accent ring-2 ring-accent'
+      : 'bg-surface text-muted';
   const body = (
     <>
       <span
-        className={`relative flex size-7 items-center justify-center rounded-full border text-xs font-semibold ${marker}`}
+        className={`relative z-10 flex size-7 items-center justify-center rounded-full border text-xs font-semibold ${marker}`}
       >
-        {step.state === 'done' ? <Check className="size-4" aria-hidden /> : number}
+        {checked ? <Check className="size-4" aria-hidden /> : number}
       </span>
       <span
         className={`px-1 text-center text-xs leading-tight break-words ${
-          step.state === 'current' ? 'font-semibold' : step.state === 'upcoming' ? 'text-muted' : ''
+          step.state === 'current' ? (muted ? 'text-muted font-semibold' : 'font-semibold') : step.state === 'upcoming' ? 'text-muted' : muted ? 'text-muted' : ''
         }`}
       >
         {t(`stages.${step.stage}`)}
       </span>
       <span className="sr-only">{t(`candidates.tracker.${step.state === 'current' ? 'currentStep' : step.state}`)}</span>
       {step.date && <span className="text-muted text-xs">{step.date}</span>}
-      {step.state === 'current' && (
-        <span className={`text-xs font-medium ${muted ? 'text-muted' : 'text-accent'}`}>
-          {t('candidates.tracker.onStage', { count: daysOnCurrent })}
+      {step.state === 'current' && !muted && !completed && (
+        <span className="text-accent text-xs font-medium">
+          {daysOnCurrent === 0
+            ? t('candidates.tracker.onStageToday')
+            : t('candidates.tracker.onStage', { count: daysOnCurrent })}
         </span>
       )}
     </>

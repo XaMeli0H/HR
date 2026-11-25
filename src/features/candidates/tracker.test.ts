@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTracker } from './tracker';
+import { buildTracker, daysOnStage } from './tracker';
 
 const DAY = 86_400_000;
 // Noon in Chisinau, far from a day boundary.
@@ -76,5 +76,26 @@ describe('buildTracker', () => {
     const last = buildTracker('commission', [{ toStage: 'commission', at: T0 }], T0);
     expect(last.currentIndex).toBe(8);
     expect([count(last, 'done'), count(last, 'current'), count(last, 'upcoming')]).toEqual([8, 1, 0]);
+  });
+
+  it('counts calendar days in the app zone: a move at 23:30 seen at 00:30 is one day', () => {
+    // Chisinau is UTC+3 in summer: 20:30Z = 23:30 local, 21:30Z = 00:30 the next day.
+    const moved = Date.UTC(2026, 5, 10, 20, 30);
+    const seen = Date.UTC(2026, 5, 10, 21, 30);
+    expect(buildTracker('search', [{ toStage: 'search', at: moved }], seen).daysOnCurrent).toBe(1);
+    expect(buildTracker('search', [{ toStage: 'search', at: moved }], moved + 20 * 60_000).daysOnCurrent).toBe(0);
+  });
+
+  it('the list value (daysOnStage) equals the tracker value for the same instant', () => {
+    const moved = Date.UTC(2026, 5, 9, 15, 0); // yesterday 18:00 local
+    const seen = Date.UTC(2026, 5, 10, 7, 0); // today 10:00 local
+    expect(daysOnStage(moved, seen)).toBe(1);
+    expect(buildTracker('search', [{ toStage: 'search', at: moved }], seen).daysOnCurrent).toBe(daysOnStage(moved, seen));
+  });
+
+  it('is completed exactly on the last stage', () => {
+    expect(buildTracker('commission', [], T0).completed).toBe(true);
+    expect(buildTracker('working', [], T0).completed).toBe(false);
+    expect(buildTracker('search', [], T0).completed).toBe(false);
   });
 });

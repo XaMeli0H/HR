@@ -6,11 +6,11 @@ import { db } from '@/db';
 import { CandidateFilters } from '@/features/candidates/CandidateFilters';
 import { RememberListQuery } from '@/features/candidates/ListReturn';
 import { countryName } from '@/features/candidates/countries';
-import { daysSince } from '@/features/candidates/days';
 import { candidateFilterSchema } from '@/features/candidates/schema';
 import { listCandidatesPage } from '@/features/candidates/service';
 import { StageStrip } from '@/features/candidates/StageStrip';
 import { StatusBadge } from '@/features/candidates/StatusBadge';
+import { daysOnStage } from '@/features/candidates/tracker';
 import { requireUser } from '@/lib/auth';
 
 export async function generateMetadata() {
@@ -75,9 +75,9 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                   <Td>
                     <StageStrip stage={c.stage} />
                   </Td>
-                  <Td className="text-muted">{t('candidates.days', { count: daysSince(c.stageSince, now) })}</Td>
+                  <Td className="text-muted">{c.status === 'active' ? t('candidates.days', { count: daysOnStage(c.stageSince, now) }) : t('candidates.notSet')}</Td>
                   <Td>
-                    <StatusBadge status={c.status} />
+                    <StatusBadge status={c.status} stage={c.stage} />
                   </Td>
                   <Td className="text-muted">{c.passportNumber ?? t('candidates.notSet')}</Td>
                 </tr>

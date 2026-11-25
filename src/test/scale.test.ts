@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { candidates, commissionAccruals, currencyRates, expenses, placements, stageHistory } from '@/db/schema';
 import { seed } from '@/db/seed';
+import { stageCounts } from '@/features/dashboard/service';
 import { listCandidateOptions, listCandidatesPage } from '@/features/candidates/service';
 import { listReminders } from '@/features/deadlines/reminders';
 import { listEmployersPage } from '@/features/employers/service';
@@ -130,13 +131,22 @@ describe(`at ${BULK} past candidates`, () => {
     expect(hiddenByDefault.hidden).toBeGreaterThan(0);
   });
 
-  it('the default candidates list and the candidate picker contain no inactive candidate', async () => {
+  it('the default candidates list has at most one page and no inactive candidate, and so does the candidate picker', async () => {
     const inactive = await inactiveIds();
     const page = await timed(() => listCandidatesPage(db, {}));
     expect(page.rows.length).toBeLessThanOrEqual(50);
     expect(page.rows.some((c) => inactive.has(c.id))).toBe(false);
     const options = await timed(() => listCandidateOptions(db));
     expect(options.some((o) => inactive.has(o.id))).toBe(false);
+  });
+
+  it('the dashboard stage counters count active candidates only', async () => {
+    const counters = await timed(() => stageCounts(db));
+    const [{ n }] = await db.select({ n: count() }).from(candidates).where(eq(candidates.status, 'active'));
+    expect(Object.values(counters).reduce((a, b) => a + b, 0)).toBe(n);
+    const [{ all }] = await db.select({ all: count() }).from(candidates);
+    expect(all).toBeGreaterThanOrEqual(BULK);
+    expect(n).toBeLessThan(all);
   });
 
   it('listReminders returns no reminder for an inactive candidate', async () => {

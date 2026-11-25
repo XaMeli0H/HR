@@ -48,7 +48,9 @@ export default async function CandidateLayout({ params, children }: LayoutProps<
     <StageTracker
       steps={steps}
       currentIndex={tracker.currentIndex}
+      stage={candidate.stage}
       daysOnCurrent={tracker.daysOnCurrent}
+      completed={tracker.completed}
       status={candidate.status}
     />
   );
@@ -66,12 +68,12 @@ export default async function CandidateLayout({ params, children }: LayoutProps<
         description={
           <span className="flex flex-wrap items-center gap-2">
             {countryName(candidate.country, locale)}
-            <Badge tone="accent">{t(`stages.${candidate.stage}`)}</Badge>
+            <Badge tone={tracker.completed ? 'success' : 'accent'}>{t(`stages.${candidate.stage}`)}</Badge>
           </span>
         }
         actions={
           <>
-            <StatusSelect id={candidate.id} status={candidate.status} />
+            <StatusSelect id={candidate.id} status={candidate.status} stage={candidate.stage} />
             <Link href={`${base}/edit`} className={buttonClass('secondary', 'sm')}>
               <Pencil className="size-4" aria-hidden />
               {t('candidates.edit')}

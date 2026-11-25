@@ -5,6 +5,7 @@ import { STAGES, stageIndex, type Stage } from '@/lib/stages';
 export function StageStrip({ stage }: { stage: Stage }) {
   const t = useTranslations();
   const current = stageIndex(stage);
+  const completed = current === STAGES.length - 1;
   return (
     <div className="flex flex-col gap-1">
       <span>{t(`stages.${stage}`)}</span>
@@ -13,7 +14,15 @@ export function StageStrip({ stage }: { stage: Stage }) {
           {STAGES.map((s, i) => (
             <span
               key={s}
-              className={`h-1.5 w-2.5 rounded-sm ${i < current ? 'bg-accent' : i === current ? 'bg-accent ring-accent ring-1 ring-offset-1' : 'bg-border'}`}
+              className={`h-1.5 w-2.5 rounded-sm ${
+                completed
+                  ? 'bg-success'
+                  : i < current
+                    ? 'bg-accent'
+                    : i === current
+                      ? 'bg-accent ring-accent ring-offset-surface ring-1 ring-offset-1'
+                      : 'bg-border'
+              }`}
             />
           ))}
         </span>

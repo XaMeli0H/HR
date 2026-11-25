@@ -49,6 +49,7 @@
   "nobody": "Not assigned",
   "statuses": {
     "active": "Active",
+    "monitoring": "Monitoring",
     "archived": "Archived",
     "rejected": "Rejected",
     "withdrawn": "Withdrew"
@@ -94,6 +95,8 @@
     "label": "Candidate stages",
     "title": "Stage {current, number} of {total, number}",
     "onStage": "on this stage for {count, plural, one {# day} other {# days}}",
+    "completed": "All stages completed",
+    "onStageToday": "on this stage since today",
     "done": "completed",
     "currentStep": "current",
     "upcoming": "upcoming",
