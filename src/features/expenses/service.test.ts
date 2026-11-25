@@ -217,3 +217,35 @@ describe('reimbursements', () => {
     });
   });
 });
+
+describe('input bounds and reimbursable expenses', () => {
+  it('refuses an expense or reimbursement above 10 000 000,00, accepts exactly that', async () => {
+    const max = 1_000_000_000;
+    await expect(addExpense(db, flight(ravi, { amountMinor: max + 1 }), userId)).rejects.toThrow(
+      new AppError('common.errors.amountTooLarge', 'amount'),
+    );
+    const e = await addExpense(db, flight(ravi, { amountMinor: max, currency: 'MDL' }), userId);
+    expect(e.baseAmountMinor).toBe(max);
+    await expect(updateExpense(db, e.id, flight(ravi, { amountMinor: max + 1 }))).rejects.toThrow(
+      new AppError('common.errors.amountTooLarge', 'amount'),
+    );
+    await expect(
+      addReimbursement(db, { candidateId: anna, payer: 'worker', date: '2026-03-10', amountMinor: max + 1, currency: 'EUR' }, userId),
+    ).rejects.toThrow(new AppError('common.errors.amountTooLarge', 'amount'));
+  });
+
+  it('refuses making an expense not reimbursable while reimbursements are linked to it', async () => {
+    const linked = await addExpense(db, flight(ravi, { reimbursableBy: 'worker' }), userId);
+    const free = await addExpense(db, flight(anna, { reimbursableBy: 'worker' }), userId);
+    await addReimbursement(
+      db,
+      { candidateId: ravi, payer: 'worker', date: '2026-03-12', amountMinor: 1000, currency: 'EUR', expenseId: linked.id },
+      userId,
+    );
+    await expect(updateExpense(db, linked.id, flight(ravi, { reimbursableBy: 'none' }))).rejects.toThrow(
+      new AppError('expenses.errors.reimbursableLinked', 'reimbursableBy'),
+    );
+    expect((await updateExpense(db, linked.id, flight(ravi, { reimbursableBy: 'employer' }))).reimbursableBy).toBe('employer');
+    expect((await updateExpense(db, free.id, flight(anna, { reimbursableBy: 'none' }))).reimbursableBy).toBe('none');
+  });
+});

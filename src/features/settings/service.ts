@@ -11,7 +11,7 @@ import {
 } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { hashPassword, normalizeLogin, userColumns, type User } from '@/lib/auth';
-import { CURRENCIES, type Currency } from '@/lib/money';
+import { CURRENCIES, isRateInRange, type Currency } from '@/lib/money';
 
 const BASE_CURRENCY_KEY = 'baseCurrency';
 const DEFAULT_BASE_CURRENCY: Currency = 'MDL';
@@ -45,9 +45,7 @@ export async function requireRate(db: Db, currency: Currency): Promise<number> {
 
 export async function setRate(db: Db, currency: Currency, rateMicro: number): Promise<void> {
   if (currency === (await getBaseCurrency(db))) throw new AppError('settings.errors.baseRate');
-  if (!Number.isSafeInteger(rateMicro) || rateMicro <= 0) {
-    throw new AppError('settings.errors.rateInvalid');
-  }
+  if (!isRateInRange(rateMicro)) throw new AppError('settings.errors.rateInvalid', 'rate');
   await db
     .insert(currencyRates)
     .values({ currency, rateMicro })

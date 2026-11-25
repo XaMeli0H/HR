@@ -3,6 +3,10 @@ import {
   CURRENCIES,
   formatMoney,
   formatRate,
+  isAmountInRange,
+  isRateInRange,
+  MAX_AMOUNT_MINOR,
+  MAX_RATE_MICRO,
   minorToInput,
   parseMoney,
   parseRate,
@@ -86,5 +90,38 @@ describe('rates', () => {
     expect(formatRate(19_500_000)).toBe('19.5');
     expect(formatRate(17_812_345)).toBe('17.812345');
     expect(formatRate(1_000_000)).toBe('1');
+  });
+});
+
+describe('toBase at the input bounds', () => {
+  it('stays an exact integer below 2^53 at both bounds', () => {
+    expect(MAX_AMOUNT_MINOR).toBe(1_000_000_000);
+    expect(MAX_RATE_MICRO).toBe(1_000_000_000_000);
+    const atMax = toBase(MAX_AMOUNT_MINOR, MAX_RATE_MICRO);
+    expect(atMax).toBe(1_000_000_000_000_000);
+    expect(Number.isSafeInteger(atMax)).toBe(true);
+    expect(atMax).toBeLessThan(2 ** 53);
+    expect(toBase(1, 1)).toBe(0);
+    expect(toBase(MAX_AMOUNT_MINOR, 1)).toBe(1000);
+    expect(toBase(1, MAX_RATE_MICRO)).toBe(1_000_000);
+  });
+
+  it('rounds exactly where floating point would be off by one', () => {
+    // 176 382 125 × 982 093 257 069 / 10^6 = 173 223 695 630 001.49…; a float product gives …002.
+    expect(toBase(176_382_125, 982_093_257_069)).toBe(173_223_695_630_001);
+    // Exactly half rounds up, as Math.round did: 999 999 499 000 000.5 → …001.
+    expect(toBase(999_999_999, 999_999_500_000)).toBe(999_999_499_000_001);
+    expect(toBase(150, 19_500_000)).toBe(2925);
+    expect(toBase(1, 500_000)).toBe(1);
+    expect(toBase(0, 19_500_000)).toBe(0);
+  });
+
+  it('checks amounts and rates against the bounds', () => {
+    expect(isAmountInRange(MAX_AMOUNT_MINOR)).toBe(true);
+    expect(isAmountInRange(MAX_AMOUNT_MINOR + 1)).toBe(false);
+    expect(isAmountInRange(1.5)).toBe(false);
+    expect(isRateInRange(MAX_RATE_MICRO)).toBe(true);
+    expect(isRateInRange(MAX_RATE_MICRO + 1)).toBe(false);
+    expect(isRateInRange(0)).toBe(false);
   });
 });

@@ -32,7 +32,7 @@
   "errors": {
     "loginTaken": "This login is already taken",
     "baseRate": "The base currency rate is always 1",
-    "rateInvalid": "Enter a rate above zero with at most 6 decimal places",
+    "rateInvalid": "Enter a rate above zero and at most 1,000,000, with at most 6 decimal places",
     "baseCurrencyInUse": "The base currency cannot be changed: expenses, reimbursements or commission accruals already exist in it",
     "rateNotSet": "The exchange rate for this currency is not set. Enter it in settings",
     "userNotFound": "Employee not found",

@@ -174,6 +174,20 @@ describe('endPlacement', () => {
   });
 });
 
+describe('salary bound', () => {
+  it('refuses a salary above 10 000 000,00 on create and update', async () => {
+    await expect(link(ravi, { salaryMinor: 1_000_000_001, currency: 'MDL', commissionBps: 1000 })).rejects.toMatchObject({
+      key: 'common.errors.amountTooLarge',
+      field: 'salary',
+    });
+    const p = await link(ravi, { salaryMinor: 1_000_000_000, currency: 'MDL', commissionBps: 1000 });
+    await expect(updatePlacement(db, p.id, { ...terms, salaryMinor: 1_000_000_001 })).rejects.toMatchObject({
+      key: 'common.errors.amountTooLarge',
+      field: 'salary',
+    });
+  });
+});
+
 describe('endPlacement date bounds', () => {
   it('refuses an end date before 2000 or more than two years ahead', async () => {
     const p = await link(ravi, { startDate: '1999-06-01' });

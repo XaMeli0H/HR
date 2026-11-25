@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addMonths, APP_TIME_ZONE, comparePeriods, daysBetween, monthOf, today } from './dates';
+import { addMonths, APP_TIME_ZONE, comparePeriods, daysBetween, monthOf, resolveTimeZone, today } from './dates';
 
 describe('dates', () => {
   afterEach(() => {
@@ -40,5 +40,35 @@ describe('dates', () => {
     expect(comparePeriods('2026-02', '2026-11')).toBeLessThan(0);
     expect(comparePeriods('2027-01', '2026-12')).toBeGreaterThan(0);
     expect(comparePeriods('2026-05', '2026-05')).toBe(0);
+  });
+});
+
+describe('HR_TIME_ZONE', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it('keeps a valid zone and falls back to Europe/Chisinau with one warning for an invalid one', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(resolveTimeZone('Europe/Bucharest')).toBe('Europe/Bucharest');
+    expect(resolveTimeZone(undefined)).toBe('Europe/Chisinau');
+    expect(resolveTimeZone('')).toBe('Europe/Chisinau');
+    expect(warn).not.toHaveBeenCalled();
+    expect(resolveTimeZone('Mars/Olympus')).toBe('Europe/Chisinau');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('Mars/Olympus');
+  });
+
+  it('validates the variable once at module load, so pages keep working', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('HR_TIME_ZONE', 'Not/AZone');
+    vi.resetModules();
+    const fresh = await import('./dates');
+    expect(fresh.APP_TIME_ZONE).toBe('Europe/Chisinau');
+    expect(fresh.today()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    fresh.today();
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

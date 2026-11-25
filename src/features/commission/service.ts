@@ -4,7 +4,7 @@ import type { AccrualStatus, PlacementStatus } from '@/db/enums';
 import { candidates, commissionAccruals, employers, placements, vacancies } from '@/db/schema';
 import { requireRate } from '@/features/settings/service';
 import { AppError } from '@/lib/action';
-import { percentOf, toBase } from '@/lib/money';
+import { isAmountInRange, percentOf, toBase } from '@/lib/money';
 import { accrualPeriods } from './calc';
 
 export type Accrual = typeof commissionAccruals.$inferSelect;
@@ -94,6 +94,7 @@ export async function updateAccrual(db: Db, id: number, input: { baseMinor: numb
   if (!Number.isSafeInteger(input.baseMinor) || input.baseMinor < 0) {
     throw new AppError('commission.errors.baseInvalid', 'base');
   }
+  if (!isAmountInRange(input.baseMinor)) throw new AppError('common.errors.amountTooLarge', 'base');
   const [current] = await db.select().from(commissionAccruals).where(eq(commissionAccruals.id, id));
   if (!current) notFound();
   if (current.status !== 'accrued') throw new AppError('commission.errors.alreadyReceived');

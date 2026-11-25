@@ -128,3 +128,15 @@ describe('deleteVacancy', () => {
     await expect(deleteVacancy(db, 999)).rejects.toThrow(new AppError('vacancies.errors.notFound'));
   });
 });
+
+describe('salary bound', () => {
+  it('refuses a salary above 10 000 000,00', async () => {
+    await expect(createVacancy(db, { employerId, title: 'X', salaryMinor: 1_000_000_001 })).rejects.toThrow(
+      new AppError('common.errors.amountTooLarge', 'salary'),
+    );
+    const v = await createVacancy(db, { employerId, title: 'X', salaryMinor: 1_000_000_000 });
+    await expect(updateVacancy(db, v.id, { employerId, title: 'X', salaryMinor: 1_000_000_001 })).rejects.toThrow(
+      new AppError('common.errors.amountTooLarge', 'salary'),
+    );
+  });
+});

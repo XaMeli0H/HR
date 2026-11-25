@@ -70,7 +70,8 @@
     "expenseMismatch": "Этот расход относится к другому кандидату",
     "reimbursementNotFound": "Возврат не найден",
     "expenseNotReimbursable": "Этот расход не помечен к возврату",
-    "expenseNotFound": "Расход не найден"
+    "expenseNotFound": "Расход не найден",
+    "reimbursableLinked": "К этому расходу привязаны возвраты: его нельзя сделать невозмещаемым. Сначала удалите эти возвраты"
   },
   "summary": "Записей: {count} · Итого: {total}",
   "expenseLabel": "{date} · {category} · {amount}"

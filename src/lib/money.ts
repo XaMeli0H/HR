@@ -52,9 +52,30 @@ export function formatRate(rateMicro: number): string {
   return fraction ? `${whole}.${fraction}` : String(whole);
 }
 
-/** Converts minor units into the base currency; rateMicro is the rate × 1 000 000. */
+/** Largest single amount a person may enter: 10 000 000,00 (also catches typos). */
+export const MAX_AMOUNT_MINOR = 1_000_000_000;
+/** Largest exchange rate: 1 000 000 (× 1 000 000 in micro units). */
+export const MAX_RATE_MICRO = 1_000_000_000_000;
+
+export function isAmountInRange(minor: number): boolean {
+  return Number.isSafeInteger(minor) && minor <= MAX_AMOUNT_MINOR;
+}
+
+export function isRateInRange(rateMicro: number): boolean {
+  return Number.isSafeInteger(rateMicro) && rateMicro > 0 && rateMicro <= MAX_RATE_MICRO;
+}
+
+/**
+ * Converts minor units into the base currency; rateMicro is the rate × 1 000 000.
+ * Rounds half up like Math.round, but in exact integer arithmetic: at the input
+ * bounds the product (up to 10^21) is beyond what a float holds exactly.
+ */
 export function toBase(minor: number, rateMicro: number): number {
-  return Math.round((minor * rateMicro) / 1_000_000);
+  const twice = 2n * BigInt(minor) * BigInt(rateMicro) + 1_000_000n;
+  const divisor = 2_000_000n;
+  // floor division (BigInt division truncates toward zero)
+  const quotient = twice / divisor - (twice % divisor < 0n ? 1n : 0n);
+  return Number(quotient);
 }
 
 /** Share of an amount in basis points (10 % = 1000). */

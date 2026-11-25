@@ -32,7 +32,7 @@
   "errors": {
     "loginTaken": "Acest utilizator este deja folosit",
     "baseRate": "Cursul valutei de bază este întotdeauna 1",
-    "rateInvalid": "Introduceți un curs mai mare decât zero, cu cel mult 6 zecimale",
+    "rateInvalid": "Introduceți un curs mai mare decât zero și cel mult 1 000 000, cu cel mult 6 zecimale",
     "baseCurrencyInUse": "Valuta de bază nu poate fi schimbată: există deja cheltuieli, rambursări sau comisioane calculate în această valută",
     "rateNotSet": "Cursul acestei valute nu este setat. Introduceți-l în setări",
     "userNotFound": "Angajatul nu a fost găsit",

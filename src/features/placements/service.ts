@@ -6,7 +6,7 @@ import { isAccrualPeriod } from '@/features/commission/calc';
 import { AppError } from '@/lib/action';
 import { monthOf } from '@/lib/dates';
 import { isPlacementDateInRange } from './dates';
-import type { Currency } from '@/lib/money';
+import { isAmountInRange, type Currency } from '@/lib/money';
 import type { Stage } from '@/lib/stages';
 
 export type Placement = typeof placements.$inferSelect;
@@ -54,6 +54,7 @@ function checkTerms(
   if (!Number.isSafeInteger(salaryMinor) || salaryMinor <= 0) {
     throw new AppError('placements.errors.salaryInvalid', 'salary');
   }
+  if (!isAmountInRange(salaryMinor)) throw new AppError('common.errors.amountTooLarge', 'salary');
   if (commissionBps == null) throw new AppError('placements.errors.commissionRequired', 'commission');
   if (!Number.isInteger(commissionBps) || commissionBps <= 0 || commissionBps > 10_000) {
     throw new AppError('placements.errors.commissionInvalid', 'commission');

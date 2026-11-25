@@ -3,7 +3,7 @@ import type { Db } from '@/db';
 import type { VacancyStatus } from '@/db/enums';
 import { employers, placements, vacancies } from '@/db/schema';
 import { AppError } from '@/lib/action';
-import type { Currency } from '@/lib/money';
+import { isAmountInRange, type Currency } from '@/lib/money';
 
 export type Vacancy = typeof vacancies.$inferSelect;
 /** A vacancy plus the name of its employer. */
@@ -45,13 +45,21 @@ async function requireEmployer(db: Db, employerId: number): Promise<void> {
   if (!employer) throw new AppError('vacancies.errors.employerNotFound', 'employerId');
 }
 
+function checkSalary(input: VacancyInput): void {
+  if (input.salaryMinor != null && !isAmountInRange(input.salaryMinor)) {
+    throw new AppError('common.errors.amountTooLarge', 'salary');
+  }
+}
+
 export async function createVacancy(db: Db, input: VacancyInput): Promise<Vacancy> {
+  checkSalary(input);
   await requireEmployer(db, input.employerId);
   const [vacancy] = await db.insert(vacancies).values(toRow(input)).returning();
   return vacancy;
 }
 
 export async function updateVacancy(db: Db, id: number, input: VacancyInput): Promise<Vacancy> {
+  checkSalary(input);
   await requireEmployer(db, input.employerId);
   const [current] = await db.select({ employerId: vacancies.employerId }).from(vacancies).where(eq(vacancies.id, id));
   if (current && current.employerId !== input.employerId) {

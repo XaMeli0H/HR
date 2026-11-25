@@ -203,6 +203,19 @@ describe('updateAccrual', () => {
   });
 });
 
+describe('accrual base bound', () => {
+  it('refuses a base above 10 000 000,00', async () => {
+    const p = await place(ravi);
+    await generateAccruals(db, p.id, '2026-11');
+    const [row] = await listAccruals(db, { placementId: p.id });
+    await expect(updateAccrual(db, row.id, { baseMinor: 1_000_000_001 })).rejects.toMatchObject({
+      key: 'common.errors.amountTooLarge',
+      field: 'base',
+    });
+    expect((await updateAccrual(db, row.id, { baseMinor: 1_000_000_000 })).amountMinor).toBe(100_000_000);
+  });
+});
+
 describe('markReceived and commissionTotals', () => {
   it('moves an accrual into received and back, per candidate', async () => {
     const pr = await place(ravi);

@@ -70,7 +70,8 @@
     "expenseMismatch": "This expense belongs to another candidate",
     "reimbursementNotFound": "Reimbursement not found",
     "expenseNotReimbursable": "This expense is not marked as reimbursable",
-    "expenseNotFound": "Expense not found"
+    "expenseNotFound": "Expense not found",
+    "reimbursableLinked": "Reimbursements are linked to this expense, so it cannot become non-reimbursable. Delete those reimbursements first"
   },
   "summary": "Records: {count} · Total: {total}",
   "expenseLabel": "{date} · {category} · {amount}"

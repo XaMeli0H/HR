@@ -6,11 +6,26 @@ function pad(n: number, width = 2): string {
   return String(n).padStart(width, '0');
 }
 
+const DEFAULT_TIME_ZONE = 'Europe/Chisinau';
+
+/** The zone named by `value` when the runtime knows it; otherwise the default, with one warning. */
+export function resolveTimeZone(value: string | undefined): string {
+  if (!value) return DEFAULT_TIME_ZONE;
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: value });
+    return value;
+  } catch {
+    console.warn(`HR_TIME_ZONE="${value}" is not a known time zone; using ${DEFAULT_TIME_ZONE}.`);
+    return DEFAULT_TIME_ZONE;
+  }
+}
+
 /**
  * The agency works in Moldova: every "today" and every displayed timestamp uses
- * this zone, whatever the host's zone is. Override with env HR_TIME_ZONE.
+ * this zone, whatever the host's zone is. Override with env HR_TIME_ZONE
+ * (checked once here, so a typo cannot break every page).
  */
-export const APP_TIME_ZONE = process.env.HR_TIME_ZONE || 'Europe/Chisinau';
+export const APP_TIME_ZONE = resolveTimeZone(process.env.HR_TIME_ZONE);
 
 /** Today's date in APP_TIME_ZONE. */
 export function today(): string {

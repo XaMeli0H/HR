@@ -110,6 +110,12 @@ describe('currencies', () => {
     await expect(setRate(db, 'EUR', 0)).rejects.toThrow(AppError);
   });
 
+  it('refuses a rate above 1 000 000, accepts exactly that', async () => {
+    await expect(setRate(db, 'EUR', 1_000_000_000_001)).rejects.toThrow(new AppError('settings.errors.rateInvalid', 'rate'));
+    await setRate(db, 'EUR', 1_000_000_000_000);
+    expect((await getRates(db)).EUR).toBe(1_000_000_000_000);
+  });
+
   it('refuses to change the base currency once expenses exist', async () => {
     const { userId, candidateId } = await seedCandidate(db);
     await db.insert(expenses).values({

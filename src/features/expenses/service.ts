@@ -4,7 +4,7 @@ import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
 import { candidates, expenses, reimbursements } from '@/db/schema';
 import { requireRate } from '@/features/settings/service';
 import { AppError } from '@/lib/action';
-import { toBase, type Currency } from '@/lib/money';
+import { isAmountInRange, toBase, type Currency } from '@/lib/money';
 import type { Stage } from '@/lib/stages';
 
 export type Expense = typeof expenses.$inferSelect;
@@ -20,11 +20,12 @@ export type ExpenseInput = {
   description?: string | null;
 };
 
-/** Amounts are strictly positive whole minor units. */
+/** Amounts are strictly positive whole minor units, at most MAX_AMOUNT_MINOR. */
 export function assertAmount(amountMinor: number): void {
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
     throw new AppError('expenses.errors.amountInvalid', 'amount');
   }
+  if (!isAmountInRange(amountMinor)) throw new AppError('common.errors.amountTooLarge', 'amount');
 }
 
 export async function assertCandidate(db: Db, candidateId: number): Promise<void> {
@@ -63,6 +64,14 @@ export async function updateExpense(db: Db, id: number, input: ExpenseInput): Pr
   const [current] = await db.select().from(expenses).where(eq(expenses.id, id));
   if (!current) throw new AppError('expenses.errors.notFound');
   if (current.candidateId !== input.candidateId) throw new AppError('expenses.errors.notFound');
+  if ((input.reimbursableBy ?? 'none') === 'none' && current.reimbursableBy !== 'none') {
+    const [linked] = await db
+      .select({ id: reimbursements.id })
+      .from(reimbursements)
+      .where(eq(reimbursements.expenseId, id))
+      .limit(1);
+    if (linked) throw new AppError('expenses.errors.reimbursableLinked', 'reimbursableBy');
+  }
   const changed = current.amountMinor !== input.amountMinor || current.currency !== input.currency;
   const baseAmountMinor = changed
     ? toBase(input.amountMinor, await requireRate(db, input.currency))

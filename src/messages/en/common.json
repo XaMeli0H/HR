@@ -11,7 +11,8 @@
     "unauthorized": "Sign in to continue",
     "invalid": "Please check the entered data",
     "required": "Required field",
-    "unknown": "Something went wrong. Please try again"
+    "unknown": "Something went wrong. Please try again",
+    "amountTooLarge": "The amount is too large: at most 10,000,000.00"
   },
   "saved": "Saved",
   "confirmTitle": "Are you sure?",

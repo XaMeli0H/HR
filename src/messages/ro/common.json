@@ -11,7 +11,8 @@
     "unauthorized": "Autentificați-vă pentru a continua",
     "invalid": "Verificați datele introduse",
     "required": "Câmp obligatoriu",
-    "unknown": "Ceva nu a mers bine. Încercați din nou"
+    "unknown": "Ceva nu a mers bine. Încercați din nou",
+    "amountTooLarge": "Suma este prea mare: cel mult 10 000 000,00"
   },
   "saved": "Salvat",
   "confirmTitle": "Sunteți sigur?",
