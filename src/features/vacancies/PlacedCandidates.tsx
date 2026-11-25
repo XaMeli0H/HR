@@ -1,13 +1,51 @@
 import { Users } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { Card, EmptyState } from '@/components/ui';
+import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+import { Card, EmptyState, Table, Td, Th } from '@/components/ui';
+import { formatPercent } from '@/features/placements/format';
+import type { PlacementListItem } from '@/features/placements/service';
+import { PlacementStatusBadge } from '@/features/placements/StatusBadge';
+import { formatMoney } from '@/lib/money';
 
-/** Where the candidates placed on a vacancy are listed; placements arrive in a later task. */
-export function PlacedCandidates() {
+/** The candidates placed on a vacancy, newest placement first. */
+export function PlacedCandidates({ placements }: { placements: PlacementListItem[] }) {
   const t = useTranslations('vacancies.placed');
+  const tp = useTranslations('placements');
+  const locale = useLocale();
   return (
     <Card title={t('title')}>
-      <EmptyState icon={<Users className="size-8" aria-hidden />} title={t('empty')} />
+      {placements.length === 0 ? (
+        <EmptyState icon={<Users className="size-8" aria-hidden />} title={t('empty')} />
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>{tp('fields.candidate')}</Th>
+              <Th>{tp('fields.status')}</Th>
+              <Th>{tp('fields.startDate')}</Th>
+              <Th className="text-right">{tp('fields.salary')}</Th>
+              <Th className="text-right">{tp('fields.commission')}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {placements.map((p) => (
+              <tr key={p.id}>
+                <Td className="font-medium">
+                  <Link href={`/candidates/${p.candidateId}/work`} className="hover:text-accent">
+                    {p.candidateName}
+                  </Link>
+                </Td>
+                <Td>
+                  <PlacementStatusBadge status={p.status} />
+                </Td>
+                <Td className="text-muted whitespace-nowrap">{p.startDate ?? tp('notSet')}</Td>
+                <Td className="text-right whitespace-nowrap">{formatMoney(p.salaryMinor, p.currency, locale)}</Td>
+                <Td className="text-right whitespace-nowrap">{formatPercent(p.commissionBps, locale)}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
     </Card>
   );
 }

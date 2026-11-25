@@ -1,1 +1,41 @@
-{}
+{
+  "title": "Commission",
+  "accruals": "Monthly accruals",
+  "empty": "No accruals yet",
+  "emptyFiltered": "No accruals for this month",
+  "generate": "Accrue up to the current month",
+  "generated": "{count, plural, =0 {No new accruals} one {Added # accrual} other {Added # accruals}}",
+  "notStarted": "Accruals appear once the start date is set.",
+  "totalAccrued": "Accrued",
+  "totalReceived": "Received",
+  "totalOutstanding": "Outstanding",
+  "editBase": "Change base",
+  "editBaseHint": "For example, for a partial first month. The amount is recomputed with this accrual's percent.",
+  "markReceived": "Mark as received",
+  "unmark": "Undo received",
+  "notSet": "—",
+  "fields": {
+    "period": "Month",
+    "candidate": "Candidate",
+    "vacancy": "Employer and vacancy",
+    "base": "Base (salary)",
+    "percent": "Percent",
+    "amount": "Amount",
+    "status": "Status",
+    "receivedAt": "Received on"
+  },
+  "statuses": {
+    "accrued": "Accrued",
+    "received": "Received"
+  },
+  "filters": {
+    "period": "Month",
+    "anyStatus": "All statuses",
+    "apply": "Show"
+  },
+  "errors": {
+    "notFound": "Accrual not found",
+    "baseInvalid": "Enter an amount above zero, for example 12000 or 12000.50",
+    "alreadyReceived": "This accrual is already received: undo the mark first"
+  }
+}

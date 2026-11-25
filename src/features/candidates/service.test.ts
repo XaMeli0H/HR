@@ -4,6 +4,10 @@ import { documents, expenses } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { createTestDb } from '@/test/db';
 import { createUser } from '@/features/settings/service';
+import { createEmployer } from '@/features/employers/service';
+import { createPlacement, endPlacement, getActivePlacement } from '@/features/placements/service';
+import { createVacancy } from '@/features/vacancies/service';
+import { today } from '@/lib/dates';
 import {
   changeStage,
   createCandidate,
@@ -96,6 +100,47 @@ describe('changeStage', () => {
     await expect(changeStage(db, { candidateId: 999, toStage: 'selection' }, userId)).rejects.toThrow(
       new AppError('candidates.errors.notFound'),
     );
+  });
+});
+
+describe('changeStage to working or commission', () => {
+  let vacancyId: number;
+
+  beforeEach(async () => {
+    const employerId = (await createEmployer(db, { name: 'Kaufland' })).id;
+    vacancyId = (await createVacancy(db, { employerId, title: 'Picker', salaryMinor: 1_200_000, defaultCommissionBps: 1000 })).id;
+  });
+
+  it('refuses without an agreed or working placement', async () => {
+    const { id } = await createCandidate(db, base, userId);
+    for (const toStage of ['working', 'commission'] as const) {
+      await expect(changeStage(db, { candidateId: id, toStage }, userId)).rejects.toThrow(
+        new AppError('placements.errors.noActivePlacement'),
+      );
+    }
+    const ended = await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-02' });
+    await endPlacement(db, ended.id, '2026-11-20');
+    await expect(changeStage(db, { candidateId: id, toStage: 'working' }, userId)).rejects.toThrow(
+      new AppError('placements.errors.noActivePlacement'),
+    );
+    expect((await getCandidate(db, id))?.stage).toBe('search');
+    expect(await listStageHistory(db, id)).toHaveLength(1);
+  });
+
+  it('marks the placement working and fills an empty start date with today', async () => {
+    const { id } = await createCandidate(db, base, userId);
+    const placement = await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01' });
+    await changeStage(db, { candidateId: id, toStage: 'working' }, userId);
+    expect(await getActivePlacement(db, id)).toMatchObject({ id: placement.id, status: 'working', startDate: today() });
+    await changeStage(db, { candidateId: id, toStage: 'commission' }, userId);
+    expect((await getCandidate(db, id))?.stage).toBe('commission');
+  });
+
+  it('keeps a start date that is already set', async () => {
+    const { id } = await createCandidate(db, base, userId);
+    await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-15' });
+    await changeStage(db, { candidateId: id, toStage: 'working' }, userId);
+    expect(await getActivePlacement(db, id)).toMatchObject({ status: 'working', startDate: '2026-11-15' });
   });
 });
 

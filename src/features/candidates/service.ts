@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, max, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
 import {
   candidates,
@@ -10,7 +10,9 @@ import {
   users,
   type CANDIDATE_STATUSES,
 } from '@/db/schema';
+import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { AppError } from '@/lib/action';
+import { today } from '@/lib/dates';
 import type { Stage } from '@/lib/stages';
 
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
@@ -126,9 +128,14 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
 
 export type StageChange = { candidateId: number; toStage: Stage; comment?: string | null };
 
+/** Stages that need an agreed or working placement (a linked vacancy). */
+const PLACEMENT_STAGES: readonly Stage[] = ['working', 'commission'];
+
 /**
  * Moves an active candidate to any other stage (forward or back) and records
  * it in the history. Rejected / withdrawn candidates must be reactivated first.
+ * `working` and `commission` need an agreed or working placement; entering
+ * `working` marks that placement working and sets an empty start date to today.
  */
 export async function changeStage(db: Db, change: StageChange, userId: number): Promise<Candidate> {
   return db.transaction(async (tx) => {
@@ -136,6 +143,21 @@ export async function changeStage(db: Db, change: StageChange, userId: number): 
     if (!current) notFound();
     if (current.status !== 'active') throw new AppError('candidates.errors.notActive');
     if (current.stage === change.toStage) throw new AppError('candidates.errors.sameStage');
+
+    if (PLACEMENT_STAGES.includes(change.toStage)) {
+      const [placement] = await tx
+        .select()
+        .from(placements)
+        .where(and(eq(placements.candidateId, current.id), inArray(placements.status, ACTIVE_PLACEMENT_STATUSES)))
+        .limit(1);
+      if (!placement) throw new AppError('placements.errors.noActivePlacement');
+      if (change.toStage === 'working') {
+        await tx
+          .update(placements)
+          .set({ status: 'working', startDate: placement.startDate ?? today() })
+          .where(eq(placements.id, placement.id));
+      }
+    }
 
     const now = Date.now();
     const [candidate] = await tx

@@ -1,1 +1,41 @@
-{}
+{
+  "title": "Comision",
+  "accruals": "Calcule pe luni",
+  "empty": "Încă nu există calcule",
+  "emptyFiltered": "Nu există calcule pentru această lună",
+  "generate": "Calculează până la luna curentă",
+  "generated": "{count, plural, =0 {Nu există calcule noi} one {A fost adăugat # calcul} few {Au fost adăugate # calcule} other {Au fost adăugate # de calcule}}",
+  "notStarted": "Calculele vor apărea după ce se indică data începerii lucrului.",
+  "totalAccrued": "Calculat",
+  "totalReceived": "Încasat",
+  "totalOutstanding": "De încasat",
+  "editBase": "Modifică baza",
+  "editBaseHint": "De exemplu, pentru o primă lună incompletă. Suma se recalculează după procentul acestui calcul.",
+  "markReceived": "Marchează ca încasat",
+  "unmark": "Anulează marcajul",
+  "notSet": "—",
+  "fields": {
+    "period": "Luna",
+    "candidate": "Candidat",
+    "vacancy": "Angajator și post",
+    "base": "Baza (salariul)",
+    "percent": "Procent",
+    "amount": "Suma",
+    "status": "Stare",
+    "receivedAt": "Data încasării"
+  },
+  "statuses": {
+    "accrued": "Calculat",
+    "received": "Încasat"
+  },
+  "filters": {
+    "period": "Luna",
+    "anyStatus": "Toate stările",
+    "apply": "Arată"
+  },
+  "errors": {
+    "notFound": "Calculul nu a fost găsit",
+    "baseInvalid": "Introduceți o sumă mai mare ca zero, de exemplu 12000 sau 12000,50",
+    "alreadyReceived": "Suma este deja încasată: anulați mai întâi marcajul"
+  }
+}

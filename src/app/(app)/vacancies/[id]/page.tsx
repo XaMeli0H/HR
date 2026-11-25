@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { buttonClass, Card, PageHeader } from '@/components/ui';
 import { db } from '@/db';
 import { getEmployer } from '@/features/employers/service';
+import { listPlacements } from '@/features/placements/service';
 import { DeleteVacancyButton } from '@/features/vacancies/DeleteVacancyButton';
 import { loadVacancy } from '@/features/vacancies/load';
 import { PlacedCandidates } from '@/features/vacancies/PlacedCandidates';
@@ -21,11 +22,12 @@ export async function generateMetadata({ params }: PageProps<'/vacancies/[id]'>)
 export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]'>) {
   await requireUser();
   const vacancy = await loadVacancy((await params).id);
-  const [t, te, locale, employer] = await Promise.all([
+  const [t, te, locale, employer, placements] = await Promise.all([
     getTranslations('vacancies'),
     getTranslations('employers'),
     getLocale(),
     getEmployer(db, vacancy.employerId),
+    listPlacements(db, { vacancyId: vacancy.id }),
   ]);
 
   const rows: [string, ReactNode][] = [
@@ -99,7 +101,7 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
           </Card>
         )}
         <div className="lg:col-span-2">
-          <PlacedCandidates />
+          <PlacedCandidates placements={placements} />
         </div>
       </div>
     </>
