@@ -3,7 +3,6 @@
   "attention": {
     "title": "Candidates in progress",
     "total": "In progress: {count}",
-    "all": "All candidates",
     "longest": "Longest on a stage",
     "nextReminder": "Next deadline",
     "allActive": "All candidates in progress",

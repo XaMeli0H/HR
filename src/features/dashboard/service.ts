@@ -66,8 +66,10 @@ export type AttentionRow = {
 /**
  * Active candidates that are not on the last stage, the longest on their stage first
  * (ties by id), cut to `limit`. Two queries and a merge: the candidates with their
- * stage-since value, and all open reminders once (`opts.reminders` lets the page
- * share the list it already has). `daysOnStage` is the tracker's calendar-day rule.
+ * stage-since value, and all open reminders once. `opts.reminders` lets the page share
+ * a list it already has: it must hold ALL open reminders (no horizon, overdue ones
+ * included), in any order (the earliest per candidate is picked here); `opts.today` is then
+ * not used. `daysOnStage` is the tracker's calendar-day rule.
  */
 export async function attentionList(
   db: Db,
@@ -92,9 +94,13 @@ export async function attentionList(
     opts.reminders ?? listReminders(db, { today: opts.today, horizonDays: null }),
   ]);
 
-  // The list is sorted by due date, so the first one met per candidate is the earliest.
+  // The earliest due date per candidate, whatever the order of the list (a tie keeps the first met).
   const next = new Map<number, Reminder>();
-  for (const r of reminders) if (r.candidateId !== null && !next.has(r.candidateId)) next.set(r.candidateId, r);
+  for (const r of reminders) {
+    if (r.candidateId === null) continue;
+    const seen = next.get(r.candidateId);
+    if (!seen || r.dueDate < seen.dueDate) next.set(r.candidateId, r);
+  }
 
   return rows
     .map((row): AttentionRow => {

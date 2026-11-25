@@ -74,6 +74,7 @@
     "history": "History"
   },
   "days": "{count, plural, one {# day} other {# days}}",
+  "daysToday": "today",
   "stage": {
     "next": "Next stage",
     "nextTo": "Move to “{stage}”",

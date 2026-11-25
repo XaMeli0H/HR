@@ -74,6 +74,7 @@
     "history": "История"
   },
   "days": "{count, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+  "daysToday": "сегодня",
   "stage": {
     "next": "Следующий этап",
     "nextTo": "Перевести на этап «{stage}»",

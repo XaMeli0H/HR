@@ -74,6 +74,7 @@
     "history": "Istoric"
   },
   "days": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
+  "daysToday": "astăzi",
   "stage": {
     "next": "Etapa următoare",
     "nextTo": "Mută la etapa „{stage}”",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTracker, daysOnStage } from './tracker';
+import { buildTracker, daysOnStage, daysOnStageText } from './tracker';
 
 const DAY = 86_400_000;
 // Noon in Chisinau, far from a day boundary.
@@ -97,5 +97,13 @@ describe('buildTracker', () => {
     expect(buildTracker('commission', [], T0).completed).toBe(true);
     expect(buildTracker('working', [], T0).completed).toBe(false);
     expect(buildTracker('search', [], T0).completed).toBe(false);
+  });
+});
+
+describe('daysOnStageText', () => {
+  const t = (key: string, values?: Record<string, number>) => (values ? `${key}:${values.count}` : key);
+  it('says «today» for 0 and the plural days otherwise', () => {
+    expect(daysOnStageText(t, 0)).toBe('candidates.daysToday');
+    for (const n of [1, 2, 5, 21]) expect(daysOnStageText(t, n)).toBe(`candidates.days:${n}`);
   });
 });

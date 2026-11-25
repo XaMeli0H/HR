@@ -22,6 +22,11 @@ export function daysOnStage(since: number, now: number): number {
   return Math.max(0, daysBetween(dayOf(since), dayOf(now)));
 }
 
+/** The text of a table cell with days on the stage: «сегодня» for 0, otherwise the plural «N дней». */
+export function daysOnStageText(t: (key: string, values?: Record<string, number>) => string, days: number): string {
+  return days === 0 ? t('candidates.daysToday') : t('candidates.days', { count: days });
+}
+
 /**
  * Parcel-tracking view of the nine stages. The state follows the position
  * relative to the current stage (a skipped stage is done without a date; a

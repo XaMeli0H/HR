@@ -8,6 +8,7 @@ import { createPlacement } from '@/features/placements/service';
 import { createVacancy } from '@/features/vacancies/service';
 import { createUser, setRate } from '@/features/settings/service';
 import { createTestDb } from '@/test/db';
+import type { Reminder } from '@/features/deadlines/reminders';
 import { buildTracker } from '@/features/candidates/tracker';
 import { createDeadline } from '@/features/deadlines/service';
 import { candidates as candidatesTable, documents, stageHistory } from '@/db/schema';
@@ -164,10 +165,25 @@ describe('attentionList', () => {
     expect(byId.get(a.id)!.responsibleName).toBeNull();
   });
 
+  it('takes the earliest reminder per candidate from a passed, unsorted list', async () => {
+    const a = await person('A');
+    const b = await person('B');
+    const mk = (id: number, candidateId: number, dueDate: string): Reminder => ({
+      source: 'manual', id, candidateId, candidateName: null, title: dueDate, dueDate, daysLeft: 0, overdue: dueDate < TODAY,
+    });
+    const reminders = [mk(1, a.id, '2026-09-01'), mk(2, b.id, '2026-08-01'), mk(3, a.id, '2026-05-01'), mk(4, a.id, '2026-07-01')];
+    const byId = new Map((await attentionList(db, { now: NOW, today: TODAY, limit: 10, reminders })).map((r) => [r.candidateId, r]));
+    expect(byId.get(a.id)!.nextReminder).toMatchObject({ dueDate: '2026-05-01', overdue: true });
+    expect(byId.get(b.id)!.nextReminder).toMatchObject({ dueDate: '2026-08-01', overdue: false });
+  });
+
   it('days on stage equal the tracker value for the same candidate and instant', async () => {
     const a = await person('A');
     await changeStage(db, { candidateId: a.id, toStage: 'selection' }, userId);
-    await db.update(stageHistory).set({ at: NOW - 17 * DAY - 3 * 3_600_000 }).where(eq(stageHistory.candidateId, a.id));
+    // The first entry (into search) is older than the move; only the move defines the days.
+    const [first, move] = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, a.id)).orderBy(stageHistory.id);
+    await db.update(stageHistory).set({ at: NOW - 40 * DAY }).where(eq(stageHistory.id, first.id));
+    await db.update(stageHistory).set({ at: NOW - 17 * DAY - 3 * 3_600_000 }).where(eq(stageHistory.id, move.id));
     const history = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, a.id));
     const [row] = await run();
     expect(row.daysOnStage).toBe(buildTracker('selection', history, NOW).daysOnCurrent);

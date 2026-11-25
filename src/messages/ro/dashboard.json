@@ -3,7 +3,6 @@
   "attention": {
     "title": "Candidați în lucru",
     "total": "În lucru: {count}",
-    "all": "Toți candidații",
     "longest": "Cel mai mult timp pe etapă",
     "nextReminder": "Cel mai apropiat termen",
     "allActive": "Toți candidații în lucru",

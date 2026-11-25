@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { buttonClass, Card, EmptyState, Table, Td, Th } from '@/components/ui';
 import { countryName } from '@/features/candidates/countries';
+import { daysOnStageText } from '@/features/candidates/tracker';
 import { StageStrip } from '@/features/candidates/StageStrip';
 import { reminderTitle } from '@/features/deadlines/reminderTitle';
 import { cn } from '@/lib/cn';
@@ -22,12 +23,7 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
     <Card
       title={t('dashboard.attention.title')}
       actions={
-        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
-          <span className="font-medium">{t('dashboard.attention.total', { count: total })}</span>
-          <Link href="/candidates?status=active" className="text-accent hover:underline">
-            {t('dashboard.attention.all')}
-          </Link>
-        </div>
+        <span className="text-sm font-medium">{t('dashboard.attention.total', { count: total })}</span>
       }
     >
       {total === 0 ? (
@@ -43,19 +39,19 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="relative overflow-x-auto">
-            <ul className="flex min-w-max gap-1 sm:min-w-0">
+            <ul className="flex gap-1">
               {STAGES.map((stage) => (
-                <li key={stage} className="min-w-24 flex-1">
+                <li key={stage} className="min-w-[4.25rem] flex-1">
                   <Link
                     href={`/candidates?stage=${stage}&status=active`}
                     className={cn(
-                      'hover:bg-surface-hover flex h-full flex-col items-center gap-1 rounded-md border px-2 py-2 text-center',
+                      'hover:bg-surface-hover flex h-full flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-center',
                       counts[stage] === 0 && 'text-muted',
                       stage === LAST_STAGE && counts[stage] > 0 && 'bg-success-soft text-success',
                     )}
                   >
-                    <span className="text-xl font-semibold">{counts[stage]}</span>
-                    <span className="text-xs">{t(`stages.${stage}`)}</span>
+                    <span className="text-base font-bold">{counts[stage]}</span>
+                    <span className="text-[0.625rem] leading-tight break-words">{t(`stages.${stage}`)}</span>
                   </Link>
                 </li>
               ))}
@@ -80,7 +76,7 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.candidateId} className="hover:bg-surface-hover">
-                      <Td className="font-medium">
+                      <Td className="font-medium whitespace-nowrap">
                         <Link href={`/candidates/${r.candidateId}`} className="hover:text-accent">
                           {r.name}
                         </Link>
@@ -99,9 +95,7 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
                               : 'text-muted',
                         )}
                       >
-                        {r.daysOnStage === 0
-                          ? t('candidates.tracker.onStageToday')
-                          : t('candidates.days', { count: r.daysOnStage })}
+                        {daysOnStageText(t, r.daysOnStage)}
                       </Td>
                       <Td>
                         {r.nextReminder ? (
