@@ -1,0 +1,80 @@
+import { createTranslator } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Db } from '@/db';
+import { createCandidate } from '@/features/candidates/service';
+import { addExpense } from '@/features/expenses/service';
+import { createUser } from '@/features/settings/service';
+import { loadMessages } from '@/i18n/messages';
+import { today } from '@/lib/dates';
+import { createTestDb } from '@/test/db';
+
+// Only the session and the request locale are mocked; the app database is a fresh in-memory one.
+const currentUser = vi.hoisted(() => ({ value: null as null | { id: number; login: string; name: string } }));
+vi.mock(import('@/lib/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getCurrentUser: async () => currentUser.value,
+}));
+vi.mock('next-intl/server', async () => ({
+  getTranslations: async () =>
+    createTranslator({ locale: 'ru', messages: await loadMessages('ru') }) as unknown as (key: string) => string,
+}));
+
+const { GET } = await import('./route');
+
+const appDb = globalThis as unknown as { hrDb?: Db };
+let db: Db;
+
+beforeEach(async () => {
+  db = await createTestDb();
+  appDb.hrDb = db;
+  const user = await createUser(db, { login: 'boss', name: 'Boss', password: 'password1' });
+  const spender = await createCandidate(db, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN' }, user.id);
+  const formula = await createCandidate(db, { firstName: '=Evil', lastName: 'Name', country: 'IN' }, user.id);
+  await addExpense(db, { candidateId: spender.id, category: 'flight', date: '2026-03-10', amountMinor: 1_175_500, currency: 'MDL' }, user.id);
+  await addExpense(db, { candidateId: formula.id, category: 'visa', date: '2026-05-10', amountMinor: 885_500, currency: 'MDL' }, user.id);
+  currentUser.value = user;
+});
+
+afterEach(() => {
+  delete appDb.hrDb;
+});
+
+/** `Response.text()` drops a leading BOM, so decode the bytes keeping it. */
+const textOf = async (response: Response) =>
+  new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer());
+
+const get = (report: string, query = '') =>
+  GET(new Request(`http://localhost/api/reports/${report}${query}`), { params: Promise.resolve({ report }) });
+
+describe('GET /api/reports/[report]', () => {
+  it('answers 401 without a session', async () => {
+    currentUser.value = null;
+    expect((await get('payback')).status).toBe(401);
+  });
+
+  it('answers 404 for an unknown report', async () => {
+    expect((await get('secrets')).status).toBe(404);
+  });
+
+  it('serves the payback CSV with Excel-friendly format and download headers', async () => {
+    const response = await get('payback');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('text/csv; charset=utf-8');
+    expect(response.headers.get('Content-Disposition')).toBe(`attachment; filename="payback-${today()}.csv"`);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    const body = await textOf(response);
+    expect(body.startsWith('﻿Кандидат;Расходы;Возвращено;Начислено;Получено;Баланс\r\n')).toBe(true);
+    // the formula-looking name is guarded; money is a plain decimal with a dot
+    expect(body.indexOf('Ravi Kumar')).toBeLessThan(body.indexOf("'=Evil Name")); // worst balance first
+    expect(body).toContain("\r\n'=Evil Name;8855.00;0.00;0.00;0.00;-8855.00\r\n");
+    expect(body).toContain('\r\nRavi Kumar;11755.00;0.00;0.00;0.00;-11755.00\r\n');
+    expect(body.endsWith('\r\nИтого;20610.00;0.00;0.00;0.00;-20610.00\r\n')).toBe(true);
+  });
+
+  it('keeps the period filter for the expenses CSV', async () => {
+    const body = await textOf(await get('expenses', '?from=2026-05-01&to=2026-05-31'));
+    expect(body).toContain('Виза;8855.00');
+    expect(body).not.toContain('Перелёт');
+    expect(body.endsWith('Итого;;8855.00\r\n')).toBe(true);
+  });
+});

@@ -1,0 +1,234 @@
+import { useLocale, useTranslations } from 'next-intl';
+import { Card, EmptyState, Table, Td, Th } from '@/components/ui';
+import type { Currency } from '@/lib/money';
+import { formatMoney } from '@/lib/money';
+import type {
+  CommissionReport,
+  EmployerReportRow,
+  ExpensesReport,
+  FunnelReport,
+  PaybackReport,
+} from './service';
+
+type MoneyProps = { baseCurrency: Currency };
+
+function useMoney(baseCurrency: Currency) {
+  const locale = useLocale();
+  return (minor: number) => formatMoney(minor, baseCurrency, locale);
+}
+
+const num = 'text-right tabular-nums';
+const totalRow = 'bg-surface font-semibold';
+
+/** Sign decides the tone of a payback balance: negative is not paid back yet. */
+function balanceTone(minor: number): string {
+  return minor < 0 ? 'text-danger' : minor > 0 ? 'text-success' : '';
+}
+
+export function FunnelTable({ report }: { report: FunnelReport }) {
+  const t = useTranslations();
+  const totalActive = report.stages.reduce((sum, s) => sum + s.active, 0);
+  return (
+    <div className="grid gap-4">
+      <Card>
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t('reports.columns.stage')}</Th>
+              <Th className="text-right">{t('reports.columns.active')}</Th>
+              <Th className="text-right" title={t('reports.funnel.reachedHint')}>
+                {t('reports.columns.reached')}
+              </Th>
+            </tr>
+          </thead>
+          <tbody>
+            {report.stages.map((s) => (
+              <tr key={s.stage}>
+                <Td>{t(`stages.${s.stage}`)}</Td>
+                <Td className={num}>{s.active}</Td>
+                <Td className={num}>{s.reached}</Td>
+              </tr>
+            ))}
+            <tr className={totalRow}>
+              <Td>{t('reports.total')}</Td>
+              <Td className={num}>{totalActive}</Td>
+              <Td />
+            </tr>
+          </tbody>
+        </Table>
+      </Card>
+      <Card title={t('reports.funnel.statusTotals')}>
+        <dl className="grid gap-4 sm:grid-cols-3">
+          {(Object.keys(report.byStatus) as (keyof typeof report.byStatus)[]).map((status) => (
+            <div key={status}>
+              <dt className="text-muted text-xs">{t(`candidates.statuses.${status}`)}</dt>
+              <dd className="font-semibold tabular-nums">{report.byStatus[status]}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+    </div>
+  );
+}
+
+export function ExpensesTables({ report, baseCurrency }: { report: ExpensesReport } & MoneyProps) {
+  const t = useTranslations();
+  const money = useMoney(baseCurrency);
+  if (report.totalBaseMinor === 0 && report.byCategory.length === 0) {
+    return <Card><EmptyState title={t('reports.emptyPeriod')} /></Card>;
+  }
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card title={t('reports.expenses.byCategory')}>
+        <Table>
+          <tbody>
+            {report.byCategory.map((c) => (
+              <tr key={c.category}>
+                <Td>{t(`expenses.categories.${c.category}`)}</Td>
+                <Td className={num}>{money(c.baseMinor)}</Td>
+              </tr>
+            ))}
+            <tr className={totalRow}>
+              <Td>{t('reports.total')}</Td>
+              <Td className={num}>{money(report.totalBaseMinor)}</Td>
+            </tr>
+          </tbody>
+        </Table>
+      </Card>
+      <Card title={t('reports.expenses.byCandidate')}>
+        <Table>
+          <tbody>
+            {report.byCandidate.map((c) => (
+              <tr key={c.candidateId}>
+                <Td>{c.name}</Td>
+                <Td className={num}>{money(c.baseMinor)}</Td>
+              </tr>
+            ))}
+            <tr className={totalRow}>
+              <Td>{t('reports.total')}</Td>
+              <Td className={num}>{money(report.totalBaseMinor)}</Td>
+            </tr>
+          </tbody>
+        </Table>
+      </Card>
+    </div>
+  );
+}
+
+export function CommissionTable({ report, baseCurrency }: { report: CommissionReport } & MoneyProps) {
+  const t = useTranslations();
+  const money = useMoney(baseCurrency);
+  if (report.rows.length === 0) return <Card><EmptyState title={t('reports.emptyPeriod')} /></Card>;
+  return (
+    <Card>
+      <Table>
+        <thead>
+          <tr>
+            <Th>{t('reports.columns.period')}</Th>
+            <Th className="text-right">{t('reports.columns.accrued')}</Th>
+            <Th className="text-right">{t('reports.columns.received')}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.rows.map((r) => (
+            <tr key={r.period}>
+              <Td>{r.period}</Td>
+              <Td className={num}>{money(r.accruedBaseMinor)}</Td>
+              <Td className={num}>{money(r.receivedBaseMinor)}</Td>
+            </tr>
+          ))}
+          <tr className={totalRow}>
+            <Td>{t('reports.total')}</Td>
+            <Td className={num}>{money(report.totals.accruedBaseMinor)}</Td>
+            <Td className={num}>{money(report.totals.receivedBaseMinor)}</Td>
+          </tr>
+        </tbody>
+      </Table>
+    </Card>
+  );
+}
+
+export function PaybackTable({ report, baseCurrency }: { report: PaybackReport } & MoneyProps) {
+  const t = useTranslations();
+  const money = useMoney(baseCurrency);
+  if (report.rows.length === 0) return <Card><EmptyState title={t('reports.empty')} /></Card>;
+  const head = (key: string) => <Th className="text-right">{t(`reports.columns.${key}`)}</Th>;
+  return (
+    <Card>
+      <p className="text-muted mb-3 text-sm">{t('reports.payback.hint')}</p>
+      <Table>
+        <thead>
+          <tr>
+            <Th>{t('reports.columns.candidate')}</Th>
+            {head('expenses')}
+            {head('reimbursed')}
+            {head('accrued')}
+            {head('received')}
+            {head('balance')}
+          </tr>
+        </thead>
+        <tbody>
+          {report.rows.map((r) => (
+            <tr key={r.candidateId}>
+              <Td>{r.name}</Td>
+              <Td className={num}>{money(r.expensesBaseMinor)}</Td>
+              <Td className={num}>{money(r.reimbursedBaseMinor)}</Td>
+              <Td className={num}>{money(r.accruedBaseMinor)}</Td>
+              <Td className={num}>{money(r.receivedBaseMinor)}</Td>
+              <Td className={`${num} font-medium ${balanceTone(r.balanceMinor)}`}>{money(r.balanceMinor)}</Td>
+            </tr>
+          ))}
+          <tr className={totalRow}>
+            <Td>{t('reports.total')}</Td>
+            <Td className={num}>{money(report.totals.expensesBaseMinor)}</Td>
+            <Td className={num}>{money(report.totals.reimbursedBaseMinor)}</Td>
+            <Td className={num}>{money(report.totals.accruedBaseMinor)}</Td>
+            <Td className={num}>{money(report.totals.receivedBaseMinor)}</Td>
+            <Td className={`${num} ${balanceTone(report.totals.balanceMinor)}`}>{money(report.totals.balanceMinor)}</Td>
+          </tr>
+        </tbody>
+      </Table>
+    </Card>
+  );
+}
+
+export function EmployersTable({ rows, baseCurrency }: { rows: EmployerReportRow[] } & MoneyProps) {
+  const t = useTranslations();
+  const money = useMoney(baseCurrency);
+  if (rows.length === 0) return <Card><EmptyState title={t('reports.empty')} /></Card>;
+  const sum = (pick: (row: EmployerReportRow) => number) => rows.reduce((acc, row) => acc + pick(row), 0);
+  const head = (key: string) => <Th className="text-right">{t(`reports.columns.${key}`)}</Th>;
+  return (
+    <Card>
+      <Table>
+        <thead>
+          <tr>
+            <Th>{t('reports.columns.employer')}</Th>
+            {head('openVacancies')}
+            {head('workingPlacements')}
+            {head('accrued')}
+            {head('received')}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.employerId}>
+              <Td>{r.name}</Td>
+              <Td className={num}>{r.openVacancies}</Td>
+              <Td className={num}>{r.workingPlacements}</Td>
+              <Td className={num}>{money(r.accruedBaseMinor)}</Td>
+              <Td className={num}>{money(r.receivedBaseMinor)}</Td>
+            </tr>
+          ))}
+          <tr className={totalRow}>
+            <Td>{t('reports.total')}</Td>
+            <Td className={num}>{sum((r) => r.openVacancies)}</Td>
+            <Td className={num}>{sum((r) => r.workingPlacements)}</Td>
+            <Td className={num}>{money(sum((r) => r.accruedBaseMinor))}</Td>
+            <Td className={num}>{money(sum((r) => r.receivedBaseMinor))}</Td>
+          </tr>
+        </tbody>
+      </Table>
+    </Card>
+  );
+}

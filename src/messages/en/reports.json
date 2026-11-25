@@ -1,1 +1,50 @@
-{}
+{
+  "title": "Reports",
+  "tabs": {
+    "funnel": "Funnel",
+    "expenses": "Expenses",
+    "commission": "Commission",
+    "payback": "Payback",
+    "employers": "Employers"
+  },
+  "download": "Download CSV",
+  "total": "Total",
+  "empty": "No data yet",
+  "emptyPeriod": "No data for the selected period",
+  "filters": {
+    "from": "From",
+    "to": "To",
+    "apply": "Show",
+    "reset": "Reset"
+  },
+  "funnel": {
+    "statusTotals": "Candidates by status",
+    "reachedHint": "How many candidates have ever been on the stage"
+  },
+  "expenses": {
+    "byCategory": "By category",
+    "byCandidate": "By candidate"
+  },
+  "payback": {
+    "hint": "Balance = commission received + reimbursed − expenses. A negative balance means the candidate has not paid back yet."
+  },
+  "columns": {
+    "stage": "Stage",
+    "active": "Active now",
+    "reached": "Reached the stage",
+    "section": "Section",
+    "name": "Name",
+    "category": "Category",
+    "candidate": "Candidate",
+    "amount": "Amount",
+    "period": "Month",
+    "expenses": "Expenses",
+    "reimbursed": "Reimbursed",
+    "accrued": "Accrued",
+    "received": "Received",
+    "balance": "Balance",
+    "employer": "Employer",
+    "openVacancies": "Open vacancies",
+    "workingPlacements": "Working"
+  }
+}

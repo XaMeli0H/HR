@@ -1,1 +1,50 @@
-{}
+{
+  "title": "Rapoarte",
+  "tabs": {
+    "funnel": "Pâlnie",
+    "expenses": "Cheltuieli",
+    "commission": "Comision",
+    "payback": "Recuperare",
+    "employers": "Angajatori"
+  },
+  "download": "Descarcă CSV",
+  "total": "Total",
+  "empty": "Încă nu sunt date",
+  "emptyPeriod": "Nu sunt date pentru perioada aleasă",
+  "filters": {
+    "from": "De la data",
+    "to": "Până la data",
+    "apply": "Arată",
+    "reset": "Resetează"
+  },
+  "funnel": {
+    "statusTotals": "Candidați după status",
+    "reachedHint": "Câți candidați au ajuns vreodată la etapă"
+  },
+  "expenses": {
+    "byCategory": "După categorii",
+    "byCandidate": "După candidați"
+  },
+  "payback": {
+    "hint": "Sold = comision primit + rambursat − cheltuieli. Un sold negativ înseamnă că candidatul nu s-a recuperat încă."
+  },
+  "columns": {
+    "stage": "Etapă",
+    "active": "În lucru acum",
+    "reached": "Au ajuns la etapă",
+    "section": "Secțiune",
+    "name": "Denumire",
+    "category": "Categorie",
+    "candidate": "Candidat",
+    "amount": "Sumă",
+    "period": "Luna",
+    "expenses": "Cheltuieli",
+    "reimbursed": "Rambursat",
+    "accrued": "Calculat",
+    "received": "Primit",
+    "balance": "Sold",
+    "employer": "Angajator",
+    "openVacancies": "Posturi deschise",
+    "workingPlacements": "Lucrează"
+  }
+}
