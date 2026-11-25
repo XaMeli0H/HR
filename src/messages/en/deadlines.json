@@ -38,6 +38,7 @@
     "notFound": "Deadline not found",
     "titleRequired": "Enter what needs to be done",
     "dateInvalid": "Enter a date",
-    "userNotFound": "User not found"
+    "userNotFound": "User not found",
+    "userDeactivated": "This employee is deactivated, choose someone else"
   }
 }

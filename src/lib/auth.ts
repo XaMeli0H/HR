@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -38,10 +38,14 @@ export function normalizeLogin(login: string): string {
   return login.trim().toLowerCase();
 }
 
-/** Returns the user when login and password match, otherwise null. */
+/**
+ * Returns the user when login and password match and the user is not
+ * deactivated, otherwise null (the caller shows one generic error for all cases).
+ */
 export async function authenticate(db: Db, login: string, password: string): Promise<User | null> {
   const [row] = await db.select().from(users).where(eq(users.login, normalizeLogin(login)));
   if (!row || !(await verifyPassword(password, row.passwordHash))) return null;
+  if (row.disabledAt !== null) return null;
   return { id: row.id, login: row.login, name: row.name };
 }
 
@@ -49,11 +53,33 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/** Stores a new session for the user and returns its token (for the cookie). */
+export async function insertSession(
+  db: Db,
+  userId: number,
+  expiresAt = Date.now() + SESSION_MS,
+): Promise<string> {
+  const token = randomBytes(32).toString('base64url');
+  await db.insert(sessions).values({ id: hashToken(token), userId, expiresAt });
+  return token;
+}
+
+/** The user of a live session token; null for an unknown, expired or deactivated one. */
+export async function findSessionUser(db: Db, token: string): Promise<User | null> {
+  const [row] = await db
+    .select(userColumns)
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(
+      and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, Date.now()), isNull(users.disabledAt)),
+    );
+  return row ?? null;
+}
+
 /** Starts a session for the user and sets the session cookie (server action only). */
 export async function createSession(db: Db, userId: number): Promise<void> {
-  const token = randomBytes(32).toString('base64url');
   const expiresAt = Date.now() + SESSION_MS;
-  await db.insert(sessions).values({ id: hashToken(token), userId, expiresAt });
+  const token = await insertSession(db, userId, expiresAt);
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -77,12 +103,7 @@ export async function destroySession(db: Db): Promise<void> {
 export const getCurrentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const [row] = await appDb
-    .select(userColumns)
-    .from(sessions)
-    .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, Date.now())));
-  return row ?? null;
+  return findSessionUser(appDb, token);
 });
 
 /** The signed-in user; redirects to /login when there is none. */

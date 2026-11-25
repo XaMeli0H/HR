@@ -8,7 +8,7 @@ import { DeadlineFormButton } from '@/features/deadlines/DeadlineFormButton';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
 import { listReminders } from '@/features/deadlines/reminders';
 import { deadlineFilterSchema } from '@/features/deadlines/schema';
-import { listUsers } from '@/features/settings/service';
+import { listActiveUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { today } from '@/lib/dates';
 
@@ -25,7 +25,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
     getTranslations('deadlines'),
     listReminders(db, { today: todayDate, horizonDays: horizon }),
     listCandidates(db, { status: 'active' }),
-    listUsers(db),
+    listActiveUsers(db),
   ]);
   const reminders = source ? all.filter((r) => r.source === source) : all;
   const candidates = active.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }));

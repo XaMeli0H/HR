@@ -8,7 +8,7 @@ import { DeadlineRowActions } from '@/features/deadlines/DeadlineRowActions';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
 import { listCandidateReminders } from '@/features/deadlines/reminders';
 import { listDeadlines } from '@/features/deadlines/service';
-import { listUsers } from '@/features/settings/service';
+import { listActiveUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { today } from '@/lib/dates';
 
@@ -20,7 +20,7 @@ export default async function CandidateDeadlinesPage({ params }: PageProps<'/can
     getTranslations('deadlines'),
     listCandidateReminders(db, candidate.id, todayDate),
     listDeadlines(db, { candidateId: candidate.id, includeDone: true }),
-    listUsers(db),
+    listActiveUsers(db),
   ]);
   const done = all.filter((d) => d.doneAt !== null).sort((a, b) => b.doneAt! - a.doneAt!);
 

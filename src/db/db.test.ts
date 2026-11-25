@@ -38,3 +38,43 @@ describe('database', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('migration user_disabled', () => {
+  it('applies on top of a database created by 0000 and keeps existing users', async () => {
+    const fs = await import('node:fs/promises');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { createDb } = await import('./index');
+    const { migrate: runMigrations } = await import('drizzle-orm/libsql/migrator');
+
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'hr-migrate-'));
+    try {
+      // A migrations folder holding only the first migration, as an existing install had it.
+      const only0000 = path.join(dir, 'drizzle');
+      await fs.mkdir(path.join(only0000, 'meta'), { recursive: true });
+      await fs.copyFile(path.join('drizzle', '0000_init.sql'), path.join(only0000, '0000_init.sql'));
+      const journal = JSON.parse(await fs.readFile(path.join('drizzle', 'meta', '_journal.json'), 'utf8'));
+      journal.entries = journal.entries.filter((e: { tag: string }) => e.tag === '0000_init');
+      await fs.writeFile(path.join(only0000, 'meta', '_journal.json'), JSON.stringify(journal));
+
+      const db = createDb(`file:${path.join(dir, 'x.db')}`);
+      await runMigrations(db, { migrationsFolder: only0000 });
+      await db.run(sql`INSERT INTO users (login, name, passwordHash, createdAt) VALUES ('old', 'Old', 'x', 1)`);
+
+      await migrate(db);
+      const [row] = await db.select().from(users).where(eq(users.login, 'old'));
+      expect(row).toMatchObject({ login: 'old', disabledAt: null });
+      await db.insert(users).values({ login: 'new', name: 'New', passwordHash: 'x' });
+      const [fresh] = await db.select().from(users).where(eq(users.login, 'new'));
+      expect(fresh.disabledAt).toBeNull();
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('gives a fresh database a nullable disabledAt column', async () => {
+    const db = await createTestDb();
+    const cols = await db.all<{ name: string; notnull: number }>(sql`PRAGMA table_info(users)`);
+    expect(cols.find((c) => c.name === 'disabledAt')).toMatchObject({ notnull: 0 });
+  });
+});

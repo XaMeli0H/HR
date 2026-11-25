@@ -6,7 +6,19 @@
     "name": "Name",
     "login": "Login",
     "password": "Password",
-    "createdAt": "Added"
+    "createdAt": "Added",
+    "status": "Status",
+    "active": "Active",
+    "deactivated": "Deactivated",
+    "actions": "Actions",
+    "setPassword": "Set password",
+    "setPasswordTitle": "New password: {name}",
+    "setPasswordHint": "All open sessions of this employee will end; they will have to sign in again.",
+    "newPassword": "New password",
+    "deactivate": "Deactivate",
+    "deactivateConfirm": "Deactivate {name}? They will not be able to sign in and their open sessions will end. Their records stay.",
+    "reactivate": "Reactivate",
+    "reactivateConfirm": "Allow {name} to sign in again?"
   },
   "currency": {
     "title": "Currencies",
@@ -22,6 +34,10 @@
     "baseRate": "The base currency rate is always 1",
     "rateInvalid": "Enter a rate above zero with at most 6 decimal places",
     "baseCurrencyInUse": "The base currency cannot be changed: expenses, reimbursements or commission accruals already exist in it",
-    "rateNotSet": "The exchange rate for this currency is not set. Enter it in settings"
+    "rateNotSet": "The exchange rate for this currency is not set. Enter it in settings",
+    "userNotFound": "Employee not found",
+    "deactivateSelf": "You cannot deactivate yourself",
+    "lastActiveUser": "The last active employee cannot be deactivated",
+    "alreadyDeactivated": "This employee is already deactivated"
   }
 }

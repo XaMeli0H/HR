@@ -1,10 +1,11 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Db } from '@/db';
 import {
   commissionAccruals,
   currencyRates,
   expenses,
   reimbursements,
+  sessions,
   settings,
   users,
 } from '@/db/schema';
@@ -78,13 +79,72 @@ export async function setBaseCurrency(db: Db, currency: Currency): Promise<void>
   ]);
 }
 
-export type UserListItem = User & { createdAt: number };
+export type UserListItem = User & { createdAt: number; disabledAt: number | null };
 
+/** All users, deactivated ones included (they stay valid as historical authors). */
 export async function listUsers(db: Db): Promise<UserListItem[]> {
   return db
-    .select({ ...userColumns, createdAt: users.createdAt })
+    .select({ ...userColumns, createdAt: users.createdAt, disabledAt: users.disabledAt })
     .from(users)
     .orderBy(asc(users.name));
+}
+
+/** Users who can sign in, for choosing someone to assign new work to. */
+export async function listActiveUsers(db: Db): Promise<UserListItem[]> {
+  return (await listUsers(db)).filter((u) => u.disabledAt === null);
+}
+
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 256;
+
+function checkPassword(password: string): void {
+  if (password.length < PASSWORD_MIN_LENGTH) throw new AppError('auth.errors.passwordTooShort', 'password');
+  if (password.length > PASSWORD_MAX_LENGTH) throw new AppError('common.errors.invalid', 'password');
+}
+
+async function requireUserRow(db: Db, userId: number) {
+  const [row] = await db
+    .select({ id: users.id, disabledAt: users.disabledAt })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (!row) throw new AppError('settings.errors.userNotFound');
+  return row;
+}
+
+/** Sets a new password and ends all sessions of that user (they sign in again). */
+export async function setPassword(db: Db, userId: number, password: string): Promise<void> {
+  checkPassword(password);
+  await requireUserRow(db, userId);
+  const passwordHash = await hashPassword(password);
+  await db.batch([
+    db.update(users).set({ passwordHash }).where(eq(users.id, userId)),
+    db.delete(sessions).where(eq(sessions.userId, userId)),
+  ]);
+}
+
+/**
+ * Deactivates a user (a departed employee): they can no longer sign in and their
+ * sessions end. Refused for yourself and for the last active user.
+ */
+export async function deactivateUser(db: Db, userId: number, actingUserId: number): Promise<void> {
+  if (userId === actingUserId) throw new AppError('settings.errors.deactivateSelf');
+  const row = await requireUserRow(db, userId);
+  if (row.disabledAt !== null) throw new AppError('settings.errors.alreadyDeactivated');
+  const [other] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(isNull(users.disabledAt), ne(users.id, userId)))
+    .limit(1);
+  if (!other) throw new AppError('settings.errors.lastActiveUser');
+  await db.batch([
+    db.update(users).set({ disabledAt: Date.now() }).where(eq(users.id, userId)),
+    db.delete(sessions).where(eq(sessions.userId, userId)),
+  ]);
+}
+
+export async function reactivateUser(db: Db, userId: number): Promise<void> {
+  await requireUserRow(db, userId);
+  await db.update(users).set({ disabledAt: null }).where(eq(users.id, userId));
 }
 
 export async function hasUsers(db: Db): Promise<boolean> {
@@ -96,6 +156,7 @@ export async function createUser(
   db: Db,
   input: { login: string; name: string; password: string },
 ): Promise<User> {
+  checkPassword(input.password);
   const login = normalizeLogin(input.login);
   const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.login, login));
   if (taken) throw new AppError('settings.errors.loginTaken', 'login');

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createTestDb } from '@/test/db';
-import { createUser } from '@/features/settings/service';
-import { authenticate, hashPassword, verifyPassword } from './auth';
+import { eq } from 'drizzle-orm';
+import { sessions, users } from '@/db/schema';
+import { createUser, deactivateUser, reactivateUser, setPassword } from '@/features/settings/service';
+import { authenticate, findSessionUser, hashPassword, insertSession, verifyPassword } from './auth';
 
 describe('passwords', () => {
   it('verifies the right password and rejects a wrong one', async () => {
@@ -35,5 +37,49 @@ describe('authenticate', () => {
     expect(await authenticate(db, 'anna', 'password1')).toMatchObject({ login: 'anna', name: 'Anna' });
     expect(await authenticate(db, 'anna', 'wrong')).toBeNull();
     expect(await authenticate(db, 'nobody', 'password1')).toBeNull();
+  });
+});
+
+describe('sessions and deactivated users', () => {
+  it('finds the user of a live session and forgets it after setPassword', async () => {
+    const db = await createTestDb();
+    const anna = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
+    const ion = await createUser(db, { login: 'ion', name: 'Ion', password: 'password1' });
+    const annaToken = await insertSession(db, anna.id);
+    const ionToken = await insertSession(db, ion.id);
+    expect(await findSessionUser(db, annaToken)).toMatchObject({ login: 'anna' });
+
+    await setPassword(db, anna.id, 'new password');
+    expect(await findSessionUser(db, annaToken)).toBeNull();
+    expect(await findSessionUser(db, ionToken)).toMatchObject({ login: 'ion' });
+    expect(await authenticate(db, 'anna', 'password1')).toBeNull();
+    expect(await authenticate(db, 'anna', 'new password')).toMatchObject({ login: 'anna' });
+  });
+
+  it('refuses a deactivated user at sign-in and treats an old session as signed out', async () => {
+    const db = await createTestDb();
+    const anna = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
+    const ion = await createUser(db, { login: 'ion', name: 'Ion', password: 'password1' });
+    const token = await insertSession(db, ion.id);
+
+    await deactivateUser(db, ion.id, anna.id);
+    expect(await authenticate(db, 'ion', 'password1')).toBeNull();
+    expect(await findSessionUser(db, token)).toBeNull();
+
+    const [row] = await db.select({ disabledAt: users.disabledAt }).from(users).where(eq(users.id, ion.id));
+    expect(row.disabledAt).toEqual(expect.any(Number));
+    expect(await db.select().from(sessions).where(eq(sessions.userId, ion.id))).toEqual([]);
+    // a session that exists anyway does not sign a deactivated user in
+    expect(await findSessionUser(db, await insertSession(db, ion.id))).toBeNull();
+
+    await reactivateUser(db, ion.id);
+    expect(await authenticate(db, 'ion', 'password1')).toMatchObject({ login: 'ion' });
+  });
+
+  it('does not accept an expired session', async () => {
+    const db = await createTestDb();
+    const anna = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
+    const token = await insertSession(db, anna.id, Date.now() - 1);
+    expect(await findSessionUser(db, token)).toBeNull();
   });
 });

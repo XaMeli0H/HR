@@ -3,7 +3,7 @@ import type { Db } from '@/db';
 import { documents } from '@/db/schema';
 import type { DocumentType } from '@/db/enums';
 import { createCandidate, setStatus, updateCandidate } from '@/features/candidates/service';
-import { createUser } from '@/features/settings/service';
+import { createUser, deactivateUser } from '@/features/settings/service';
 import { createTestDb } from '@/test/db';
 import { countOverdue, listCandidateReminders, listReminders } from './reminders';
 import { completeDeadline, createDeadline, deleteDeadline, listDeadlines, reopenDeadline } from './service';
@@ -68,6 +68,14 @@ describe('createDeadline', () => {
     await expect(
       createDeadline(db, { title: 'x', dueDate: TODAY, assignedUserId: 999 }, userId),
     ).rejects.toMatchObject({ key: 'deadlines.errors.userNotFound' });
+  });
+
+  it('refuses a deactivated assignee for a new deadline', async () => {
+    const gone = await createUser(db, { login: 'gone', name: 'Gone', password: 'password1' });
+    await deactivateUser(db, gone.id, userId);
+    await expect(
+      createDeadline(db, { title: 'x', dueDate: TODAY, assignedUserId: gone.id }, userId),
+    ).rejects.toMatchObject({ key: 'deadlines.errors.userDeactivated', field: 'assignedUserId' });
   });
 });
 

@@ -14,12 +14,16 @@ import { AppError } from '@/lib/action';
 import {
   createFirstUser,
   createUser,
+  deactivateUser,
   getBaseCurrency,
   getRates,
   hasUsers,
+  listActiveUsers,
   listUsers,
+  reactivateUser,
   requireRate,
   setBaseCurrency,
+  setPassword,
   setRate,
 } from './service';
 
@@ -182,5 +186,46 @@ describe('requireRate', () => {
 
   it('refuses a currency whose rate was never set', async () => {
     await expect(requireRate(db, 'USD')).rejects.toThrow(new AppError('settings.errors.rateNotSet'));
+  });
+});
+
+describe('passwords and deactivation', () => {
+  it('sets a password with the creation rules', async () => {
+    const anna = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
+    await expect(setPassword(db, anna.id, 'short')).rejects.toThrow(
+      new AppError('auth.errors.passwordTooShort', 'password'),
+    );
+    await expect(setPassword(db, 999, 'password2')).rejects.toThrow(new AppError('settings.errors.userNotFound'));
+    await setPassword(db, anna.id, 'password2');
+  });
+
+  it('deactivates and reactivates a user; the list shows who is deactivated', async () => {
+    const anna = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
+    const ion = await createUser(db, { login: 'ion', name: 'Ion', password: 'password1' });
+    await deactivateUser(db, ion.id, anna.id);
+    expect((await listUsers(db)).map((u) => [u.login, u.disabledAt !== null])).toEqual([
+      ['anna', false],
+      ['ion', true],
+    ]);
+    expect((await listActiveUsers(db)).map((u) => u.login)).toEqual(['anna']);
+    await expect(deactivateUser(db, ion.id, anna.id)).rejects.toThrow(
+      new AppError('settings.errors.alreadyDeactivated'),
+    );
+    await reactivateUser(db, ion.id);
+    expect((await listActiveUsers(db)).map((u) => u.login)).toEqual(['anna', 'ion']);
+  });
+
+  it('refuses deactivating yourself and the last active user', async () => {
+    const anna = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
+    const ion = await createUser(db, { login: 'ion', name: 'Ion', password: 'password1' });
+    await expect(deactivateUser(db, anna.id, anna.id)).rejects.toThrow(
+      new AppError('settings.errors.deactivateSelf'),
+    );
+    // ion is the acting user but has been deactivated meanwhile; anna is then the last active one
+    await deactivateUser(db, ion.id, anna.id);
+    await expect(deactivateUser(db, anna.id, ion.id)).rejects.toThrow(
+      new AppError('settings.errors.lastActiveUser'),
+    );
+    expect((await listActiveUsers(db)).map((u) => u.login)).toEqual(['anna']);
   });
 });

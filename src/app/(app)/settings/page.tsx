@@ -1,9 +1,10 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { Card, PageHeader, Table, Td, Th } from '@/components/ui';
+import { Badge, Card, PageHeader, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { AddUserButton } from '@/features/settings/AddUserButton';
 import { BaseCurrencyForm } from '@/features/settings/BaseCurrencyForm';
 import { RateForm } from '@/features/settings/RateForm';
+import { UserRowActions } from '@/features/settings/UserRowActions';
 import { getBaseCurrency, getRates, listUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { CURRENCIES } from '@/lib/money';
@@ -14,7 +15,7 @@ export async function generateMetadata() {
 }
 
 export default async function SettingsPage() {
-  await requireUser();
+  const me = await requireUser();
   const [t, format, users, base, rates] = await Promise.all([
     getTranslations('settings'),
     getFormatter(),
@@ -34,14 +35,31 @@ export default async function SettingsPage() {
                 <Th>{t('users.name')}</Th>
                 <Th>{t('users.login')}</Th>
                 <Th>{t('users.createdAt')}</Th>
+                <Th>{t('users.status')}</Th>
+                <Th className="text-right">{t('users.actions')}</Th>
               </tr>
             </thead>
             <tbody>
               {users.map((user) => (
                 <tr key={user.id}>
-                  <Td className="font-medium">{user.name}</Td>
+                  <Td className={user.disabledAt === null ? 'font-medium' : 'text-muted font-medium'}>{user.name}</Td>
                   <Td className="text-muted">{user.login}</Td>
                   <Td className="text-muted">{format.dateTime(user.createdAt, { dateStyle: 'medium' })}</Td>
+                  <Td>
+                    {user.disabledAt === null ? (
+                      <Badge tone="success">{t('users.active')}</Badge>
+                    ) : (
+                      <Badge>{t('users.deactivated')}</Badge>
+                    )}
+                  </Td>
+                  <Td className="text-right">
+                    <UserRowActions
+                      id={user.id}
+                      name={user.name}
+                      disabled={user.disabledAt !== null}
+                      isSelf={user.id === me.id}
+                    />
+                  </Td>
                 </tr>
               ))}
             </tbody>

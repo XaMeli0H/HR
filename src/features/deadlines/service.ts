@@ -37,8 +37,12 @@ export async function createDeadline(db: Db, input: DeadlineInput, _userId?: num
     if (!row) throw new AppError('candidates.errors.notFound', 'candidateId');
   }
   if (input.assignedUserId != null) {
-    const [row] = await db.select({ id: users.id }).from(users).where(eq(users.id, input.assignedUserId));
+    const [row] = await db
+      .select({ id: users.id, disabledAt: users.disabledAt })
+      .from(users)
+      .where(eq(users.id, input.assignedUserId));
     if (!row) throw new AppError('deadlines.errors.userNotFound', 'assignedUserId');
+    if (row.disabledAt !== null) throw new AppError('deadlines.errors.userDeactivated', 'assignedUserId');
   }
   const [row] = await db
     .insert(deadlines)

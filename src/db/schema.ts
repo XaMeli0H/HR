@@ -33,6 +33,8 @@ export const users = sqliteTable('users', {
   name: text('name').notNull(),
   passwordHash: text('passwordHash').notNull(),
   createdAt: createdAt(),
+  /** set when the user was deactivated (ms); a deactivated user cannot sign in */
+  disabledAt: integer('disabledAt'),
 });
 
 export const sessions = sqliteTable('sessions', {

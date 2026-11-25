@@ -6,7 +6,19 @@
     "name": "Nume",
     "login": "Utilizator",
     "password": "Parolă",
-    "createdAt": "Adăugat"
+    "createdAt": "Adăugat",
+    "status": "Stare",
+    "active": "Activ",
+    "deactivated": "Dezactivat",
+    "actions": "Acțiuni",
+    "setPassword": "Setează parola",
+    "setPasswordTitle": "Parolă nouă: {name}",
+    "setPasswordHint": "Toate sesiunile deschise ale acestui angajat se vor încheia; va trebui să se autentifice din nou.",
+    "newPassword": "Parolă nouă",
+    "deactivate": "Dezactivează",
+    "deactivateConfirm": "Dezactivați angajatul {name}? Nu se va mai putea autentifica, sesiunile deschise se vor încheia. Înregistrările lui rămân.",
+    "reactivate": "Reactivează",
+    "reactivateConfirm": "Permiteți din nou angajatului {name} să se autentifice?"
   },
   "currency": {
     "title": "Valute",
@@ -22,6 +34,10 @@
     "baseRate": "Cursul valutei de bază este întotdeauna 1",
     "rateInvalid": "Introduceți un curs mai mare decât zero, cu cel mult 6 zecimale",
     "baseCurrencyInUse": "Valuta de bază nu poate fi schimbată: există deja cheltuieli, rambursări sau comisioane calculate în această valută",
-    "rateNotSet": "Cursul acestei valute nu este setat. Introduceți-l în setări"
+    "rateNotSet": "Cursul acestei valute nu este setat. Introduceți-l în setări",
+    "userNotFound": "Angajatul nu a fost găsit",
+    "deactivateSelf": "Nu vă puteți dezactiva pe dumneavoastră",
+    "lastActiveUser": "Nu puteți dezactiva ultimul angajat activ",
+    "alreadyDeactivated": "Angajatul este deja dezactivat"
   }
 }

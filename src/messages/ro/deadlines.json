@@ -38,6 +38,7 @@
     "notFound": "Termenul nu a fost găsit",
     "titleRequired": "Indicați ce trebuie făcut",
     "dateInvalid": "Indicați data",
-    "userNotFound": "Angajatul nu a fost găsit"
+    "userNotFound": "Angajatul nu a fost găsit",
+    "userDeactivated": "Acest angajat este dezactivat, alegeți altul"
   }
 }
