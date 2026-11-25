@@ -1,6 +1,7 @@
-import { count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '@/db';
-import { employers, vacancies } from '@/db/schema';
+import { employers, placements, vacancies } from '@/db/schema';
+import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { AppError } from '@/lib/action';
 
 export type Employer = typeof employers.$inferSelect;
@@ -62,6 +63,74 @@ export async function listEmployers(db: Db, filter: { q?: string } = {}): Promis
   return rows
     .filter((row) => !q || matches(row.employer, q))
     .map((row) => ({ ...row.employer, vacancyCount: Number(row.vacancyCount) }));
+}
+
+export type EmployerPageFilter = { q?: string; includeArchived?: boolean };
+export type EmployerPage = {
+  rows: EmployerListItem[];
+  total: number;
+  /** Archived employers matching the search but hidden because the switch is off. */
+  hidden: number;
+};
+
+/** The employers list page: archived employers only when `includeArchived`, plus how many are hidden. */
+export async function listEmployersPage(db: Db, filter: EmployerPageFilter): Promise<EmployerPage> {
+  const all = await listEmployers(db, { q: filter.q });
+  const rows = filter.includeArchived ? all : all.filter((e) => e.archivedAt === null);
+  return { rows, total: rows.length, hidden: all.length - rows.length };
+}
+
+export type EmployerOption = { id: number; name: string; archived: boolean };
+
+/**
+ * Choices of an employer picker, by name: non-archived employers only, plus
+ * `keepId` even when archived (the employer already linked to a vacancy), or
+ * every employer with `includeArchived`.
+ */
+export async function listEmployerOptions(db: Db, keepId?: number, includeArchived = false): Promise<EmployerOption[]> {
+  const rows = await db
+    .select({ id: employers.id, name: employers.name, archivedAt: employers.archivedAt })
+    .from(employers);
+  return rows
+    .filter((e) => includeArchived || e.archivedAt === null || e.id === keepId)
+    .map((e) => ({ id: e.id, name: e.name, archived: e.archivedAt !== null }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ru') || a.id - b.id);
+}
+
+/**
+ * Archives an employer the agency no longer works with. Refused while any of
+ * its vacancies has an agreed or working placement; its open vacancies are
+ * closed in the same transaction. Nothing is deleted.
+ */
+export async function archiveEmployer(db: Db, id: number): Promise<Employer> {
+  return db.transaction(async (tx) => {
+    const [employer] = await tx.select().from(employers).where(eq(employers.id, id));
+    if (!employer) notFound();
+    if (employer.archivedAt !== null) return employer;
+    const [active] = await tx
+      .select({ id: placements.id })
+      .from(placements)
+      .innerJoin(vacancies, eq(vacancies.id, placements.vacancyId))
+      .where(and(eq(vacancies.employerId, id), inArray(placements.status, ACTIVE_PLACEMENT_STATUSES)))
+      .limit(1);
+    if (active) throw new AppError('employers.errors.hasActivePlacements');
+    await tx
+      .update(vacancies)
+      .set({ status: 'closed' })
+      .where(and(eq(vacancies.employerId, id), eq(vacancies.status, 'open')));
+    const [archived] = await tx
+      .update(employers)
+      .set({ archivedAt: Date.now() })
+      .where(and(eq(employers.id, id), isNull(employers.archivedAt)))
+      .returning();
+    return archived;
+  });
+}
+
+/** Brings an archived employer back; its vacancies stay closed until reopened one by one. */
+export async function unarchiveEmployer(db: Db, id: number): Promise<Employer> {
+  const [employer] = await db.update(employers).set({ archivedAt: null }).where(eq(employers.id, id)).returning();
+  return employer ?? notFound();
 }
 
 /** Refuses while the employer still has vacancies, open or closed. */

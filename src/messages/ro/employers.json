@@ -27,13 +27,21 @@
     "q": "Căutare",
     "qPlaceholder": "Denumire, IDNO sau persoană de contact",
     "apply": "Caută",
-    "reset": "Resetează"
+    "reset": "Resetează",
+    "includeArchived": "Afișează arhivații",
+    "hiddenArchived": "Ascunși în arhivă: {count, number}"
   },
   "vacanciesTitle": "Posturi vacante",
   "vacanciesEmpty": "Angajatorul nu are încă posturi vacante",
   "notSet": "—",
   "errors": {
     "notFound": "Angajatorul nu a fost găsit",
-    "hasVacancies": "Angajatorul nu poate fi șters: are posturi vacante. Ștergeți-le mai întâi."
-  }
+    "hasVacancies": "Angajatorul nu poate fi șters: are posturi vacante. Ștergeți-le mai întâi.",
+    "hasActivePlacements": "Nu se poate muta în arhivă: la posturile angajatorului există un acord sau o persoană lucrează. Mai întâi încheiați sau anulați angajarea."
+  },
+  "archive": "În arhivă",
+  "archiveConfirm": "Mutați angajatorul {name} în arhivă? Posturile vacante deschise vor fi închise. Fișa, posturile și istoricul rămân disponibile, îl puteți readuce din arhivă oricând.",
+  "unarchive": "Readu din arhivă",
+  "archived": "În arhivă",
+  "archivedSince": "În arhivă din {date}"
 }

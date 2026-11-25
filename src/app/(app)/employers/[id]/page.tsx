@@ -2,8 +2,9 @@ import { BriefcaseBusiness, ChevronLeft, Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { buttonClass, Card, EmptyState, PageHeader } from '@/components/ui';
+import { Badge, buttonClass, Card, EmptyState, PageHeader } from '@/components/ui';
 import { db } from '@/db';
+import { ArchiveEmployerButton } from '@/features/employers/ArchiveEmployerButton';
 import { DeleteEmployerButton } from '@/features/employers/DeleteEmployerButton';
 import { loadEmployer } from '@/features/employers/load';
 import { listVacancies } from '@/features/vacancies/service';
@@ -52,8 +53,14 @@ export default async function EmployerPage({ params }: PageProps<'/employers/[id
       </Link>
       <PageHeader
         title={employer.name}
+        description={
+          employer.archivedAt !== null && (
+            <Badge>{t('archivedSince', { date: formatDay(employer.archivedAt) })}</Badge>
+          )
+        }
         actions={
           <>
+            <ArchiveEmployerButton id={employer.id} name={employer.name} archived={employer.archivedAt !== null} />
             <Link href={`/employers/${employer.id}/edit`} className={buttonClass('secondary', 'sm')}>
               <Pencil className="size-4" aria-hidden />
               {t('edit')}
@@ -85,10 +92,12 @@ export default async function EmployerPage({ params }: PageProps<'/employers/[id
           title={t('vacanciesTitle')}
           className="lg:col-span-2"
           actions={
-            <Link href={`/vacancies/new?employerId=${employer.id}`} className={buttonClass('secondary', 'sm')}>
-              <Plus className="size-4" aria-hidden />
-              {tv('new')}
-            </Link>
+            employer.archivedAt === null && (
+              <Link href={`/vacancies/new?employerId=${employer.id}`} className={buttonClass('secondary', 'sm')}>
+                <Plus className="size-4" aria-hidden />
+                {tv('new')}
+              </Link>
+            )
           }
         >
           {vacancies.length === 0 ? (

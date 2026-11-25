@@ -1,11 +1,11 @@
 import { Building, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { buttonClass, Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
+import { Badge, buttonClass, Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { EmployerFilters } from '@/features/employers/EmployerFilters';
 import { employerFilterSchema } from '@/features/employers/schema';
-import { listEmployers } from '@/features/employers/service';
+import { listEmployersPage } from '@/features/employers/service';
 import { requireUser } from '@/lib/auth';
 
 export async function generateMetadata() {
@@ -16,13 +16,15 @@ export async function generateMetadata() {
 export default async function EmployersPage({ searchParams }: PageProps<'/employers'>) {
   await requireUser();
   const filter = employerFilterSchema.parse(await searchParams);
-  const [t, employers] = await Promise.all([getTranslations('employers'), listEmployers(db, filter)]);
+  const [t, list] = await Promise.all([getTranslations('employers'), listEmployersPage(db, filter)]);
+  const employers = list.rows;
+  const showAll = new URLSearchParams({ ...(filter.q ? { q: filter.q } : {}), archived: '1' });
 
   return (
     <>
       <PageHeader
         title={t('title')}
-        description={t('count', { count: employers.length })}
+        description={t('count', { count: list.total })}
         actions={
           <Link href="/employers/new" className={buttonClass()}>
             <Plus className="size-4" aria-hidden />
@@ -30,12 +32,17 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
           </Link>
         }
       />
-      <EmployerFilters q={filter.q} />
+      <EmployerFilters
+        q={filter.q}
+        includeArchived={filter.includeArchived}
+        hidden={list.hidden}
+        showAllHref={`/employers?${showAll}`}
+      />
       <Card>
         {employers.length === 0 ? (
           <EmptyState
             icon={<Building className="size-8" aria-hidden />}
-            title={filter.q ? t('emptyFiltered') : t('empty')}
+            title={filter.q || list.hidden > 0 ? t('emptyFiltered') : t('empty')}
           />
         ) : (
           <Table>
@@ -52,9 +59,12 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
               {employers.map((e) => (
                 <tr key={e.id} className="hover:bg-surface-hover">
                   <Td className="font-medium">
-                    <Link href={`/employers/${e.id}`} className="hover:text-accent">
-                      {e.name}
-                    </Link>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Link href={`/employers/${e.id}`} className="hover:text-accent">
+                        {e.name}
+                      </Link>
+                      {e.archivedAt !== null && <Badge>{t('archived')}</Badge>}
+                    </span>
                   </Td>
                   <Td className="text-muted">{e.idno ?? t('notSet')}</Td>
                   <Td>{e.contactName ?? t('notSet')}</Td>

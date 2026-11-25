@@ -78,3 +78,37 @@ describe('migration user_disabled', () => {
     expect(cols.find((c) => c.name === 'disabledAt')).toMatchObject({ notnull: 0 });
   });
 });
+
+describe('migration employer_archived', () => {
+  it('applies on top of a database created by 0000 and 0001 and keeps existing employers', async () => {
+    const fs = await import('node:fs/promises');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { createDb } = await import('./index');
+    const { migrate: runMigrations } = await import('drizzle-orm/libsql/migrator');
+    const { employers } = await import('./schema');
+
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'hr-migrate-'));
+    try {
+      const old = path.join(dir, 'drizzle');
+      const tags = ['0000_init', '0001_user_disabled'];
+      await fs.mkdir(path.join(old, 'meta'), { recursive: true });
+      for (const tag of tags) await fs.copyFile(path.join('drizzle', `${tag}.sql`), path.join(old, `${tag}.sql`));
+      const journal = JSON.parse(await fs.readFile(path.join('drizzle', 'meta', '_journal.json'), 'utf8'));
+      journal.entries = journal.entries.filter((e: { tag: string }) => tags.includes(e.tag));
+      await fs.writeFile(path.join(old, 'meta', '_journal.json'), JSON.stringify(journal));
+
+      const db = createDb(`file:${path.join(dir, 'x.db')}`);
+      await runMigrations(db, { migrationsFolder: old });
+      await db.run(sql`INSERT INTO employers (name, createdAt) VALUES ('Old SRL', 1)`);
+
+      await migrate(db);
+      const [row] = await db.select().from(employers).where(eq(employers.name, 'Old SRL'));
+      expect(row).toMatchObject({ name: 'Old SRL', archivedAt: null });
+      const cols = await db.all<{ name: string; notnull: number }>(sql`PRAGMA table_info(employers)`);
+      expect(cols.find((c) => c.name === 'archivedAt')).toMatchObject({ notnull: 0 });
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});

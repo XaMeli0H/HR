@@ -6,8 +6,8 @@ import { AppError } from '@/lib/action';
 import { isAmountInRange, type Currency } from '@/lib/money';
 
 export type Vacancy = typeof vacancies.$inferSelect;
-/** A vacancy plus the name of its employer. */
-export type VacancyListItem = Vacancy & { employerName: string };
+/** A vacancy plus the name of its employer and whether that employer is archived. */
+export type VacancyListItem = Vacancy & { employerName: string; employerArchived: boolean };
 
 export type VacancyInput = {
   employerId: number;
@@ -40,9 +40,18 @@ function notFound(): never {
   throw new AppError('vacancies.errors.notFound');
 }
 
-async function requireEmployer(db: Db, employerId: number): Promise<void> {
-  const [employer] = await db.select({ id: employers.id }).from(employers).where(eq(employers.id, employerId));
+/** Returns whether the employer is archived. */
+async function requireEmployer(db: Db, employerId: number): Promise<boolean> {
+  const [employer] = await db
+    .select({ id: employers.id, archivedAt: employers.archivedAt })
+    .from(employers)
+    .where(eq(employers.id, employerId));
   if (!employer) throw new AppError('vacancies.errors.employerNotFound', 'employerId');
+  return employer.archivedAt !== null;
+}
+
+function employerArchived(): never {
+  throw new AppError('vacancies.errors.employerArchived', 'employerId');
 }
 
 function checkSalary(input: VacancyInput): void {
@@ -53,15 +62,19 @@ function checkSalary(input: VacancyInput): void {
 
 export async function createVacancy(db: Db, input: VacancyInput): Promise<Vacancy> {
   checkSalary(input);
-  await requireEmployer(db, input.employerId);
+  if (await requireEmployer(db, input.employerId)) employerArchived();
   const [vacancy] = await db.insert(vacancies).values(toRow(input)).returning();
   return vacancy;
 }
 
 export async function updateVacancy(db: Db, id: number, input: VacancyInput): Promise<Vacancy> {
   checkSalary(input);
-  await requireEmployer(db, input.employerId);
+  const archived = await requireEmployer(db, input.employerId);
   const [current] = await db.select({ employerId: vacancies.employerId }).from(vacancies).where(eq(vacancies.id, id));
+  // An archived employer's old vacancy stays editable, but cannot be reopened or gain an archived employer.
+  if (archived && (toRow(input).status === 'open' || (current && current.employerId !== input.employerId))) {
+    employerArchived();
+  }
   if (current && current.employerId !== input.employerId) {
     const [placement] = await db.select({ id: placements.id }).from(placements).where(eq(placements.vacancyId, id)).limit(1);
     if (placement) throw new AppError('vacancies.errors.employerLocked', 'employerId');
@@ -93,7 +106,7 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
   if (filter.status) conditions.push(eq(vacancies.status, filter.status));
 
   const rows = await db
-    .select({ vacancy: vacancies, employerName: employers.name })
+    .select({ vacancy: vacancies, employerName: employers.name, employerArchivedAt: employers.archivedAt })
     .from(vacancies)
     .innerJoin(employers, eq(employers.id, vacancies.employerId))
     .where(and(...conditions))
@@ -101,8 +114,29 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
 
   const q = filter.q?.trim().toLocaleLowerCase();
   return rows
-    .map((row) => ({ ...row.vacancy, employerName: row.employerName }))
+    .map((row) => ({ ...row.vacancy, employerName: row.employerName, employerArchived: row.employerArchivedAt !== null }))
     .filter((item) => !q || matches(item, q));
+}
+
+export type VacancyPageFilter = VacancyFilter & { includeArchived?: boolean };
+export type VacancyPage = {
+  rows: VacancyListItem[];
+  total: number;
+  /** Vacancies of archived employers matching the other filters but hidden because the switch is off. */
+  hidden: number;
+};
+
+/** The vacancies list page: vacancies of archived employers only when `includeArchived`. */
+export async function listVacanciesPage(db: Db, filter: VacancyPageFilter): Promise<VacancyPage> {
+  const { includeArchived, ...rest } = filter;
+  const all = await listVacancies(db, rest);
+  const rows = includeArchived ? all : all.filter((v) => !v.employerArchived);
+  return { rows, total: rows.length, hidden: all.length - rows.length };
+}
+
+/** Vacancies offered in the placement form: open ones of non-archived employers. */
+export async function listVacancyOptions(db: Db): Promise<VacancyListItem[]> {
+  return (await listVacancies(db, { status: 'open' })).filter((v) => !v.employerArchived);
 }
 
 /** Refuses while any placement points at the vacancy: close it instead. */

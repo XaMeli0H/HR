@@ -24,7 +24,8 @@ import type { Vacancy } from './service';
 type VacancyFormProps = {
   /** Absent when creating a new vacancy. */
   vacancy?: Vacancy;
-  employers: { id: number; name: string }[];
+  /** Non-archived employers, plus the vacancy's own employer when it is archived. */
+  employers: { id: number; name: string; archived: boolean }[];
   /** Employer preselected for a new vacancy. */
   employerId?: number;
 };
@@ -70,7 +71,7 @@ export function VacancyForm({ vacancy, employers, employerId }: VacancyFormProps
               <option value="">{t('chooseEmployer')}</option>
               {employers.map((e) => (
                 <option key={e.id} value={e.id}>
-                  {e.name}
+                  {e.archived ? t('archivedEmployer', { name: e.name }) : e.name}
                 </option>
               ))}
             </Select>,

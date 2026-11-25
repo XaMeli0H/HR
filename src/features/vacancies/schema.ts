@@ -38,8 +38,12 @@ const optionalParam = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (Array.isArray(v) ? v[0] : v) || undefined, schema.optional()).catch(undefined);
 
 /** List filters from the URL; unknown values are ignored rather than failing the page. */
-export const vacancyFilterSchema = z.object({
-  q: optionalParam(z.string().trim().max(100)),
-  status: optionalParam(z.enum(VACANCY_STATUSES)),
-  employerId: optionalParam(z.coerce.number().int().positive()),
-});
+export const vacancyFilterSchema = z
+  .object({
+    q: optionalParam(z.string().trim().max(100)),
+    status: optionalParam(z.enum(VACANCY_STATUSES)),
+    employerId: optionalParam(z.coerce.number().int().positive()),
+    /** `archived=1`: include vacancies of archived employers. */
+    archived: optionalParam(z.literal('1')),
+  })
+  .transform(({ archived, ...rest }) => ({ ...rest, includeArchived: archived === '1' }));

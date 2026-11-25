@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { buttonClass, Card, EmptyState, PageHeader } from '@/components/ui';
 import { db } from '@/db';
-import { listEmployers } from '@/features/employers/service';
+import { listEmployerOptions } from '@/features/employers/service';
 import { vacancyFilterSchema } from '@/features/vacancies/schema';
-import { listVacancies } from '@/features/vacancies/service';
+import { listVacanciesPage } from '@/features/vacancies/service';
 import { VacancyFilters } from '@/features/vacancies/VacancyFilters';
 import { VacancyTable } from '@/features/vacancies/VacancyTable';
 import { requireUser } from '@/lib/auth';
@@ -18,18 +18,24 @@ export async function generateMetadata() {
 export default async function VacanciesPage({ searchParams }: PageProps<'/vacancies'>) {
   await requireUser();
   const filter = vacancyFilterSchema.parse(await searchParams);
-  const [t, vacancies, employers] = await Promise.all([
+  const [t, list, employers] = await Promise.all([
     getTranslations('vacancies'),
-    listVacancies(db, filter),
-    listEmployers(db),
+    listVacanciesPage(db, filter),
+    // Archived employers are offered in the filter only when their vacancies are shown.
+    listEmployerOptions(db, filter.employerId, filter.includeArchived),
   ]);
-  const filtered = Object.values(filter).some(Boolean);
+  const vacancies = list.rows;
+  const filtered = list.hidden > 0 || Object.values(filter).some(Boolean);
+  const showAll = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...filter, includeArchived: undefined, archived: '1' })) {
+    if (value) showAll.set(key, String(value));
+  }
 
   return (
     <>
       <PageHeader
         title={t('title')}
-        description={t('count', { count: vacancies.length })}
+        description={t('count', { count: list.total })}
         actions={
           <Link href="/vacancies/new" className={buttonClass()}>
             <Plus className="size-4" aria-hidden />
@@ -37,10 +43,7 @@ export default async function VacanciesPage({ searchParams }: PageProps<'/vacanc
           </Link>
         }
       />
-      <VacancyFilters
-        filter={filter}
-        employers={employers.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))}
-      />
+      <VacancyFilters filter={filter} employers={employers} hidden={list.hidden} showAllHref={`/vacancies?${showAll}`} />
       <Card>
         {vacancies.length === 0 ? (
           <EmptyState

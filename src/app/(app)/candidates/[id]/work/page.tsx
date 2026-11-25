@@ -12,7 +12,7 @@ import { PlacementDetails } from '@/features/placements/PlacementDetails';
 import { EditPlacementButton, PlacementForm, type VacancyOption } from '@/features/placements/PlacementForm';
 import { listPlacements } from '@/features/placements/service';
 import { getBaseCurrency } from '@/features/settings/service';
-import { listVacancies } from '@/features/vacancies/service';
+import { listVacancyOptions } from '@/features/vacancies/service';
 import { requireUser } from '@/lib/auth';
 import { today } from '@/lib/dates';
 
@@ -35,7 +35,7 @@ export default async function CandidateWorkPage({ params }: PageProps<'/candidat
 
   let linkForm = null;
   if (!active) {
-    const vacancies: VacancyOption[] = (await listVacancies(db, { status: 'open' })).map((v) => ({
+    const vacancies: VacancyOption[] = (await listVacancyOptions(db)).map((v) => ({
       id: v.id,
       title: v.title,
       employerName: v.employerName,

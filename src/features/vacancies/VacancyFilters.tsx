@@ -3,12 +3,18 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button, buttonClass, Input, Select } from '@/components/ui';
 import { VACANCY_STATUSES } from '@/db/enums';
-import type { VacancyFilter } from './service';
+import type { VacancyPageFilter } from './service';
 
-type VacancyFiltersProps = { filter: VacancyFilter; employers: { id: number; name: string }[] };
+type VacancyFiltersProps = {
+  filter: VacancyPageFilter;
+  employers: { id: number; name: string; archived: boolean }[];
+  /** Vacancies of archived employers hidden by the switch; shown as a link to `showAllHref`. */
+  hidden?: number;
+  showAllHref?: string;
+};
 
 /** Search and filters as a plain GET form: the state lives in the URL. */
-export function VacancyFilters({ filter, employers }: VacancyFiltersProps) {
+export function VacancyFilters({ filter, employers, hidden = 0, showAllHref }: VacancyFiltersProps) {
   const t = useTranslations('vacancies');
   const active = Object.values(filter).some(Boolean);
   return (
@@ -33,10 +39,20 @@ export function VacancyFilters({ filter, employers }: VacancyFiltersProps) {
         <option value="">{t('filters.anyEmployer')}</option>
         {employers.map((e) => (
           <option key={e.id} value={e.id}>
-            {e.name}
+            {e.archived ? t('archivedEmployer', { name: e.name }) : e.name}
           </option>
         ))}
       </Select>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="archived"
+          value="1"
+          defaultChecked={filter.includeArchived}
+          className="accent-accent size-4"
+        />
+        {t('filters.includeArchived')}
+      </label>
       <Button type="submit" variant="secondary">
         <Search className="size-4" aria-hidden />
         {t('filters.apply')}
@@ -44,6 +60,11 @@ export function VacancyFilters({ filter, employers }: VacancyFiltersProps) {
       {active && (
         <Link href="/vacancies" className={buttonClass('ghost')}>
           {t('filters.reset')}
+        </Link>
+      )}
+      {hidden > 0 && showAllHref && (
+        <Link href={showAllHref} className="text-muted hover:text-fg text-sm underline-offset-2 hover:underline">
+          {t('filters.hiddenArchived', { count: hidden })}
         </Link>
       )}
     </form>

@@ -21,4 +21,10 @@ const optionalParam = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (Array.isArray(v) ? v[0] : v) || undefined, schema.optional()).catch(undefined);
 
 /** List filters from the URL; unknown values are ignored rather than failing the page. */
-export const employerFilterSchema = z.object({ q: optionalParam(z.string().trim().max(100)) });
+export const employerFilterSchema = z
+  .object({
+    q: optionalParam(z.string().trim().max(100)),
+    /** `archived=1`: include archived employers. */
+    archived: optionalParam(z.literal('1')),
+  })
+  .transform(({ q, archived }) => ({ q, includeArchived: archived === '1' }));

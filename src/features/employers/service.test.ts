@@ -2,8 +2,21 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { AppError } from '@/lib/action';
 import { createTestDb } from '@/test/db';
-import { createVacancy } from '../vacancies/service';
-import { createEmployer, deleteEmployer, getEmployer, listEmployers, updateEmployer } from './service';
+import { changeStage, createCandidate } from '../candidates/service';
+import { cancelPlacement, createPlacement, endPlacement } from '../placements/service';
+import { createUser } from '../settings/service';
+import { createVacancy, getVacancy } from '../vacancies/service';
+import {
+  archiveEmployer,
+  createEmployer,
+  deleteEmployer,
+  getEmployer,
+  listEmployerOptions,
+  listEmployers,
+  listEmployersPage,
+  unarchiveEmployer,
+  updateEmployer,
+} from './service';
 
 let db: Db;
 beforeEach(async () => {
@@ -78,5 +91,82 @@ describe('deleteEmployer', () => {
 
   it('refuses an unknown employer', async () => {
     await expect(deleteEmployer(db, 999)).rejects.toThrow(new AppError('employers.errors.notFound'));
+  });
+});
+
+describe('archiveEmployer', () => {
+  let userId: number;
+  let ravi: number;
+  beforeEach(async () => {
+    userId = (await createUser(db, { login: 'boss', name: 'Boss', password: 'password1' })).id;
+    ravi = (await createCandidate(db, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN' }, userId)).id;
+  });
+
+  it('refuses while a vacancy has an agreed or working placement; allows it once it is ended', async () => {
+    const { id } = await createEmployer(db, { name: 'A' });
+    const vacancy = await createVacancy(db, { employerId: id, title: 'Picker', salaryMinor: 1_000_000, defaultCommissionBps: 1000 });
+    const placement = await createPlacement(db, { candidateId: ravi, vacancyId: vacancy.id, agreedAt: '2026-11-01', startDate: '2026-11-02' });
+    await expect(archiveEmployer(db, id)).rejects.toThrow(new AppError('employers.errors.hasActivePlacements'));
+    await changeStage(db, { candidateId: ravi, toStage: 'working' }, userId);
+    await expect(archiveEmployer(db, id)).rejects.toThrow(new AppError('employers.errors.hasActivePlacements'));
+    expect((await getEmployer(db, id))?.archivedAt).toBeNull();
+    await endPlacement(db, placement.id, '2026-11-20');
+    expect((await archiveEmployer(db, id)).archivedAt).toBeGreaterThan(0);
+  });
+
+  it('a cancelled placement does not block it', async () => {
+    const { id } = await createEmployer(db, { name: 'A' });
+    const vacancy = await createVacancy(db, { employerId: id, title: 'Picker', salaryMinor: 1_000_000, defaultCommissionBps: 1000 });
+    const placement = await createPlacement(db, { candidateId: ravi, vacancyId: vacancy.id, agreedAt: '2026-11-01' });
+    await cancelPlacement(db, placement.id);
+    expect((await archiveEmployer(db, id)).archivedAt).not.toBeNull();
+  });
+
+  it('closes the open vacancies of that employer only, and unarchive keeps them closed', async () => {
+    const a = await createEmployer(db, { name: 'A' });
+    const b = await createEmployer(db, { name: 'B' });
+    const a1 = await createVacancy(db, { employerId: a.id, title: 'a1' });
+    const a2 = await createVacancy(db, { employerId: a.id, title: 'a2', status: 'closed' });
+    const b1 = await createVacancy(db, { employerId: b.id, title: 'b1' });
+    await archiveEmployer(db, a.id);
+    expect((await getVacancy(db, a1.id))?.status).toBe('closed');
+    expect((await getVacancy(db, a2.id))?.status).toBe('closed');
+    expect((await getVacancy(db, b1.id))?.status).toBe('open');
+    expect((await unarchiveEmployer(db, a.id)).archivedAt).toBeNull();
+    expect((await getVacancy(db, a1.id))?.status).toBe('closed');
+  });
+
+  it('refuses an unknown employer', async () => {
+    await expect(archiveEmployer(db, 999)).rejects.toThrow(new AppError('employers.errors.notFound'));
+    await expect(unarchiveEmployer(db, 999)).rejects.toThrow(new AppError('employers.errors.notFound'));
+  });
+
+  it('the list hides archived employers by default and counts them; the switch includes them', async () => {
+    const a = await createEmployer(db, { name: 'Агро' });
+    const b = await createEmployer(db, { name: 'Build' });
+    await createVacancy(db, { employerId: b.id, title: 'x' });
+    await createVacancy(db, { employerId: b.id, title: 'y' });
+    await archiveEmployer(db, b.id);
+    const page = await listEmployersPage(db, {});
+    expect(page.rows.map((e) => e.id)).toEqual([a.id]);
+    expect(page.hidden).toBe(1);
+    const all = await listEmployersPage(db, { includeArchived: true });
+    expect(all.rows.map((e) => [e.id, e.vacancyCount])).toEqual([
+      [b.id, 2],
+      [a.id, 0],
+    ]);
+    expect(all.hidden).toBe(0);
+    expect((await listEmployersPage(db, { q: 'build' })).hidden).toBe(1);
+  });
+
+  it('the employer picker offers non-archived employers only', async () => {
+    const a = await createEmployer(db, { name: 'Агро' });
+    const b = await createEmployer(db, { name: 'Build' });
+    await archiveEmployer(db, b.id);
+    expect(await listEmployerOptions(db)).toEqual([{ id: a.id, name: 'Агро', archived: false }]);
+    expect(await listEmployerOptions(db, b.id)).toEqual([
+      { id: a.id, name: 'Агро', archived: false },
+      { id: b.id, name: 'Build', archived: true },
+    ]);
   });
 });

@@ -27,13 +27,21 @@
     "q": "Search",
     "qPlaceholder": "Name, IDNO or contact person",
     "apply": "Search",
-    "reset": "Reset"
+    "reset": "Reset",
+    "includeArchived": "Show archived",
+    "hiddenArchived": "Hidden in archive: {count, number}"
   },
   "vacanciesTitle": "Vacancies",
   "vacanciesEmpty": "This employer has no vacancies yet",
   "notSet": "—",
   "errors": {
     "notFound": "Employer not found",
-    "hasVacancies": "This employer cannot be deleted: it has vacancies. Delete them first."
-  }
+    "hasVacancies": "This employer cannot be deleted: it has vacancies. Delete them first.",
+    "hasActivePlacements": "Cannot archive: a vacancy of this employer has an agreed placement or a person working. End or cancel that placement first."
+  },
+  "archive": "Archive",
+  "archiveConfirm": "Move employer {name} to the archive? Its open vacancies will be closed. The card, vacancies and history stay available; you can bring it back at any time.",
+  "unarchive": "Unarchive",
+  "archived": "Archived",
+  "archivedSince": "Archived since {date}"
 }

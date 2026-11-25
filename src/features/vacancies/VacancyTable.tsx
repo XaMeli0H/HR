@@ -34,7 +34,7 @@ export function VacancyTable({ vacancies, showEmployer = true }: { vacancies: Va
             {showEmployer && (
               <Td>
                 <Link href={`/employers/${v.employerId}`} className="hover:text-accent">
-                  {v.employerName}
+                  {v.employerArchived ? t('archivedEmployer', { name: v.employerName }) : v.employerName}
                 </Link>
               </Td>
             )}

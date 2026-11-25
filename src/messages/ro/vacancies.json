@@ -40,7 +40,9 @@
     "anyStatus": "Toate stările",
     "anyEmployer": "Toți angajatorii",
     "apply": "Caută",
-    "reset": "Resetează"
+    "reset": "Resetează",
+    "includeArchived": "Afișează posturile angajatorilor arhivați",
+    "hiddenArchived": "Ascunse la angajatori arhivați: {count, number}"
   },
   "placed": {
     "title": "Candidați angajați",
@@ -53,6 +55,8 @@
     "employerNotFound": "Angajatorul nu a fost găsit",
     "hasPlacements": "Postul nu poate fi șters: pe el sunt angajați candidați. Închideți postul în loc să îl ștergeți.",
     "salaryInvalid": "Introduceți o sumă, de exemplu 1200 sau 1200,50",
-    "commissionInvalid": "Introduceți un procent între 0 și 100, cu cel mult două zecimale"
-  }
+    "commissionInvalid": "Introduceți un procent între 0 și 100, cu cel mult două zecimale",
+    "employerArchived": "Angajatorul este în arhivă: mai întâi readuceți-l din arhivă"
+  },
+  "archivedEmployer": "{name} (în arhivă)"
 }

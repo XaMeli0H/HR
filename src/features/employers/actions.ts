@@ -5,13 +5,27 @@ import { redirect } from 'next/navigation';
 import { db } from '@/db';
 import { authedAction } from '@/lib/action';
 import { createEmployerSchema, idSchema, updateEmployerSchema } from './schema';
-import { createEmployer, deleteEmployer, updateEmployer } from './service';
+import { archiveEmployer, createEmployer, deleteEmployer, unarchiveEmployer, updateEmployer } from './service';
 
 /** Employer data shows up in its list and card, and in every vacancy list. */
 function revalidateEmployers() {
   revalidatePath('/employers', 'layout');
   revalidatePath('/vacancies', 'layout');
 }
+
+/** Archiving closes open vacancies, which also changes the placement form and the employers report. */
+export const archiveEmployerAction = authedAction(idSchema, async ({ id }) => {
+  await archiveEmployer(db, id);
+  revalidateEmployers();
+  revalidatePath('/candidates', 'layout');
+  revalidatePath('/reports');
+});
+
+export const unarchiveEmployerAction = authedAction(idSchema, async ({ id }) => {
+  await unarchiveEmployer(db, id);
+  revalidateEmployers();
+  revalidatePath('/reports');
+});
 
 export const createEmployerAction = authedAction(createEmployerSchema, async (input) => {
   const { id } = await createEmployer(db, input);

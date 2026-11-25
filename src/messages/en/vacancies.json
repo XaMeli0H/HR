@@ -40,7 +40,9 @@
     "anyStatus": "All statuses",
     "anyEmployer": "All employers",
     "apply": "Search",
-    "reset": "Reset"
+    "reset": "Reset",
+    "includeArchived": "Show vacancies of archived employers",
+    "hiddenArchived": "Hidden with archived employers: {count, number}"
   },
   "placed": {
     "title": "Placed candidates",
@@ -53,6 +55,8 @@
     "employerNotFound": "Employer not found",
     "hasPlacements": "This vacancy cannot be deleted: candidates are placed on it. Close the vacancy instead.",
     "salaryInvalid": "Enter an amount, for example 1200 or 1200.50",
-    "commissionInvalid": "Enter a percent from 0 to 100 with at most two decimals"
-  }
+    "commissionInvalid": "Enter a percent from 0 to 100 with at most two decimals",
+    "employerArchived": "The employer is archived: unarchive it first"
+  },
+  "archivedEmployer": "{name} (archived)"
 }

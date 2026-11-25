@@ -107,6 +107,8 @@ export const employers = sqliteTable('employers', {
   contactEmail: text('contactEmail'),
   notes: text('notes'),
   createdAt: createdAt(),
+  /** set when the agency stopped working with the employer (ms); hidden by default, fully reversible */
+  archivedAt: integer('archivedAt'),
 });
 
 export const vacancies = sqliteTable('vacancies', {

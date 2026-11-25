@@ -4,9 +4,17 @@ import { placements } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { createTestDb } from '@/test/db';
 import { createCandidate } from '../candidates/service';
-import { createEmployer } from '../employers/service';
+import { archiveEmployer, createEmployer } from '../employers/service';
 import { createUser } from '../settings/service';
-import { createVacancy, deleteVacancy, getVacancy, listVacancies, updateVacancy } from './service';
+import {
+  createVacancy,
+  deleteVacancy,
+  getVacancy,
+  listVacancies,
+  listVacanciesPage,
+  listVacancyOptions,
+  updateVacancy,
+} from './service';
 
 let db: Db;
 let employerId: number;
@@ -138,5 +146,50 @@ describe('salary bound', () => {
     await expect(updateVacancy(db, v.id, { employerId, title: 'X', salaryMinor: 1_000_000_001 })).rejects.toThrow(
       new AppError('common.errors.amountTooLarge', 'salary'),
     );
+  });
+});
+
+describe('vacancies of archived employers', () => {
+  let archived: number;
+  let openId: number;
+  let oldId: number;
+  beforeEach(async () => {
+    openId = (await createVacancy(db, { employerId, title: 'Open one' })).id;
+    archived = (await createEmployer(db, { name: 'Old SRL' })).id;
+    oldId = (await createVacancy(db, { employerId: archived, title: 'Old one' })).id;
+    await archiveEmployer(db, archived);
+  });
+
+  it('the list hides them by default and counts them; the switch shows them', async () => {
+    const page = await listVacanciesPage(db, {});
+    expect(page.rows.map((v) => v.id)).toEqual([openId]);
+    expect(page.hidden).toBe(1);
+    const all = await listVacanciesPage(db, { includeArchived: true });
+    expect(all.rows.map((v) => [v.id, v.employerArchived])).toEqual([
+      [oldId, true],
+      [openId, false],
+    ]);
+    expect(all.hidden).toBe(0);
+  });
+
+  it('the placement form is offered open vacancies of non-archived employers only', async () => {
+    const other = (await createEmployer(db, { name: 'Other' })).id;
+    const otherOpen = (await createVacancy(db, { employerId: other, title: 'Other open' })).id;
+    await createVacancy(db, { employerId: other, title: 'Other closed', status: 'closed' });
+    expect((await listVacancyOptions(db)).map((v) => v.id).sort((a, b) => a - b)).toEqual([openId, otherOpen]);
+  });
+
+  it('refuses a new vacancy, a reopen or a move to an archived employer; other edits of an old vacancy stay possible', async () => {
+    await expect(createVacancy(db, { employerId: archived, title: 'New' })).rejects.toThrow(
+      new AppError('vacancies.errors.employerArchived', 'employerId'),
+    );
+    await expect(updateVacancy(db, openId, { employerId: archived, title: 'Open one' })).rejects.toThrow(
+      new AppError('vacancies.errors.employerArchived', 'employerId'),
+    );
+    await expect(updateVacancy(db, oldId, { employerId: archived, title: 'Old one', status: 'open' })).rejects.toThrow(
+      new AppError('vacancies.errors.employerArchived', 'employerId'),
+    );
+    const edited = await updateVacancy(db, oldId, { employerId: archived, title: 'Old one (2025)', status: 'closed' });
+    expect(edited.title).toBe('Old one (2025)');
   });
 });

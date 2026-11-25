@@ -15,6 +15,13 @@
       "when": 1795627380663,
       "tag": "0001_user_disabled",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795630416818,
+      "tag": "0002_employer_archived",
+      "breakpoints": true
     }
   ]
 }
