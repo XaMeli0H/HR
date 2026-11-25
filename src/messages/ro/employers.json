@@ -1,1 +1,39 @@
-{}
+{
+  "title": "Angajatori",
+  "new": "Angajator nou",
+  "edit": "Editează",
+  "editTitle": "Editarea angajatorului",
+  "delete": "Șterge",
+  "deleteConfirm": "Ștergeți angajatorul {name}?",
+  "empty": "Nu există încă angajatori",
+  "emptyFiltered": "Nu s-a găsit nimic. Schimbați criteriile de căutare.",
+  "count": "{count, plural, one {# angajator} few {# angajatori} other {# de angajatori}}",
+  "fields": {
+    "name": "Denumire",
+    "idno": "IDNO",
+    "address": "Adresă",
+    "contactName": "Persoană de contact",
+    "contactPhone": "Telefon",
+    "contactEmail": "E-mail",
+    "notes": "Note",
+    "createdAt": "Adăugat",
+    "vacancies": "Posturi vacante"
+  },
+  "sections": {
+    "details": "Datele companiei",
+    "contact": "Contacte"
+  },
+  "filters": {
+    "q": "Căutare",
+    "qPlaceholder": "Denumire, IDNO sau persoană de contact",
+    "apply": "Caută",
+    "reset": "Resetează"
+  },
+  "vacanciesTitle": "Posturi vacante",
+  "vacanciesEmpty": "Angajatorul nu are încă posturi vacante",
+  "notSet": "—",
+  "errors": {
+    "notFound": "Angajatorul nu a fost găsit",
+    "hasVacancies": "Angajatorul nu poate fi șters: are posturi vacante. Ștergeți-le sau închideți-le mai întâi."
+  }
+}

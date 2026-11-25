@@ -1,1 +1,39 @@
-{}
+{
+  "title": "Employers",
+  "new": "New employer",
+  "edit": "Edit",
+  "editTitle": "Edit employer",
+  "delete": "Delete",
+  "deleteConfirm": "Delete employer {name}?",
+  "empty": "No employers yet",
+  "emptyFiltered": "Nothing found. Change the search.",
+  "count": "{count, plural, one {# employer} other {# employers}}",
+  "fields": {
+    "name": "Name",
+    "idno": "IDNO",
+    "address": "Address",
+    "contactName": "Contact person",
+    "contactPhone": "Phone",
+    "contactEmail": "Email",
+    "notes": "Notes",
+    "createdAt": "Added",
+    "vacancies": "Vacancies"
+  },
+  "sections": {
+    "details": "Company details",
+    "contact": "Contacts"
+  },
+  "filters": {
+    "q": "Search",
+    "qPlaceholder": "Name, IDNO or contact person",
+    "apply": "Search",
+    "reset": "Reset"
+  },
+  "vacanciesTitle": "Vacancies",
+  "vacanciesEmpty": "This employer has no vacancies yet",
+  "notSet": "—",
+  "errors": {
+    "notFound": "Employer not found",
+    "hasVacancies": "This employer cannot be deleted: it has vacancies. Delete or close them first."
+  }
+}

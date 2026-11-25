@@ -1,1 +1,57 @@
-{}
+{
+  "title": "Posturi vacante",
+  "new": "Post vacant nou",
+  "edit": "Editează",
+  "editTitle": "Editarea postului vacant",
+  "delete": "Șterge",
+  "deleteConfirm": "Ștergeți postul vacant „{title}”?",
+  "empty": "Nu există încă posturi vacante",
+  "emptyFiltered": "Nu s-a găsit nimic. Schimbați criteriile de căutare.",
+  "count": "{count, plural, one {# post vacant} few {# posturi vacante} other {# de posturi vacante}}",
+  "fields": {
+    "title": "Funcția",
+    "employer": "Angajator",
+    "employerId": "Angajator",
+    "location": "Locul de muncă",
+    "headcount": "Câte persoane sunt necesare",
+    "salary": "Salariu",
+    "commission": "Comision implicit, %",
+    "status": "Stare",
+    "notes": "Note"
+  },
+  "statuses": {
+    "open": "Deschis",
+    "closed": "Închis"
+  },
+  "sections": {
+    "main": "Post vacant",
+    "terms": "Condiții"
+  },
+  "placeholders": {
+    "commission": "10 sau 12,5"
+  },
+  "hints": {
+    "commission": "Opțional. Cel mult două zecimale, maximum 100."
+  },
+  "chooseEmployer": "Alegeți angajatorul",
+  "filters": {
+    "q": "Căutare",
+    "qPlaceholder": "Funcție, loc sau angajator",
+    "anyStatus": "Toate stările",
+    "anyEmployer": "Toți angajatorii",
+    "apply": "Caută",
+    "reset": "Resetează"
+  },
+  "placed": {
+    "title": "Candidați angajați",
+    "empty": "Nimeni nu a fost încă angajat pe acest post"
+  },
+  "notSet": "—",
+  "errors": {
+    "notFound": "Postul vacant nu a fost găsit",
+    "employerNotFound": "Angajatorul nu a fost găsit",
+    "hasPlacements": "Postul nu poate fi șters: pe el sunt angajați candidați. Închideți postul în loc să îl ștergeți.",
+    "salaryInvalid": "Introduceți o sumă, de exemplu 1200 sau 1200,50",
+    "commissionInvalid": "Introduceți un procent între 0 și 100, cu cel mult două zecimale"
+  }
+}

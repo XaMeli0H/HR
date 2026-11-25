@@ -1,1 +1,57 @@
-{}
+{
+  "title": "Vacancies",
+  "new": "New vacancy",
+  "edit": "Edit",
+  "editTitle": "Edit vacancy",
+  "delete": "Delete",
+  "deleteConfirm": "Delete vacancy “{title}”?",
+  "empty": "No vacancies yet",
+  "emptyFiltered": "Nothing found. Change the search.",
+  "count": "{count, plural, one {# vacancy} other {# vacancies}}",
+  "fields": {
+    "title": "Position",
+    "employer": "Employer",
+    "employerId": "Employer",
+    "location": "Work location",
+    "headcount": "People needed",
+    "salary": "Salary",
+    "commission": "Default commission, %",
+    "status": "Status",
+    "notes": "Notes"
+  },
+  "statuses": {
+    "open": "Open",
+    "closed": "Closed"
+  },
+  "sections": {
+    "main": "Vacancy",
+    "terms": "Terms"
+  },
+  "placeholders": {
+    "commission": "10 or 12.5"
+  },
+  "hints": {
+    "commission": "Optional. Up to two decimals, at most 100."
+  },
+  "chooseEmployer": "Choose an employer",
+  "filters": {
+    "q": "Search",
+    "qPlaceholder": "Position, location or employer",
+    "anyStatus": "All statuses",
+    "anyEmployer": "All employers",
+    "apply": "Search",
+    "reset": "Reset"
+  },
+  "placed": {
+    "title": "Placed candidates",
+    "empty": "Nobody has been placed on this vacancy yet"
+  },
+  "notSet": "—",
+  "errors": {
+    "notFound": "Vacancy not found",
+    "employerNotFound": "Employer not found",
+    "hasPlacements": "This vacancy cannot be deleted: candidates are placed on it. Close the vacancy instead.",
+    "salaryInvalid": "Enter an amount, for example 1200 or 1200.50",
+    "commissionInvalid": "Enter a percent from 0 to 100 with at most two decimals"
+  }
+}
