@@ -34,6 +34,10 @@ export default async function DashboardPage() {
     expensesForMonth(db, month),
     commissionForPeriod(db, month),
   ]);
+  const [y, m] = month.split('-').map(Number);
+  const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(y, m - 1, 1)),
+  );
   const money = (minor: number) => formatMoney(minor, baseCurrency, locale);
   const nearest = [
     ...reminders.filter((r) => r.overdue),
@@ -61,13 +65,13 @@ export default async function DashboardPage() {
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card title={t('expenses.title', { month })}>
+        <Card title={t('expenses.title', { month: monthLabel })}>
           <p className="text-2xl font-semibold">{money(expenses)}</p>
           <Link href="/expenses" className="text-accent mt-2 inline-block text-sm hover:underline">
             {t('expenses.open')}
           </Link>
         </Card>
-        <Card title={t('commission.title', { month })}>
+        <Card title={t('commission.title', { month: monthLabel })}>
           <dl className="grid grid-cols-2 gap-4">
             <div>
               <dt className="text-muted text-xs">{t('commission.accrued')}</dt>

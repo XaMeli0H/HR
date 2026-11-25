@@ -6,7 +6,7 @@ import { loadCandidate } from '@/features/candidates/load';
 import { DeadlineFormButton } from '@/features/deadlines/DeadlineFormButton';
 import { DeadlineRowActions } from '@/features/deadlines/DeadlineRowActions';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
-import { listReminders } from '@/features/deadlines/reminders';
+import { listCandidateReminders } from '@/features/deadlines/reminders';
 import { listDeadlines } from '@/features/deadlines/service';
 import { listUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
@@ -18,7 +18,7 @@ export default async function CandidateDeadlinesPage({ params }: PageProps<'/can
   const todayDate = today();
   const [t, reminders, all, users] = await Promise.all([
     getTranslations('deadlines'),
-    listReminders(db, { today: todayDate, horizonDays: 365, candidateId: candidate.id }),
+    listCandidateReminders(db, candidate.id, todayDate),
     listDeadlines(db, { candidateId: candidate.id, includeDone: true }),
     listUsers(db),
   ]);

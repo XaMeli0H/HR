@@ -59,7 +59,7 @@ function DeadlineForm({ today, candidateId, candidates, users, onDone }: Props &
           </Field>
         )}
         <Field label={t('fields.notes')} htmlFor="deadline-notes" className="sm:col-span-2">
-          <Textarea id="deadline-notes" name="notes" rows={2} />
+          <Textarea id="deadline-notes" name="notes" rows={2} maxLength={1000} />
         </Field>
       </div>
       <div className="flex justify-end gap-2">

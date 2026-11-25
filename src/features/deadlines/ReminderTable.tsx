@@ -66,6 +66,13 @@ export function ReminderTable({ reminders, showCandidate = true, actions = true 
                 ) : (
                   titleOf(r)
                 )}
+                {r.source === 'manual' && (r.assignedUserName || r.notes) && (
+                  <span className="text-muted block text-xs font-normal">
+                    {[r.assignedUserName && `${t('deadlines.fields.assignee')}: ${r.assignedUserName}`, r.notes]
+                      .filter(Boolean)
+                      .join('. ')}
+                  </span>
+                )}
               </Td>
               {showCandidate && (
                 <Td>

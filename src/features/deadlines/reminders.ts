@@ -1,7 +1,7 @@
 import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '@/db';
 import type { DocumentType } from '@/db/enums';
-import { candidates, deadlines, documents } from '@/db/schema';
+import { candidates, deadlines, documents, users } from '@/db/schema';
 import { daysBetween } from '@/lib/dates';
 
 export type ReminderSource = 'manual' | 'document' | 'passport';
@@ -15,6 +15,9 @@ export type Reminder = {
   candidateName: string | null;
   /** Manual: the deadline title; document: the document's own title or ''; passport: ''. */
   title: string;
+  /** Manual deadlines only. */
+  notes?: string | null;
+  assignedUserName?: string | null;
   /** Only for documents: the UI renders the localized type label. */
   documentType?: DocumentType;
   dueDate: string;
@@ -24,6 +27,9 @@ export type Reminder = {
 };
 
 export type ReminderFilter = { today: string; horizonDays: number; candidateId?: number };
+
+/** Renewable identity and permit documents: only the latest expiry per candidate and type is a reminder. */
+export const RENEWABLE_DOCUMENT_TYPES: readonly DocumentType[] = ['passport', 'visa', 'work_permit', 'residence_permit'];
 
 const SOURCE_ORDER: Record<ReminderSource, number> = { manual: 0, document: 1, passport: 2 };
 
@@ -63,6 +69,7 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
     if (daysLeft <= horizonDays) all.push({ ...r, daysLeft, overdue: daysLeft < 0 });
   };
 
+  const userNames = new Map((await db.select({ id: users.id, name: users.name }).from(users)).map((u) => [u.id, u.name]));
   const manual = await db
     .select()
     .from(deadlines)
@@ -77,6 +84,8 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
       candidateName: nameOf(d.candidateId),
       title: d.title,
       dueDate: d.dueDate,
+      notes: d.notes,
+      assignedUserName: d.assignedUserId === null ? null : (userNames.get(d.assignedUserId) ?? null),
     });
   }
 
@@ -85,17 +94,22 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
     .from(documents)
     .where(and(isNotNull(documents.expiresAt), candidateId ? eq(documents.candidateId, candidateId) : undefined))
     .orderBy(asc(documents.id));
+  const kept: (typeof docs)[number][] = [];
   const latest = new Map<string, (typeof docs)[number]>();
   const passportWithExpiry = new Set<number>();
   for (const doc of docs) {
     if (!active.has(doc.candidateId)) continue;
     if (doc.type === 'passport') passportWithExpiry.add(doc.candidateId);
+    if (!RENEWABLE_DOCUMENT_TYPES.includes(doc.type)) {
+      kept.push(doc);
+      continue;
+    }
     const key = `${doc.candidateId}:${doc.type}`;
     const seen = latest.get(key);
     // Later expiry wins; on equal dates the newer document (higher id, scanned last) wins.
     if (!seen || doc.expiresAt! >= seen.expiresAt!) latest.set(key, doc);
   }
-  for (const doc of latest.values()) {
+  for (const doc of [...kept, ...latest.values()]) {
     add({
       source: 'document',
       id: doc.id,
@@ -128,4 +142,39 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
 /** How many reminders are overdue on `today`. */
 export async function countOverdue(db: Db, today: string): Promise<number> {
   return (await listReminders(db, { today, horizonDays: -1 })).length;
+}
+
+/**
+ * Everything for the candidate's «Сроки» tab: ALL open manual deadlines of the
+ * candidate (any status, any date, so each can be closed) plus the derived
+ * document and passport reminders within a year. No manual item twice.
+ */
+export async function listCandidateReminders(db: Db, candidateId: number, today: string): Promise<Reminder[]> {
+  const derived = (await listReminders(db, { today, horizonDays: 365, candidateId })).filter(
+    (r) => r.source !== 'manual',
+  );
+  const rows = await db
+    .select({ d: deadlines, userName: users.name, firstName: candidates.firstName, lastName: candidates.lastName })
+    .from(deadlines)
+    .innerJoin(candidates, eq(candidates.id, deadlines.candidateId))
+    .leftJoin(users, eq(users.id, deadlines.assignedUserId))
+    .where(and(eq(deadlines.candidateId, candidateId), isNull(deadlines.doneAt)));
+  const manual: Reminder[] = rows.map(({ d, userName, firstName, lastName }) => {
+    const daysLeft = daysBetween(today, d.dueDate);
+    return {
+      source: 'manual',
+      id: d.id,
+      candidateId,
+      candidateName: `${firstName} ${lastName}`,
+      title: d.title,
+      dueDate: d.dueDate,
+      notes: d.notes,
+      assignedUserName: userName,
+      daysLeft,
+      overdue: daysLeft < 0,
+    };
+  });
+  return [...manual, ...derived].sort(
+    (a, b) => a.dueDate.localeCompare(b.dueDate) || SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source] || a.id - b.id,
+  );
 }

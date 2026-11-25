@@ -5,7 +5,7 @@ import type { DocumentType } from '@/db/enums';
 import { createCandidate, setStatus, updateCandidate } from '@/features/candidates/service';
 import { createUser } from '@/features/settings/service';
 import { createTestDb } from '@/test/db';
-import { countOverdue, listReminders } from './reminders';
+import { countOverdue, listCandidateReminders, listReminders } from './reminders';
 import { completeDeadline, createDeadline, deleteDeadline, listDeadlines, reopenDeadline } from './service';
 
 const TODAY = '2026-06-10';
@@ -147,7 +147,7 @@ describe('listReminders', () => {
     expect((await remind()).map((r) => r.title)).toEqual(['General']);
   });
 
-  it('only the latest expiry per candidate and document type counts', async () => {
+  it('renewable types: only the latest expiry per candidate and type counts', async () => {
     await addDoc(ravi, 'visa', '2026-01-01');
     const newer = await addDoc(ravi, 'visa', '2027-01-01');
     const permit = await addDoc(ravi, 'work_permit', '2026-06-20');
@@ -158,8 +158,15 @@ describe('listReminders', () => {
       ['document', permit.id],
     ]);
     expect((await remind({ horizonDays: 400 })).map((r) => r.id)).toContain(newer.id);
-    // Ravi's old visa is not reported once the newer one exists, even though it is long expired.
     expect(list.find((r) => r.candidateId === ravi && r.documentType === 'visa')).toBeUndefined();
+  });
+
+  it('other types: every document is its own reminder', async () => {
+    const july = await addDoc(ravi, 'other', '2026-07-01');
+    const next = await addDoc(ravi, 'other', '2027-01-01');
+    const old = await addDoc(ravi, 'insurance', '2026-01-01');
+    expect((await remind()).map((r) => r.id)).toEqual([old.id, july.id]);
+    expect((await remind({ horizonDays: 400 })).map((r) => r.id)).toEqual([old.id, july.id, next.id]);
   });
 
   it('a passport document with an expiry replaces the candidate field, per candidate', async () => {
@@ -199,5 +206,31 @@ describe('countOverdue', () => {
     await createDeadline(db, { title: 'Now', dueDate: TODAY }, userId);
     await addDoc(ravi, 'visa', '2026-01-01');
     expect(await countOverdue(db, TODAY)).toBe(2);
+  });
+});
+
+describe('listCandidateReminders', () => {
+  it('lists every open manual deadline of the candidate, any status or date, without duplicates', async () => {
+    const far = await createDeadline(db, { title: 'Far', dueDate: '2030-01-01', candidateId: ravi, notes: 'n' }, userId);
+    const near = await createDeadline(db, { title: 'Near', dueDate: '2026-06-12', candidateId: ravi, assignedUserId: userId }, userId);
+    const done = await createDeadline(db, { title: 'Done', dueDate: TODAY, candidateId: ravi }, userId);
+    await completeDeadline(db, done.id);
+    await createDeadline(db, { title: 'Anna', dueDate: TODAY, candidateId: anna }, userId);
+    await createDeadline(db, { title: 'General', dueDate: TODAY }, userId);
+    const doc = await addDoc(ravi, 'visa', '2026-06-15');
+    await addDoc(anna, 'visa', '2026-06-15');
+
+    for (const status of ['active', 'rejected'] as const) {
+      await setStatus(db, ravi, status);
+      const list = await listCandidateReminders(db, ravi, TODAY);
+      const manual = list.filter((r) => r.source === 'manual');
+      expect(manual.map((r) => r.id)).toEqual([near.id, far.id]);
+      expect(manual[0]).toMatchObject({ assignedUserName: 'Boss', candidateName: 'Ravi Kumar' });
+      expect(manual[1].notes).toBe('n');
+      expect(list.filter((r) => r.source === 'document').map((r) => r.id)).toEqual(status === 'active' ? [doc.id] : []);
+      expect(list.every((r) => r.candidateId === ravi)).toBe(true);
+    }
+    // The global list still excludes the rejected candidate.
+    expect((await remind()).map((r) => r.title)).toEqual(['Anna', 'General', '']);
   });
 });

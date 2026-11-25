@@ -31,11 +31,9 @@ export function Sidebar({ overdueCount = 0 }: { overdueCount?: number }) {
             <Icon className="size-4 shrink-0" aria-hidden />
             {t(key)}
             {href === '/deadlines' && overdueCount > 0 && (
-              <span
-                className="bg-danger ml-auto rounded-full px-1.5 text-xs font-medium text-white"
-                aria-label={t('overdue', { count: overdueCount })}
-              >
-                {overdueCount}
+              <span className="bg-danger ml-auto rounded-full px-1.5 text-xs font-medium text-white">
+                <span aria-hidden>{overdueCount}</span>
+                <span className="sr-only">{t('overdue', { count: overdueCount })}</span>
               </span>
             )}
           </Link>
