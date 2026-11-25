@@ -58,7 +58,7 @@ export function FunnelTable({ report }: { report: FunnelReport }) {
         </Table>
       </Card>
       <Card title={t('reports.funnel.statusTotals')}>
-        <dl className="grid gap-4 sm:grid-cols-3">
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {(Object.keys(report.byStatus) as (keyof typeof report.byStatus)[]).map((status) => (
             <div key={status}>
               <dt className="text-muted text-xs">{t(`candidates.statuses.${status}`)}</dt>

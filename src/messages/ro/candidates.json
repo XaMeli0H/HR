@@ -49,6 +49,7 @@
   "nobody": "Neatribuit",
   "statuses": {
     "active": "În lucru",
+    "archived": "În arhivă",
     "rejected": "Respins",
     "withdrawn": "S-a retras"
   },
@@ -59,7 +60,9 @@
     "anyStatus": "Toate statuturile",
     "anyCountry": "Toate țările",
     "apply": "Caută",
-    "reset": "Resetează"
+    "reset": "Resetează",
+    "hiddenInactive": "Inactivi ascunși: {count, number}",
+    "hiddenOther": "Ascunși de alte statuturi: {count, number}"
   },
   "tabs": {
     "overview": "Prezentare",

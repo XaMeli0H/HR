@@ -9,11 +9,12 @@ import {
   stageHistory,
   users,
   type CANDIDATE_STATUSES,
+  type CandidateStatusFilter,
 } from '@/db/schema';
 import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { AppError } from '@/lib/action';
 import { today } from '@/lib/dates';
-import type { Stage } from '@/lib/stages';
+import { STAGES, type Stage } from '@/lib/stages';
 
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
 export type Candidate = typeof candidates.$inferSelect;
@@ -126,6 +127,55 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
     .map((row) => ({ ...row.candidate, stageSince: Number(row.stageSince) }));
 }
 
+export type CandidatePageFilter = Omit<CandidateFilter, 'status'> & {
+  /** Default `active`: inactive people are hidden unless asked for. */
+  status?: CandidateStatusFilter;
+};
+
+export type CandidatePage = {
+  rows: CandidateListItem[];
+  /** Rows matching the whole filter. */
+  total: number;
+  /** Rows that match every other filter but are hidden by the status choice. */
+  hidden: number;
+};
+
+/**
+ * The candidates list page: `listCandidates` with the status defaulting to
+ * `active`, plus how many people the status choice hides. One query; the
+ * status is applied in JS after the text search so both numbers come from it.
+ */
+export async function listCandidatesPage(db: Db, filter: CandidatePageFilter): Promise<CandidatePage> {
+  const { status = 'active', ...rest } = filter;
+  const all = await listCandidates(db, rest);
+  const rows = status === 'all' ? all : all.filter((c) => c.status === status);
+  return { rows, total: rows.length, hidden: all.length - rows.length };
+}
+
+export type FunnelColumn = { stage: Stage; total: number; items: CandidateListItem[] };
+
+/** The funnel board: active candidates only, one column per stage, longest on the stage first. */
+export async function listFunnelColumns(db: Db): Promise<FunnelColumn[]> {
+  const active = await listCandidates(db, { status: 'active' });
+  return STAGES.map((stage) => {
+    const items = active.filter((c) => c.stage === stage).sort((a, b) => a.stageSince - b.stageSince || a.id - b.id);
+    return { stage, total: items.length, items };
+  });
+}
+
+export type CandidateOption = { id: number; name: string };
+
+/** Choices of a candidate picker: active candidates only, by name. */
+export async function listCandidateOptions(db: Db): Promise<CandidateOption[]> {
+  const rows = await db
+    .select({ id: candidates.id, firstName: candidates.firstName, lastName: candidates.lastName })
+    .from(candidates)
+    .where(eq(candidates.status, 'active'));
+  return rows
+    .map((r) => ({ id: r.id, name: `${r.firstName} ${r.lastName}` }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ru') || a.id - b.id);
+}
+
 export type StageChange = { candidateId: number; toStage: Stage; comment?: string | null };
 
 /** Stages that need an agreed or working placement (a linked vacancy). */
@@ -133,7 +183,7 @@ const PLACEMENT_STAGES: readonly Stage[] = ['working', 'commission'];
 
 /**
  * Moves an active candidate to any other stage (forward or back) and records
- * it in the history. Rejected / withdrawn candidates must be reactivated first.
+ * it in the history. Inactive (archived / rejected / withdrawn) candidates must be reactivated first.
  * `working` and `commission` need an agreed or working placement; entering
  * either marks that placement working and sets an empty start date to today.
  */
@@ -178,7 +228,7 @@ export async function changeStage(db: Db, change: StageChange, userId: number): 
 }
 
 /**
- * Sets active / rejected / withdrawn. Rejecting or withdrawing someone who is
+ * Sets active / archived / rejected / withdrawn. Any inactive status for someone who is
  * working is refused: the placement must be ended first (otherwise commission
  * would keep accruing for a person who is gone). An agreed placement does not block it.
  */

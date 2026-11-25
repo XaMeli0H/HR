@@ -7,7 +7,7 @@ import { CandidateFilters } from '@/features/candidates/CandidateFilters';
 import { countryName } from '@/features/candidates/countries';
 import { daysSince } from '@/features/candidates/days';
 import { candidateFilterSchema } from '@/features/candidates/schema';
-import { listCandidates } from '@/features/candidates/service';
+import { listCandidatesPage } from '@/features/candidates/service';
 import { StatusBadge } from '@/features/candidates/StatusBadge';
 import { requireUser } from '@/lib/auth';
 
@@ -19,15 +19,18 @@ export async function generateMetadata() {
 export default async function CandidatesPage({ searchParams }: PageProps<'/candidates'>) {
   await requireUser();
   const filter = candidateFilterSchema.parse(await searchParams);
-  const [t, locale, candidates] = await Promise.all([getTranslations(), getLocale(), listCandidates(db, filter)]);
-  const filtered = Object.values(filter).some(Boolean);
+  const [t, locale, list] = await Promise.all([getTranslations(), getLocale(), listCandidatesPage(db, filter)]);
+  const candidates = list.rows;
+  const filtered = list.hidden > 0 || Object.values(filter).some(Boolean);
   const now = (await getNow()).getTime();
+  const showAll = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...filter, status: 'all' })) if (value) showAll.set(key, String(value));
 
   return (
     <>
       <PageHeader
         title={t('candidates.title')}
-        description={t('candidates.count', { count: candidates.length })}
+        description={t('candidates.count', { count: list.total })}
         actions={
           <Link href="/candidates/new" className={buttonClass()}>
             <Plus className="size-4" aria-hidden />
@@ -35,7 +38,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
           </Link>
         }
       />
-      <CandidateFilters filter={filter} />
+      <CandidateFilters filter={filter} hidden={list.hidden} showAllHref={`/candidates?${showAll}`} />
       <Card>
         {candidates.length === 0 ? (
           <EmptyState

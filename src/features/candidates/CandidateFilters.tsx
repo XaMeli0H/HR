@@ -2,15 +2,25 @@ import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button, buttonClass, Input, Select } from '@/components/ui';
-import { CANDIDATE_STATUSES } from '@/db/schema';
+import { CANDIDATE_STATUS_FILTERS } from '@/db/enums';
 import { STAGES } from '@/lib/stages';
 import { CountrySelect } from './CountrySelect';
-import type { CandidateFilter } from './service';
+import type { CandidatePageFilter } from './service';
 
 /** Search and filters as a plain GET form: the state lives in the URL. */
-export function CandidateFilters({ filter }: { filter: CandidateFilter }) {
+export function CandidateFilters({
+  filter,
+  hidden = 0,
+  showAllHref,
+}: {
+  filter: CandidatePageFilter;
+  /** How many people the status choice hides; shown as a link to `showAllHref` (status "all"). */
+  hidden?: number;
+  showAllHref?: string;
+}) {
   const t = useTranslations();
-  const active = Object.values(filter).some(Boolean);
+  const { status = 'active', ...rest } = filter;
+  const active = status !== 'active' || Object.values(rest).some(Boolean);
   return (
     <form method="get" action="/candidates" className="mb-4 flex flex-wrap items-center gap-2">
       <Input
@@ -31,14 +41,13 @@ export function CandidateFilters({ filter }: { filter: CandidateFilter }) {
       </Select>
       <Select
         name="status"
-        defaultValue={filter.status ?? ''}
+        defaultValue={status}
         aria-label={t('candidates.fields.status')}
         className="w-auto"
       >
-        <option value="">{t('candidates.filters.anyStatus')}</option>
-        {CANDIDATE_STATUSES.map((s) => (
+        {CANDIDATE_STATUS_FILTERS.map((s) => (
           <option key={s} value={s}>
-            {t(`candidates.statuses.${s}`)}
+            {s === 'all' ? t('candidates.filters.anyStatus') : t(`candidates.statuses.${s}`)}
           </option>
         ))}
       </Select>
@@ -56,6 +65,13 @@ export function CandidateFilters({ filter }: { filter: CandidateFilter }) {
       {active && (
         <Link href="/candidates" className={buttonClass('ghost')}>
           {t('candidates.filters.reset')}
+        </Link>
+      )}
+      {hidden > 0 && showAllHref && (
+        <Link href={showAllHref} className="text-muted hover:text-fg text-sm underline-offset-2 hover:underline">
+          {status === 'active'
+            ? t('candidates.filters.hiddenInactive', { count: hidden })
+            : t('candidates.filters.hiddenOther', { count: hidden })}
         </Link>
       )}
     </form>

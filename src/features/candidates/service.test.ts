@@ -14,7 +14,10 @@ import {
   createCandidate,
   deleteCandidate,
   getCandidate,
+  listCandidateOptions,
   listCandidates,
+  listCandidatesPage,
+  listFunnelColumns,
   listStageHistory,
   setStatus,
   updateCandidate,
@@ -185,6 +188,17 @@ describe('setStatus with a placement', () => {
     expect((await setStatus(db, id, 'withdrawn')).status).toBe('withdrawn');
   });
 
+  it('refuses archiving someone with a working placement; allows it once the placement is ended', async () => {
+    const { id } = await createCandidate(db, base, userId);
+    const placement = await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-02' });
+    await changeStage(db, { candidateId: id, toStage: 'working' }, userId);
+    await expect(setStatus(db, id, 'archived')).rejects.toThrow(new AppError('candidates.errors.hasWorkingPlacement'));
+    expect((await getCandidate(db, id))?.status).toBe('active');
+    await endPlacement(db, placement.id, '2026-11-20');
+    expect((await setStatus(db, id, 'archived')).status).toBe('archived');
+    expect((await setStatus(db, id, 'active')).status).toBe('active');
+  });
+
   it('allows it with only an agreed placement', async () => {
     const { id } = await createCandidate(db, base, userId);
     await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-02' });
@@ -223,6 +237,63 @@ describe('listCandidates', () => {
     expect(await names({ status: 'rejected' })).toEqual(['Анвар']);
     expect(await names({ country: 'VN' })).toEqual(['Nguyen']);
     expect(await names({})).toHaveLength(3);
+  });
+});
+
+describe('archived candidates', () => {
+  let ravi: number;
+  let anvar: number;
+  let chen: number;
+
+  beforeEach(async () => {
+    ravi = (await createCandidate(db, { ...base, passportNumber: 'Z1234567' }, userId)).id;
+    anvar = (await createCandidate(db, { firstName: 'Анвар', lastName: 'Каримов', country: 'UZ' }, userId)).id;
+    chen = (await createCandidate(db, { firstName: 'Chen', lastName: 'Li', country: 'CN' }, userId)).id;
+    await setStatus(db, anvar, 'archived');
+    await setStatus(db, chen, 'rejected');
+  });
+
+  const ids = (rows: { id: number }[]) => rows.map((r) => r.id).sort((a, b) => a - b);
+
+  it('the list page shows active only by default and counts the hidden ones', async () => {
+    const page = await listCandidatesPage(db, {});
+    expect(ids(page.rows)).toEqual([ravi]);
+    expect(page.total).toBe(1);
+    expect(page.hidden).toBe(2);
+  });
+
+  it('a status choice shows that status; "all" shows everyone and hides nothing', async () => {
+    const archived = await listCandidatesPage(db, { status: 'archived' });
+    expect(archived.rows.map((r) => [r.id, r.status])).toEqual([[anvar, 'archived']]);
+    expect(archived.hidden).toBe(2);
+    const all = await listCandidatesPage(db, { status: 'all' });
+    expect(ids(all.rows)).toEqual([ravi, anvar, chen]);
+    expect(all.hidden).toBe(0);
+  });
+
+  it('the hidden count respects the other filters (search finds an archived person under "all")', async () => {
+    const found = await listCandidatesPage(db, { q: 'каримов' });
+    expect(found.rows).toEqual([]);
+    expect(found.hidden).toBe(1);
+    expect(ids((await listCandidatesPage(db, { q: 'каримов', status: 'all' })).rows)).toEqual([anvar]);
+  });
+
+  it('reactivation brings the candidate back to the default list', async () => {
+    await setStatus(db, anvar, 'active');
+    expect(ids((await listCandidatesPage(db, {})).rows)).toEqual([ravi, anvar]);
+  });
+
+  it('the funnel and the candidate picker are built from active candidates only', async () => {
+    const funnel = await listFunnelColumns(db);
+    expect(funnel.flatMap((c) => c.items.map((i) => i.id))).toEqual([ravi]);
+    expect(funnel.find((c) => c.stage === 'search')?.total).toBe(1);
+    expect(await listCandidateOptions(db)).toEqual([{ id: ravi, name: 'Ravi Kumar' }]);
+  });
+
+  it('an archived candidate cannot change stage', async () => {
+    await expect(changeStage(db, { candidateId: anvar, toStage: 'selection' }, userId)).rejects.toThrow(
+      new AppError('candidates.errors.notActive'),
+    );
   });
 });
 

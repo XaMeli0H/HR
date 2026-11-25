@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CANDIDATE_STATUSES } from '@/db/schema';
+import { CANDIDATE_STATUS_FILTERS, CANDIDATE_STATUSES } from '@/db/schema';
 import { STAGES } from '@/lib/stages';
 
 const optionalText = (max: number) => z.string().trim().max(max).optional();
@@ -48,6 +48,7 @@ const optionalParam = <T extends z.ZodType>(schema: T) =>
 export const candidateFilterSchema = z.object({
   q: optionalParam(z.string().trim().max(100)),
   stage: optionalParam(z.enum(STAGES)),
-  status: optionalParam(z.enum(CANDIDATE_STATUSES)),
+  /** Absent = `active` (the page default); `all` includes the inactive ones. */
+  status: optionalParam(z.enum(CANDIDATE_STATUS_FILTERS)),
   country: optionalParam(z.string().regex(/^[A-Za-z]{2}$/)),
 });

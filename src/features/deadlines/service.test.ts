@@ -198,6 +198,19 @@ describe('listReminders', () => {
     expect((await remind()).map((r) => r.title)).toEqual(['General']);
   });
 
+  it('drops every reminder of an archived candidate and brings them back on reactivation', async () => {
+    await createDeadline(db, { title: 'Ravi call', dueDate: TODAY, candidateId: ravi }, userId);
+    await createDeadline(db, { title: 'Anna call', dueDate: TODAY, candidateId: anna }, userId);
+    await addDoc(ravi, 'visa', TODAY);
+    await updateCandidate(db, ravi, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN', passportExpiry: TODAY });
+    expect(await remind()).toHaveLength(4);
+    await setStatus(db, ravi, 'archived');
+    expect((await remind()).map((r) => r.candidateId)).toEqual([anna]);
+    expect(await countOverdue(db, '2026-06-11')).toBe(1);
+    await setStatus(db, ravi, 'active');
+    expect(await remind()).toHaveLength(4);
+  });
+
   it('renewable types: only the latest expiry per candidate and type counts', async () => {
     await addDoc(ravi, 'visa', '2026-01-01');
     const newer = await addDoc(ravi, 'visa', '2027-01-01');

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
-import { listCandidates } from '@/features/candidates/service';
+import { listCandidateOptions } from '@/features/candidates/service';
 import { DeadlineFilters } from '@/features/deadlines/DeadlineFilters';
 import { DeadlineFormButton } from '@/features/deadlines/DeadlineFormButton';
 import { DeadlineRowActions } from '@/features/deadlines/DeadlineRowActions';
@@ -24,15 +24,14 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
   await requireUser();
   const { horizon, source } = deadlineFilterSchema.parse(await searchParams);
   const todayDate = today();
-  const [t, all, active, users, done] = await Promise.all([
+  const [t, all, candidates, users, done] = await Promise.all([
     getTranslations('deadlines'),
     listReminders(db, { today: todayDate, horizonDays: horizon === ALL_HORIZON ? null : horizon }),
-    listCandidates(db, { status: 'active' }),
+    listCandidateOptions(db),
     listActiveUsers(db),
     listDoneDeadlines(db),
   ]);
   const reminders = source ? all.filter((r) => r.source === source) : all;
-  const candidates = active.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}` }));
 
   return (
     <>

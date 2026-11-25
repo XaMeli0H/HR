@@ -2,7 +2,7 @@ import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui';
 import type { CandidateStatus } from './service';
 
-const TONES = { active: 'accent', rejected: 'danger', withdrawn: 'neutral' } as const;
+const TONES = { active: 'accent', archived: 'neutral', rejected: 'danger', withdrawn: 'neutral' } as const;
 
 export function StatusBadge({ status }: { status: CandidateStatus }) {
   const t = useTranslations('candidates.statuses');

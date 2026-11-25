@@ -118,7 +118,7 @@ describe('funnelReport', () => {
       working: [2, 2],
       commission: [0, 0],
     });
-    expect(report.byStatus).toEqual({ active: 3, rejected: 1, withdrawn: 0 });
+    expect(report.byStatus).toEqual({ active: 3, archived: 0, rejected: 1, withdrawn: 0 });
     expect(report.totals).toEqual({ active: 3 });
   });
 });

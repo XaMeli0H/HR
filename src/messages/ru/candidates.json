@@ -49,6 +49,7 @@
   "nobody": "Не назначен",
   "statuses": {
     "active": "В работе",
+    "archived": "В архиве",
     "rejected": "Отказ",
     "withdrawn": "Отказался сам"
   },
@@ -59,7 +60,9 @@
     "anyStatus": "Все статусы",
     "anyCountry": "Все страны",
     "apply": "Найти",
-    "reset": "Сбросить"
+    "reset": "Сбросить",
+    "hiddenInactive": "Скрыто неактивных: {count, number}",
+    "hiddenOther": "Скрыто другими статусами: {count, number}"
   },
   "tabs": {
     "overview": "Обзор",

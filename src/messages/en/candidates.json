@@ -49,6 +49,7 @@
   "nobody": "Not assigned",
   "statuses": {
     "active": "Active",
+    "archived": "Archived",
     "rejected": "Rejected",
     "withdrawn": "Withdrew"
   },
@@ -59,7 +60,9 @@
     "anyStatus": "All statuses",
     "anyCountry": "All countries",
     "apply": "Search",
-    "reset": "Reset"
+    "reset": "Reset",
+    "hiddenInactive": "Inactive hidden: {count, number}",
+    "hiddenOther": "Hidden by other statuses: {count, number}"
   },
   "tabs": {
     "overview": "Overview",

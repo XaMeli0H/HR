@@ -83,7 +83,7 @@ describe('GET /api/reports/[report]', () => {
     const body = await textOf(await get('funnel'));
     expect(body).toContain('\r\nПоиск;2;2\r\n');
     expect(body).toContain('\r\nИтого;2;\r\n');
-    expect(body.endsWith('\r\nВ работе;2;\r\nОтказ;0;\r\nОтказался сам;0;\r\n')).toBe(true);
+    expect(body.endsWith('\r\nВ работе;2;\r\nВ архиве;0;\r\nОтказ;0;\r\nОтказался сам;0;\r\n')).toBe(true);
   });
 
   it('guards a numeric-looking employer name and totals the employers CSV', async () => {
