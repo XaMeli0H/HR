@@ -11,7 +11,11 @@ type DialogProps = {
   children: ReactNode;
 };
 
-/** Modal on top of the native <dialog>; Esc and the close button call onClose. */
+/**
+ * Modal on top of the native <dialog>; Esc and the close button call onClose.
+ * Rendered in place, so it resets alignment and wrapping it would otherwise
+ * inherit from where it is opened (a right-aligned, non-wrapping table cell).
+ */
 export function Dialog({ open, onClose, title, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const t = useTranslations('common.actions');
@@ -27,7 +31,7 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
     <dialog
       ref={ref}
       onClose={onClose}
-      className="bg-bg text-fg m-auto w-[min(32rem,calc(100vw-2rem))] rounded-lg border p-0 shadow-xl backdrop:bg-black/40"
+      className="bg-bg text-fg m-auto w-[min(32rem,calc(100vw-2rem))] rounded-lg border p-0 text-left whitespace-normal shadow-xl backdrop:bg-black/40"
     >
       <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
         <h2 className="text-base font-semibold">{title}</h2>

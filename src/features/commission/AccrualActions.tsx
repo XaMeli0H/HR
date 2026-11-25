@@ -112,7 +112,7 @@ export function AccrualActions({ accrual, today }: { accrual: Accrual; today: st
           </Button>
         )}
       </div>
-      {error && <p className="text-danger max-w-56 text-right text-xs">{error}</p>}
+      {error && <p className="text-danger w-max max-w-56 text-right text-xs whitespace-normal">{error}</p>}
       <Dialog open={mode === 'base'} onClose={close} title={t('commission.editBase')}>
         <BaseForm accrual={accrual} onDone={close} />
       </Dialog>

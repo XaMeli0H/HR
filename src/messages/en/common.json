@@ -26,5 +26,6 @@
     "errorCode": "Error code: {code}.",
     "retry": "Try again",
     "home": "Go to the dashboard"
-  }
+  },
+  "tableRegion": "Table, scrolls horizontally"
 }

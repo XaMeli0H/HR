@@ -80,7 +80,7 @@ export function UserRowActions({
           )
         )}
       </div>
-      {error && <p className="text-danger max-w-56 text-right text-xs">{error}</p>}
+      {error && <p className="text-danger w-max max-w-56 text-right text-xs whitespace-normal">{error}</p>}
       <Dialog open={open} onClose={() => setOpen(false)} title={t('settings.users.setPasswordTitle', { name })}>
         <SetPasswordForm id={id} onDone={() => setOpen(false)} />
       </Dialog>

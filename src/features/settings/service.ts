@@ -1,4 +1,5 @@
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, isNull, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '@/db';
 import {
   commissionAccruals,
@@ -122,22 +123,49 @@ export async function setPassword(db: Db, userId: number, password: string): Pro
 
 /**
  * Deactivates a user (a departed employee): they can no longer sign in and their
- * sessions end. Refused for yourself and for the last active user.
+ * sessions end. Refused for yourself, by an acting user who is no longer active,
+ * and for the last active user. One conditional UPDATE decides, so two people
+ * deactivating each other at the same moment cannot both succeed; the reason of
+ * a refusal is read afterwards.
  */
 export async function deactivateUser(db: Db, userId: number, actingUserId: number): Promise<void> {
   if (userId === actingUserId) throw new AppError('settings.errors.deactivateSelf');
-  const row = await requireUserRow(db, userId);
-  if (row.disabledAt !== null) throw new AppError('settings.errors.alreadyDeactivated');
-  const [other] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(and(isNull(users.disabledAt), ne(users.id, userId)))
-    .limit(1);
-  if (!other) throw new AppError('settings.errors.lastActiveUser');
-  await db.batch([
-    db.update(users).set({ disabledAt: Date.now() }).where(eq(users.id, userId)),
-    db.delete(sessions).where(eq(sessions.userId, userId)),
-  ]);
+  const actor = alias(users, 'actor');
+  const other = alias(users, 'other');
+  // Only constants inside the subqueries (no correlation), each on its own alias.
+  const updated = await db
+    .update(users)
+    .set({ disabledAt: Date.now() })
+    .where(
+      and(
+        eq(users.id, userId),
+        isNull(users.disabledAt),
+        exists(
+          db
+            .select({ id: actor.id })
+            .from(actor)
+            .where(and(eq(actor.id, actingUserId), isNull(actor.disabledAt))),
+        ),
+        exists(
+          db
+            .select({ id: other.id })
+            .from(other)
+            .where(and(ne(other.id, userId), isNull(other.disabledAt))),
+        ),
+      ),
+    )
+    .returning({ id: users.id });
+  if (updated.length === 0) {
+    const target = await requireUserRow(db, userId);
+    if (target.disabledAt !== null) throw new AppError('settings.errors.alreadyDeactivated');
+    const [acting] = await db
+      .select({ disabledAt: users.disabledAt })
+      .from(users)
+      .where(eq(users.id, actingUserId));
+    if (!acting || acting.disabledAt !== null) throw new AppError('common.errors.unauthorized');
+    throw new AppError('settings.errors.lastActiveUser');
+  }
+  await db.delete(sessions).where(eq(sessions.userId, userId));
 }
 
 export async function reactivateUser(db: Db, userId: number): Promise<void> {

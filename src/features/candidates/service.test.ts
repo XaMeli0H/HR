@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '@/db';
-import { documents, expenses } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+import { documents, expenses, placements } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { createTestDb } from '@/test/db';
 import { createUser } from '@/features/settings/service';
@@ -118,8 +119,9 @@ describe('changeStage to working or commission', () => {
         new AppError('placements.errors.noActivePlacement'),
       );
     }
+    // An ended placement (set directly: ending needs the stage "working", which this test must not reach).
     const ended = await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-02' });
-    await endPlacement(db, ended.id, '2026-11-20');
+    await db.update(placements).set({ status: 'ended', endDate: '2026-11-20' }).where(eq(placements.id, ended.id));
     await expect(changeStage(db, { candidateId: id, toStage: 'working' }, userId)).rejects.toThrow(
       new AppError('placements.errors.noActivePlacement'),
     );

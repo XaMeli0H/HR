@@ -26,5 +26,6 @@
     "errorCode": "Codul erorii: {code}.",
     "retry": "Încearcă din nou",
     "home": "La pagina principală"
-  }
+  },
+  "tableRegion": "Tabel, se derulează orizontal"
 }

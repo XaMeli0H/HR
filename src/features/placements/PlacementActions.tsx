@@ -31,18 +31,16 @@ function EndForm({ id, today, onDone }: { id: number; today: string; onDone: () 
 }
 
 /**
- * "End" for a started placement, "cancel" for an agreement where the person never
+ * "End" for a working placement, "cancel" for an agreement where the person never
  * started, "undo start of work" for a working placement (a mistaken move to working).
  */
 export function PlacementActions({
   id,
   status,
-  started,
   today,
 }: {
   id: number;
   status: PlacementStatus;
-  started: boolean;
   today: string;
 }) {
   const t = useTranslations();
@@ -57,7 +55,7 @@ export function PlacementActions({
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex gap-2">
-        {started && (
+        {status === 'working' && (
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
             <CircleStop className="size-4" aria-hidden />
             {t('placements.end')}
@@ -76,7 +74,7 @@ export function PlacementActions({
           </ConfirmButton>
         )}
       </div>
-      {error && <p className="text-danger max-w-72 text-right text-xs">{error}</p>}
+      {error && <p className="text-danger w-max max-w-72 text-right text-xs whitespace-normal">{error}</p>}
       <Dialog open={open} onClose={() => setOpen(false)} title={t('placements.endTitle')}>
         <EndForm id={id} today={today} onDone={() => setOpen(false)} />
       </Dialog>
@@ -102,7 +100,7 @@ export function ReopenPlacementButton({ id }: { id: number }) {
         <RotateCcw className="size-4" aria-hidden />
         {t('placements.reopen')}
       </ConfirmButton>
-      {error && <p className="text-danger max-w-72 text-right text-xs">{error}</p>}
+      {error && <p className="text-danger w-max max-w-72 text-right text-xs whitespace-normal">{error}</p>}
     </div>
   );
 }

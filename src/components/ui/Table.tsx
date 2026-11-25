@@ -1,3 +1,4 @@
+import { useTranslations } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/cn';
 
@@ -6,11 +7,14 @@ import { cn } from '@/lib/cn';
  * its container scrolls horizontally inside its own box (never clipped): the box
  * can be focused and scrolled with the arrow keys, and shaded edges show that
  * more columns are hidden on that side (`.table-scroll` in globals.css).
+ * Works in server and client components (next-intl's useTranslations supports both).
  */
-export function Table({ className, ...props }: ComponentProps<'table'>) {
+export function Table({ className, label, ...props }: ComponentProps<'table'> & { label?: string }) {
+  const t = useTranslations('common');
   return (
-    // tabIndex: a scrollable box must be reachable (and scrollable) by keyboard
-    <div className="table-scroll" tabIndex={0}>
+    // A focusable region (reachable and scrollable by keyboard) needs a role and a name;
+    // `label` names the table more specifically than the generic one.
+    <div className="table-scroll" tabIndex={0} role="region" aria-label={label ?? t('tableRegion')}>
       <table className={cn('w-full border-collapse text-sm', className)} {...props} />
     </div>
   );

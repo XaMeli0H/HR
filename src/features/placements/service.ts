@@ -198,13 +198,15 @@ export async function revertStart(db: Db, id: number): Promise<Placement> {
 }
 
 /**
- * Ends a started placement. Accruals already created for months after the end
+ * Ends a working placement (an agreed one is refused: cancel it instead). Accruals already created for months after the end
  * month are removed while not yet received; a received one there is refused.
  */
 export async function endPlacement(db: Db, id: number, endDate: string): Promise<Placement> {
   return db.transaction(async (tx) => {
     const current = assertActive((await tx.select().from(placements).where(eq(placements.id, id)))[0]);
-    if (!current.startDate) throw new AppError('placements.errors.notStarted');
+    // Only someone who actually worked can stop working; an agreement (even with a
+    // planned start date) is cancelled instead, or it would accrue start..end.
+    if (current.status !== 'working' || !current.startDate) throw new AppError('placements.errors.notStarted');
     if (!isPlacementDateInRange(endDate)) throw new AppError('placements.errors.endDateOutOfRange', 'endDate');
     if (endDate < current.startDate) throw new AppError('placements.errors.endBeforeStart', 'endDate');
 

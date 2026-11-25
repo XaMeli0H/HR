@@ -48,6 +48,14 @@ beforeEach(async () => {
 const link = (candidateId: number, extra = {}) =>
   createPlacement(db, { candidateId, vacancyId, agreedAt: '2026-11-01', ...extra });
 
+/** A placement the person has started: only a working placement can be ended. */
+async function start(candidateId: number, extra = {}) {
+  const placement = await link(candidateId, extra);
+  if (placement.status !== 'agreed') return placement;
+  await changeStage(db, { candidateId, toStage: 'working' }, userId);
+  return { ...placement, status: 'working' as const };
+}
+
 describe('createPlacement', () => {
   it('takes salary, currency and percent from the vacancy when omitted', async () => {
     const p = await link(ravi);
@@ -91,7 +99,7 @@ describe('createPlacement', () => {
   });
 
   it('allows a new placement after the previous one ended or was cancelled', async () => {
-    const first = await link(ravi, { startDate: '2026-11-10' });
+    const first = await start(ravi, { startDate: '2026-11-10' });
     await endPlacement(db, first.id, '2026-12-31');
     const second = await link(ravi);
     await cancelPlacement(db, second.id);
@@ -149,7 +157,7 @@ describe('updatePlacement', () => {
   });
 
   it('refuses an ended placement', async () => {
-    const p = await link(ravi, { startDate: '2026-11-10' });
+    const p = await start(ravi, { startDate: '2026-11-10' });
     await endPlacement(db, p.id, '2026-12-01');
     await expect(
       updatePlacement(db, p.id, { salaryMinor: 1, currency: 'MDL', commissionBps: 1, agreedAt: '2026-11-01' }),
@@ -159,7 +167,7 @@ describe('updatePlacement', () => {
 
 describe('endPlacement', () => {
   it('ends a started placement', async () => {
-    const p = await link(ravi, { startDate: '2026-11-10' });
+    const p = await start(ravi, { startDate: '2026-11-10' });
     expect(await endPlacement(db, p.id, '2026-11-10')).toMatchObject({ status: 'ended', endDate: '2026-11-10' });
   });
 
@@ -167,6 +175,7 @@ describe('endPlacement', () => {
     const p = await link(ravi);
     await expect(endPlacement(db, p.id, '2026-12-01')).rejects.toMatchObject({ key: 'placements.errors.notStarted' });
     await updatePlacement(db, p.id, { salaryMinor: 1, currency: 'MDL', commissionBps: 1, agreedAt: '2026-11-01', startDate: '2026-11-10' });
+    await changeStage(db, { candidateId: ravi, toStage: 'working' }, userId);
     await expect(endPlacement(db, p.id, '2026-11-09')).rejects.toMatchObject({
       key: 'placements.errors.endBeforeStart',
       field: 'endDate',
@@ -188,15 +197,27 @@ describe('salary bound', () => {
   });
 });
 
+describe('endPlacement only for working placements', () => {
+  it('refuses an agreed placement even with a planned start date: it must be cancelled', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    expect(p.status).toBe('agreed');
+    await expect(endPlacement(db, p.id, '2026-12-01')).rejects.toMatchObject({ key: 'placements.errors.notStarted' });
+    expect((await getActivePlacement(db, ravi))?.status).toBe('agreed');
+    expect(await generateAccruals(db, p.id, '2026-12')).toBe(0);
+    expect((await cancelPlacement(db, p.id)).status).toBe('cancelled');
+  });
+});
+
 describe('endPlacement date bounds', () => {
   it('refuses an end date before 2000 or more than two years ahead', async () => {
-    const p = await link(ravi, { startDate: '1999-06-01' });
+    const p = await start(ravi, { startDate: '1999-06-01' });
     await expect(endPlacement(db, p.id, '1999-12-31')).rejects.toMatchObject({
       key: 'placements.errors.endDateOutOfRange',
       field: 'endDate',
     });
-    const q = await link(anna, { startDate: '2026-11-10' });
-    const tooLate = `${Number(today().slice(0, 4)) + 2}-12-31`;
+    const q = await start(anna, { startDate: '2026-11-10' });
+    // Always beyond the bound, even on 31 December.
+    const tooLate = `${Number(today().slice(0, 4)) + 3}-01-01`;
     await expect(endPlacement(db, q.id, tooLate)).rejects.toMatchObject({
       key: 'placements.errors.endDateOutOfRange',
       field: 'endDate',
@@ -224,7 +245,7 @@ describe('reopenPlacement', () => {
   });
 
   it('refuses a placement that is not ended and one whose candidate already has another current placement', async () => {
-    const p = await link(ravi, { startDate: '2026-11-10' });
+    const p = await start(ravi, { startDate: '2026-11-10' });
     await expect(reopenPlacement(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.notEnded' });
     await endPlacement(db, p.id, '2026-11-20');
     await link(ravi);
@@ -234,7 +255,7 @@ describe('reopenPlacement', () => {
   });
 
   it('refuses when the candidate is no longer active', async () => {
-    const p = await link(ravi, { startDate: '2026-11-10' });
+    const p = await start(ravi, { startDate: '2026-11-10' });
     await endPlacement(db, p.id, '2026-11-20');
     await setStatus(db, ravi, 'withdrawn');
     await expect(reopenPlacement(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.candidateNotActive' });
@@ -243,7 +264,7 @@ describe('reopenPlacement', () => {
 
 describe('cancelPlacement', () => {
   it('cancels only an agreed placement', async () => {
-    const p = await link(ravi, { startDate: '2026-11-10' });
+    const p = await start(ravi, { startDate: '2026-11-10' });
     await endPlacement(db, p.id, '2026-11-30');
     await expect(cancelPlacement(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.notAgreed' });
     const q = await link(ravi);

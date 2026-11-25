@@ -47,7 +47,7 @@ export function DeadlineRowActions({ id, done = false }: { id: number; done?: bo
           <span className="sr-only">{t('delete')}</span>
         </ConfirmButton>
       </div>
-      {error && <p className="text-danger max-w-56 text-right text-xs">{error}</p>}
+      {error && <p className="text-danger w-max max-w-56 text-right text-xs whitespace-normal">{error}</p>}
     </div>
   );
 }

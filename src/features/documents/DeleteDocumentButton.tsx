@@ -27,7 +27,7 @@ export function DeleteDocumentButton({ id, fileName }: { id: number; fileName: s
         <Trash2 className="size-4" aria-hidden />
         <span className="sr-only">{t('documents.delete')}</span>
       </ConfirmButton>
-      {error && <p className="text-danger max-w-56 text-right text-xs">{error}</p>}
+      {error && <p className="text-danger w-max max-w-56 text-right text-xs whitespace-normal">{error}</p>}
     </div>
   );
 }

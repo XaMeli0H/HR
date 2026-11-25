@@ -221,17 +221,35 @@ describe('passwords and deactivation', () => {
     expect((await listActiveUsers(db)).map((u) => u.login)).toEqual(['anna', 'ion']);
   });
 
-  it('refuses deactivating yourself and the last active user', async () => {
+  it('refuses deactivating yourself, by a deactivated actor, and the last active user', async () => {
     const anna = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
     const ion = await createUser(db, { login: 'ion', name: 'Ion', password: 'password1' });
+    const vera = await createUser(db, { login: 'vera', name: 'Vera', password: 'password1' });
     await expect(deactivateUser(db, anna.id, anna.id)).rejects.toThrow(
       new AppError('settings.errors.deactivateSelf'),
     );
-    // ion is the acting user but has been deactivated meanwhile; anna is then the last active one
     await deactivateUser(db, ion.id, anna.id);
-    await expect(deactivateUser(db, anna.id, ion.id)).rejects.toThrow(
-      new AppError('settings.errors.lastActiveUser'),
-    );
+    // ion is deactivated (say, in another tab at the same moment): his own request must not go through
+    await expect(deactivateUser(db, vera.id, ion.id)).rejects.toThrow(new AppError('common.errors.unauthorized'));
+    await deactivateUser(db, vera.id, anna.id);
     expect((await listActiveUsers(db)).map((u) => u.login)).toEqual(['anna']);
+    await expect(deactivateUser(db, anna.id, vera.id)).rejects.toThrow(new AppError('common.errors.unauthorized'));
+    await expect(deactivateUser(db, 999, anna.id)).rejects.toThrow(new AppError('settings.errors.userNotFound'));
+    expect((await listActiveUsers(db)).map((u) => u.login)).toEqual(['anna']);
+  });
+
+  it('leaves at least one active user when two people deactivate each other at once', async () => {
+    const anna = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
+    const ion = await createUser(db, { login: 'ion', name: 'Ion', password: 'password1' });
+    const results = await Promise.allSettled([deactivateUser(db, ion.id, anna.id), deactivateUser(db, anna.id, ion.id)]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await listActiveUsers(db)).toHaveLength(1);
+  });
+
+  it('refuses deactivating someone who is already deactivated', async () => {
+    const anna = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
+    const ion = await createUser(db, { login: 'ion', name: 'Ion', password: 'password1' });
+    await deactivateUser(db, ion.id, anna.id);
+    await expect(deactivateUser(db, ion.id, anna.id)).rejects.toThrow(new AppError('settings.errors.alreadyDeactivated'));
   });
 });

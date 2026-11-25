@@ -68,7 +68,6 @@ export default async function CandidateWorkPage({ params }: PageProps<'/candidat
                 <PlacementActions
                   id={active.id}
                   status={active.status}
-                  started={Boolean(active.startDate)}
                   today={todayDate}
                 />
               </div>
@@ -84,13 +83,18 @@ export default async function CandidateWorkPage({ params }: PageProps<'/candidat
               ) : undefined
             }
           >
-            {active.status !== 'working' || !active.startDate ? (
-              <p className="text-muted text-sm">{t('commission.notStarted')}</p>
-            ) : activeRows.length > 0 ? (
-              <AccrualTable rows={activeRows} baseCurrency={baseCurrency} today={todayDate} />
-            ) : (
-              <p className="text-muted text-sm">{t('commission.empty')}</p>
-            )}
+            {/* Rows of an agreed placement exist only from before "only working accrues"; still shown, as they count in totals. */}
+            <div className="flex flex-col gap-3">
+              {(active.status !== 'working' || !active.startDate) && (
+                <p className="text-muted text-sm">{t('commission.notStarted')}</p>
+              )}
+              {activeRows.length > 0 ? (
+                <AccrualTable rows={activeRows} baseCurrency={baseCurrency} today={todayDate} />
+              ) : (
+                active.status === 'working' &&
+                active.startDate && <p className="text-muted text-sm">{t('commission.empty')}</p>
+              )}
+            </div>
           </Card>
         </>
       ) : (
