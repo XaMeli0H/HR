@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { candidates, commissionAccruals, currencyRates, expenses, placements, stageHistory } from '@/db/schema';
 import { seed } from '@/db/seed';
-import { listCandidateOptions, listCandidatesPage, listFunnelColumns } from '@/features/candidates/service';
+import { listCandidateOptions, listCandidatesPage } from '@/features/candidates/service';
 import { listReminders } from '@/features/deadlines/reminders';
 import { listEmployersPage } from '@/features/employers/service';
 import { listExpensesPage } from '@/features/expenses/service';
@@ -130,11 +130,11 @@ describe(`at ${BULK} past candidates`, () => {
     expect(hiddenByDefault.hidden).toBeGreaterThan(0);
   });
 
-  it('the funnel board and the candidate picker contain no inactive candidate', async () => {
+  it('the default candidates list and the candidate picker contain no inactive candidate', async () => {
     const inactive = await inactiveIds();
-    const columns = await timed(() => listFunnelColumns(db));
-    expect(columns.every((c) => c.items.length <= 50)).toBe(true);
-    expect(columns.flatMap((c) => c.items).some((c) => inactive.has(c.id))).toBe(false);
+    const page = await timed(() => listCandidatesPage(db, {}));
+    expect(page.rows.length).toBeLessThanOrEqual(50);
+    expect(page.rows.some((c) => inactive.has(c.id))).toBe(false);
     const options = await timed(() => listCandidateOptions(db));
     expect(options.some((o) => inactive.has(o.id))).toBe(false);
   });

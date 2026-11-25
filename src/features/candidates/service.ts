@@ -15,7 +15,7 @@ import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { AppError } from '@/lib/action';
 import { today } from '@/lib/dates';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
-import { STAGES, type Stage } from '@/lib/stages';
+import type { Stage } from '@/lib/stages';
 
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
 export type Candidate = typeof candidates.$inferSelect;
@@ -154,23 +154,6 @@ export async function listCandidatesPage(
   const all = await listCandidates(db, rest);
   const rows = status === 'all' ? all : all.filter((c) => c.status === status);
   return { ...paginate(rows, page, pageSize), hidden: all.length - rows.length };
-}
-
-export type FunnelColumn = { stage: Stage; total: number; items: CandidateListItem[] };
-
-/** Cards per funnel column; a fuller column links to the candidates list of that stage. */
-export const FUNNEL_COLUMN_LIMIT = 50;
-
-/**
- * The funnel board: active candidates only, one column per stage, longest on
- * the stage first, at most `limit` cards per column; `total` is the full count.
- */
-export async function listFunnelColumns(db: Db, limit = FUNNEL_COLUMN_LIMIT): Promise<FunnelColumn[]> {
-  const active = await listCandidates(db, { status: 'active' });
-  return STAGES.map((stage) => {
-    const items = active.filter((c) => c.stage === stage).sort((a, b) => a.stageSince - b.stageSince || a.id - b.id);
-    return { stage, total: items.length, items: items.slice(0, limit) };
-  });
 }
 
 export type CandidateOption = { id: number; name: string };

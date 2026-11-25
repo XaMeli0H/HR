@@ -1,7 +1,7 @@
 {
   "title": "Reports",
   "tabs": {
-    "funnel": "Funnel",
+    "funnel": "Stages",
     "expenses": "Expenses",
     "commission": "Commission",
     "payback": "Payback",

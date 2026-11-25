@@ -13,10 +13,9 @@ import {
 } from './schema';
 import { changeStage, createCandidate, deleteCandidate, setStatus, updateCandidate } from './service';
 
-/** Candidates show up in the list, every card tab and the funnel. */
+/** Candidates show up in the list and every card tab. */
 function revalidateCandidates() {
   revalidatePath('/candidates', 'layout');
-  revalidatePath('/funnel');
 }
 
 export const createCandidateAction = authedAction(createCandidateSchema, async (input, user) => {
