@@ -1,11 +1,11 @@
-import { count } from 'drizzle-orm';
+import { asc, count, eq } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { pathToFileURL } from 'node:url';
 import { createDb, DEFAULT_DB_URL, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import { seedBulk } from '@/db/seed-bulk';
 import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
-import { candidates, deadlines, documents, employers, expenses, placements, users, vacancies } from '@/db/schema';
+import { candidates, deadlines, documents, employers, expenses, placements, stageHistory, users, vacancies } from '@/db/schema';
 import { changeStage, createCandidate, setStatus, type Candidate, type CandidateInput } from '@/features/candidates/service';
 import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
 import { completeDeadline, createDeadline } from '@/features/deadlines/service';
@@ -17,7 +17,7 @@ import { createPlacement, listPlacements } from '@/features/placements/service';
 import { createUser, getRates, setRate } from '@/features/settings/service';
 import { createVacancy, type Vacancy } from '@/features/vacancies/service';
 import type { DocumentType } from '@/db/enums';
-import { addMonths, monthOf, today } from '@/lib/dates';
+import { addMonths, dayOf, daysBetween, formatDateTime, monthOf, today } from '@/lib/dates';
 import type { Currency } from '@/lib/money';
 import { DEFAULT_UPLOAD_DIR } from '@/lib/storage';
 import { STAGES, type Stage } from '@/lib/stages';
@@ -218,6 +218,65 @@ async function seedCandidates(ctx: Ctx, demand: Demand): Promise<Candidate[]> {
   return result;
 }
 
+// Timeline
+
+/** 12:00 local time (application time zone) of the calendar day `days` before the day of `now`. */
+function middayAgo(now: number, days: number): number {
+  const date = shiftDate(dayOf(now), -days);
+  const guess = Date.parse(`${date}T12:00:00Z`);
+  // The zone's offset at that moment: its wall-clock reading read back as UTC, minus the instant.
+  const [dd, mm, yyyy, hh, min] = formatDateTime(guess).split(/[. :]/).map(Number);
+  return guess - (Date.UTC(yyyy, mm - 1, dd, hh, min) - guess);
+}
+
+/**
+ * Days ago of each history entry (oldest first, one per stage reached), fixed per
+ * candidate so that the demo is reproducible. The last number is the days on the
+ * current stage. People on "working" and "commission" enter "working" on the
+ * placement's start date (`startAgo`), the earlier stages are weeks before it.
+ */
+function timelines(startAgo: Record<string, number>): Record<string, number[]> {
+  const before = (working: number) => [working + 85, working + 75, working + 65, working + 50, working + 35, working + 20, working + 7, working];
+  return {
+    Thapa: [1],
+    Kumar: [12, 4],
+    Hossain: [40, 28, 15],
+    Karimov: [70, 58, 47, 35],
+    Perera: [90, 80, 68, 50, 18],
+    Santos: [80, 70, 58, 44, 28, 6],
+    Mahmood: [75, 65, 54, 40, 24, 12, 5],
+    Rakhimov: before(startAgo.Rakhimov),
+    'Van An': [...before(startAgo['Van An']), 60],
+    Gurung: [45, 38],
+  };
+}
+
+/**
+ * The services stamp every change with "now"; here the stage history (and the
+ * candidate's creation, which is its first entry) is moved into the past, at midday.
+ */
+async function backdateStages(ctx: Ctx, people: Candidate[], plan: Plan[], now: number): Promise<void> {
+  const startAgo: Record<string, number> = {};
+  for (const p of plan) {
+    if (p.person.lastName === 'Rakhimov' || p.person.lastName === 'Van An') {
+      startAgo[p.person.lastName] = daysBetween(p.placement!.startDate!, dayOf(now));
+    }
+  }
+  const days = timelines(startAgo);
+  await ctx.db.transaction(async (tx) => {
+    for (const person of people) {
+      const ago = days[person.lastName];
+      const history = await tx.select().from(stageHistory).where(eq(stageHistory.candidateId, person.id)).orderBy(asc(stageHistory.id));
+      if (!ago || ago.length !== history.length) throw new Error(`Нет таймлайна для ${person.lastName}`);
+      for (let i = 0; i < history.length; i++) {
+        if (i > 0 && ago[i] >= ago[i - 1]) throw new Error(`Таймлайн ${person.lastName} не по порядку`);
+        await tx.update(stageHistory).set({ at: middayAgo(now, ago[i]) }).where(eq(stageHistory.id, history[i].id));
+      }
+      await tx.update(candidates).set({ createdAt: middayAgo(now, ago[0]) }).where(eq(candidates.id, person.id));
+    }
+  });
+}
+
 // Money
 
 type ExpenseSpec = {
@@ -372,6 +431,8 @@ async function isPristine(db: Db): Promise<boolean> {
 export type SeedOptions = {
   /** Extra past candidates (mostly archived) for trying the system at size; `HR_SEED_BULK` in the CLI. */
   bulk?: number;
+  /** The moment the demo timeline is counted from, ms (default: the current time). For tests. */
+  now?: number;
 };
 
 export async function seed(db: Db, uploadDir?: string, options: SeedOptions = {}): Promise<SeedResult> {
@@ -386,6 +447,7 @@ export async function seed(db: Db, uploadDir?: string, options: SeedOptions = {}
     const ctx: Ctx = { db, userId };
     const demand = await seedEmployers(ctx);
     const people = await seedCandidates(ctx, demand);
+    await backdateStages(ctx, people, plans(demand), options.now ?? Date.now());
     await seedMoney(ctx, people);
     await seedPlacements(ctx, people);
     await seedDocuments(ctx, people);

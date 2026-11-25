@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { count, isNotNull } from 'drizzle-orm';
+import { asc, count, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { bulkCount, seed } from '@/db/seed';
@@ -15,16 +15,19 @@ import {
   expenses,
   placements,
   reimbursements,
+  stageHistory,
   users,
   vacancies,
 } from '@/db/schema';
 import { listCandidates } from '@/features/candidates/service';
+import { daysOnStage } from '@/features/candidates/tracker';
+import { attentionList } from '@/features/dashboard/service';
 import { listReminders } from '@/features/deadlines/reminders';
 import { createEmployer, listEmployers } from '@/features/employers/service';
 import { paybackReport } from '@/features/reports/service';
 import { createUser } from '@/features/settings/service';
 import { listVacancies } from '@/features/vacancies/service';
-import { addMonths, daysBetween, monthOf, today } from '@/lib/dates';
+import { addMonths, dayOf, daysBetween, monthOf, today } from '@/lib/dates';
 import { STAGES } from '@/lib/stages';
 import { createTestDb } from '@/test/db';
 
@@ -102,6 +105,62 @@ describe('seed', () => {
     const before = await counts(db);
     expect(await seed(db, dir)).toEqual({ seeded: false, createdUser: false });
     expect(await counts(db)).toEqual(before);
+  });
+});
+
+describe('demo timeline', () => {
+  it('gives every candidate an ordered past history with believable days on the stage', async () => {
+    const db = await createTestDb();
+    const now = Date.now();
+    await seed(db, dir, { now });
+
+    const people = await db.select().from(candidates);
+    expect(people).toHaveLength(10);
+    const since = new Map<string, number>();
+    for (const person of people) {
+      const history = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, person.id)).orderBy(asc(stageHistory.id));
+      expect(history.length).toBeGreaterThan(0);
+      expect(history[history.length - 1].toStage).toBe(person.stage);
+      expect(history[0].toStage).toBe('search');
+      expect(person.createdAt).toBe(history[0].at);
+      for (let i = 1; i < history.length; i++) expect(history[i].at).toBeGreaterThan(history[i - 1].at);
+      expect(history[history.length - 1].at).toBeLessThanOrEqual(now);
+      expect(person.updatedAt).toBeGreaterThanOrEqual(person.createdAt);
+      since.set(person.lastName, history[history.length - 1].at);
+    }
+    const rejected = people.find((p) => p.status === 'rejected')!;
+    expect(daysOnStage(since.get(rejected.lastName)!, now)).toBeGreaterThan(0);
+
+    const [rakhimov] = await db.select().from(placements).where(eq(placements.candidateId, people.find((p) => p.lastName === 'Rakhimov')!.id));
+    const expected: Record<string, number> = {
+      Thapa: 1,
+      Kumar: 4,
+      Mahmood: 5,
+      Hossain: 15,
+      Perera: 18,
+      Santos: 6,
+      Karimov: 35,
+      Rakhimov: daysBetween(rakhimov.startDate!, dayOf(now)),
+      'Van An': 60,
+    };
+    for (const [last, days] of Object.entries(expected)) expect(daysOnStage(since.get(last)!, now), last).toBe(days);
+
+    // Working and commission: the history agrees with the placements.
+    for (const last of ['Rakhimov', 'Van An']) {
+      const person = people.find((p) => p.lastName === last)!;
+      const [placement] = await db.select().from(placements).where(eq(placements.candidateId, person.id));
+      const working = (await db.select().from(stageHistory).where(eq(stageHistory.candidateId, person.id))).find((h) => h.toStage === 'working')!;
+      expect(dayOf(working.at)).toBe(placement.startDate);
+    }
+
+    const rows = await attentionList(db, { now, today: dayOf(now), limit: 20 });
+    expect(rows.some((r) => r.name === 'Nguyen Van An')).toBe(false);
+    // The only longer one is the person already working (their start date is fixed by the placement).
+    const beforeWork = rows.filter((r) => r.stage !== 'working');
+    expect(beforeWork[0].daysOnStage).toBe(35);
+    expect(rows.some((r) => r.daysOnStage === 15)).toBe(true);
+    expect(rows.filter((r) => r.daysOnStage <= 5).length).toBeGreaterThanOrEqual(2);
+    expect(rows.filter((r) => r.daysOnStage >= 14 && r.daysOnStage <= 29).length).toBeGreaterThanOrEqual(2);
   });
 });
 
