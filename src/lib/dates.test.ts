@@ -8,6 +8,7 @@ import {
   formatDateTime,
   formatDay,
   formatPeriod,
+  middayOf,
   monthOf,
   resolveTimeZone,
   today,
@@ -101,5 +102,18 @@ describe('display formats', () => {
     expect(formatDay(Date.UTC(2026, 11, 31, 22, 30))).toBe('01.01.2027');
     expect(formatDateTime(Date.UTC(2026, 11, 31, 22, 30))).toBe('01.01.2027 00:30');
     expect(formatDateTime(Date.UTC(2026, 6, 1, 9, 5))).toBe('01.07.2026 12:05');
+  });
+});
+
+describe('middayOf', () => {
+  it('is 12:00 local time of the day, including the days the clocks change', () => {
+    // Europe/Chisinau: UTC+2 in winter, UTC+3 in summer; clocks change on 2026-03-29 and 2026-10-25.
+    expect(middayOf('2026-01-15')).toBe(Date.UTC(2026, 0, 15, 10));
+    expect(middayOf('2026-07-12')).toBe(Date.UTC(2026, 6, 12, 9));
+    expect(middayOf('2026-03-29')).toBe(Date.UTC(2026, 2, 29, 9));
+    expect(middayOf('2026-10-25')).toBe(Date.UTC(2026, 9, 25, 10));
+    for (const day of ['2026-03-28', '2026-03-29', '2026-03-30', '2026-10-24', '2026-10-25', '2026-10-26']) {
+      expect(formatDateTime(middayOf(day))).toBe(`${formatDate(day)} 12:00`);
+    }
   });
 });

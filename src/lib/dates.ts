@@ -111,3 +111,18 @@ export function dayOf(ms: number): string {
   const p = partsOf(ms);
   return `${p.year}-${p.month}-${p.day}`;
 }
+
+/** The timestamp of 12:00 on the calendar day `date` (`YYYY-MM-DD`) in APP_TIME_ZONE, whatever the zone's offset (and DST) on that day. */
+export function middayOf(date: string): number {
+  const [y, m, d] = date.split('-').map(Number);
+  const wanted = Date.UTC(y, m - 1, d, 12);
+  // The zone's wall clock at an instant, read as if it were UTC; the difference is the offset.
+  const wallClock = (ms: number) => {
+    const p = partsOf(ms);
+    return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute));
+  };
+  let guess = wanted - (wallClock(wanted) - wanted);
+  // A second pass settles a guess that landed on the other side of a DST switch.
+  guess = wanted - (wallClock(guess) - guess);
+  return guess;
+}

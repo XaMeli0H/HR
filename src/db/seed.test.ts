@@ -27,7 +27,7 @@ import { createEmployer, listEmployers } from '@/features/employers/service';
 import { paybackReport } from '@/features/reports/service';
 import { createUser } from '@/features/settings/service';
 import { listVacancies } from '@/features/vacancies/service';
-import { addMonths, dayOf, daysBetween, monthOf, today } from '@/lib/dates';
+import { addMonths, dayOf, daysBetween, formatDateTime, monthOf, today } from '@/lib/dates';
 import { STAGES } from '@/lib/stages';
 import { createTestDb } from '@/test/db';
 
@@ -108,54 +108,90 @@ describe('seed', () => {
   });
 });
 
-describe('demo timeline', () => {
-  it('gives every candidate an ordered past history with believable days on the stage', async () => {
+// A fixed instant, so that the demo is the same on any day; the 1st, the middle and the 31st of a month (the last one with a DST switch just before).
+const NOWS = [Date.UTC(2026, 1, 15, 9), Date.UTC(2026, 2, 1, 9), Date.UTC(2026, 2, 31, 9)];
+
+describe.each(NOWS)('demo timeline, now = %d', (now) => {
+  it('gives every candidate an ordered past history, and everything else agrees with it', async () => {
     const db = await createTestDb();
-    const now = Date.now();
     await seed(db, dir, { now });
+    const todayDay = dayOf(now);
 
     const people = await db.select().from(candidates);
     expect(people).toHaveLength(10);
+    const histories = new Map<number, (typeof stageHistory.$inferSelect)[]>();
     const since = new Map<string, number>();
     for (const person of people) {
       const history = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, person.id)).orderBy(asc(stageHistory.id));
+      histories.set(person.id, history);
       expect(history.length).toBeGreaterThan(0);
       expect(history[history.length - 1].toStage).toBe(person.stage);
       expect(history[0].toStage).toBe('search');
       expect(person.createdAt).toBe(history[0].at);
-      for (let i = 1; i < history.length; i++) expect(history[i].at).toBeGreaterThan(history[i - 1].at);
-      expect(history[history.length - 1].at).toBeLessThanOrEqual(now);
+      for (let i = 0; i < history.length; i++) {
+        if (i > 0) expect(history[i].at).toBeGreaterThan(history[i - 1].at);
+        // Midday in the application time zone, at least a day in the past.
+        expect(formatDateTime(history[i].at).endsWith(' 12:00')).toBe(true);
+        expect(dayOf(history[i].at) < todayDay).toBe(true);
+        expect(history[i].at).toBeLessThanOrEqual(now);
+      }
       expect(person.updatedAt).toBeGreaterThanOrEqual(person.createdAt);
       since.set(person.lastName, history[history.length - 1].at);
     }
     const rejected = people.find((p) => p.status === 'rejected')!;
     expect(daysOnStage(since.get(rejected.lastName)!, now)).toBeGreaterThan(0);
 
-    const expected: Record<string, number> = {
-      Thapa: 1,
-      Kumar: 4,
-      Mahmood: 5,
-      Hossain: 15,
-      Perera: 18,
-      Santos: 6,
-      Karimov: 35,
-      Rakhimov: 5,
-      'Van An': 60,
-    };
+    const expected: Record<string, number> = { Thapa: 1, Kumar: 4, Mahmood: 5, Hossain: 15, Perera: 18, Santos: 6, Karimov: 35, Rakhimov: 5 };
     for (const [last, days] of Object.entries(expected)) expect(daysOnStage(since.get(last)!, now), last).toBe(days);
+
+    const entryOf = (candidateId: number, stage: string) => dayOf(histories.get(candidateId)!.find((h) => h.toStage === stage)!.at);
 
     // Every placement agrees with the history: agreed on the day of "employer agreement", start on the day of "working".
     const allPlacements = await db.select().from(placements);
     expect(allPlacements.length).toBeGreaterThan(0);
     for (const placement of allPlacements) {
-      const history = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, placement.candidateId));
-      const enteredOn = (stage: string) => dayOf(history.find((h) => h.toStage === stage)!.at);
-      expect(placement.agreedAt).toBe(enteredOn('employer_agreement'));
+      expect(placement.agreedAt).toBe(entryOf(placement.candidateId, 'employer_agreement'));
       if (placement.startDate) expect(placement.agreedAt! <= placement.startDate).toBe(true);
-      if (history.some((h) => h.toStage === 'working')) expect(placement.startDate).toBe(enteredOn('working'));
+      if (histories.get(placement.candidateId)!.some((h) => h.toStage === 'working')) expect(placement.startDate).toBe(entryOf(placement.candidateId, 'working'));
     }
 
-    const rows = await attentionList(db, { now, today: dayOf(now), limit: 20 });
+    // Accruals: only the long-working person has received ones; the new one has accruals, none received.
+    const idOf = (last: string) => people.find((p) => p.lastName === last)!.id;
+    const placementOf = (last: string) => allPlacements.find((p) => p.candidateId === idOf(last))!;
+    const accruals = await db.select().from(commissionAccruals);
+    const received = accruals.filter((a) => a.status === 'received');
+    expect(received.length).toBeGreaterThan(0);
+    expect(received.every((a) => a.placementId === placementOf('Van An').id)).toBe(true);
+    const fresh = accruals.filter((a) => a.placementId === placementOf('Rakhimov').id);
+    expect(fresh.length).toBeGreaterThan(0);
+    expect(fresh.every((a) => a.status === 'accrued')).toBe(true);
+    // He moves to "commission" no later than the first money received.
+    const firstReceived = received.map((a) => a.receivedAt!).sort()[0];
+    expect(entryOf(idOf('Van An'), 'commission') <= firstReceived).toBe(true);
+
+    // Every staged expense lies inside its stage: from the entry day up to the next entry day (the current stage: up to today).
+    for (const expense of await db.select().from(expenses)) {
+      const history = histories.get(expense.candidateId)!;
+      const k = history.findIndex((h) => h.toStage === expense.stage);
+      expect(k, `expense ${expense.description ?? expense.id}`).toBeGreaterThanOrEqual(0);
+      expect(expense.date >= dayOf(history[k].at), String(expense.description)).toBe(true);
+      expect(expense.date < (k + 1 < history.length ? dayOf(history[k + 1].at) : addDay(todayDay)), String(expense.description)).toBe(true);
+    }
+    for (const doc of await db.select().from(documents)) {
+      const person = people.find((p) => p.id === doc.candidateId)!;
+      // A passport is issued independently of the agency; everything else is obtained after the candidate appears.
+      if (doc.type !== 'passport') expect(doc.issuedAt! >= dayOf(person.createdAt), doc.type).toBe(true);
+      if (doc.type === 'visa' || doc.type === 'work_permit') expect(doc.issuedAt! >= entryOf(person.id, 'visa_permit'), doc.type).toBe(true);
+    }
+    const allExpenses = new Map((await db.select().from(expenses)).map((e) => [e.id, e]));
+    const refunds = (await db.select().from(reimbursements)).filter((r) => r.expenseId !== null);
+    expect(refunds.length).toBeGreaterThan(0);
+    for (const r of refunds) expect(r.date >= allExpenses.get(r.expenseId!)!.date).toBe(true);
+    for (const d of await db.select().from(deadlines)) {
+      if (d.candidateId) expect(d.createdAt).toBeGreaterThanOrEqual(people.find((p) => p.id === d.candidateId)!.createdAt);
+    }
+
+    const rows = await attentionList(db, { now, today: todayDay, limit: 20 });
     expect(rows.some((r) => r.name === 'Nguyen Van An')).toBe(false);
     expect(rows[0].daysOnStage).toBe(35);
     expect(rows.every((r) => r.daysOnStage <= 35)).toBe(true);
@@ -164,6 +200,11 @@ describe('demo timeline', () => {
     expect(rows.filter((r) => r.daysOnStage >= 14 && r.daysOnStage <= 29).length).toBeGreaterThanOrEqual(2);
   });
 });
+
+function addDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
 
 describe('HR_SEED_BULK', () => {
   it('is 0 when unset, a whole number 1..100000 when given, refused otherwise', () => {
