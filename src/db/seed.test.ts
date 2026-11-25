@@ -76,6 +76,12 @@ describe('seed', () => {
     expect(accruals.every((a) => a.period <= addMonths(monthOf(today()), 0))).toBe(true);
     expect(await db.select().from(deadlines).where(isNotNull(deadlines.doneAt))).toHaveLength(1);
     expect((await db.select().from(placements)).every((p) => !p.startDate || !p.agreedAt || p.agreedAt <= p.startDate)).toBe(true);
+    // Only working or ended placements accrue; nobody who left still holds a working placement.
+    const allPlacements = await db.select().from(placements);
+    const statusOf = new Map(allPlacements.map((p) => [p.id, p.status]));
+    expect(accruals.every((a) => ['working', 'ended'].includes(statusOf.get(a.placementId)!))).toBe(true);
+    const working = new Set(allPlacements.filter((p) => p.status === 'working').map((p) => p.candidateId));
+    expect(people.filter((p) => p.status !== 'active').every((p) => !working.has(p.id))).toBe(true);
 
     const before = await counts(db);
     expect(await seed(db, dir)).toEqual({ seeded: false, createdUser: false });

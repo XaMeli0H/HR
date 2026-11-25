@@ -53,14 +53,18 @@
     "notStarted": "Persoana nu a început lucrul: nu e nimic de încheiat, anulați înțelegerea",
     "endBeforeStart": "Data încheierii este înaintea datei începerii",
     "receivedAfterEnd": "După această dată există deja sume încasate",
-    "hasAccruals": "Angajarea are deja calcule: încheiați-o în loc să o anulați",
+    "hasAccruals": "Înțelegerea are deja calcule. Dacă persoana nu a început lucrul, ștergeți mai întâi data începerii în „Modifică condițiile” (calculele neîncasate se vor șterge), apoi anulați înțelegerea",
     "noActivePlacement": "Mai întâi legați un post vacant",
     "receivedOutOfRange": "Unele sume încasate ar ieși din noua durată: anulați mai întâi marcajul „încasat”",
     "notWorking": "Începerea lucrului se poate anula doar pentru o angajare în care persoana lucrează",
     "hasReceived": "Angajarea are deja sume încasate: anulați mai întâi marcajul „încasat”",
-    "startDateOutOfRange": "Data începerii trebuie să fie nu mai devreme de anul 2000 și nu mai târziu de peste doi ani"
+    "startDateOutOfRange": "Data începerii trebuie să fie nu mai devreme de anul 2000 și nu mai târziu de peste doi ani",
+    "notEnded": "Se poate readuce la lucru doar o angajare încheiată",
+    "endDateOutOfRange": "Data încheierii trebuie să fie nu mai devreme de anul 2000 și nu mai târziu de peste doi ani"
   },
   "editHint": "Calculele încă neîncasate din afara noii durate sau dinaintea noii date de începere vor fi șterse.",
   "revertStart": "Anulează începerea lucrului",
-  "revertStartConfirm": "Readuceți angajarea la starea „Convenit” și ștergeți data începerii? Calculele neîncasate vor fi șterse. Etapa candidatului nu se schimbă: mutați-o separat."
+  "revertStartConfirm": "Readuceți angajarea la starea „Convenit” și ștergeți data începerii? Calculele neîncasate vor fi șterse. Etapa candidatului nu se schimbă: mutați-o separat.",
+  "reopen": "Readu la lucru",
+  "reopenConfirm": "Ștergeți data încheierii și considerați din nou angajarea curentă („Lucrează”)? Calculele șterse la încheiere nu revin singure: apăsați „Calculează până la luna curentă”."
 }

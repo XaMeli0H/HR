@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { parsePercentToBps } from '@/features/vacancies/percent';
-import { today } from '@/lib/dates';
 import { CURRENCIES, parseMoney } from '@/lib/money';
+import { isPlacementDateInRange } from './dates';
 
 const id = z.coerce.number().int().positive();
 const emptyToNull = z.literal('').transform(() => null);
@@ -33,16 +33,10 @@ const commissionMonths = z.union([
     .min(1, 'placements.errors.monthsInvalid'),
 ]);
 
-const EARLIEST_START = '2000-01-01';
-/** The same day two years ahead (2028-02-29 → 2030-02-29, still fine for comparing). */
-const latestStart = () => `${Number(today().slice(0, 4)) + 2}${today().slice(4)}`;
-
 /** A typo in the year would otherwise create dozens of accruals in one click. */
 const startDate = z.union([
   emptyToNull,
-  z.iso
-    .date()
-    .refine((d) => d >= EARLIEST_START && d <= latestStart(), 'placements.errors.startDateOutOfRange'),
+  z.iso.date().refine(isPlacementDateInRange, 'placements.errors.startDateOutOfRange'),
 ]);
 
 const termsSchema = z.object({
@@ -57,5 +51,8 @@ const termsSchema = z.object({
 
 export const createPlacementSchema = termsSchema.extend({ candidateId: id, vacancyId: id });
 export const updatePlacementSchema = termsSchema.extend({ id });
-export const endPlacementSchema = z.object({ id, endDate: z.iso.date() });
+export const endPlacementSchema = z.object({
+  id,
+  endDate: z.iso.date().refine(isPlacementDateInRange, 'placements.errors.endDateOutOfRange'),
+});
 export const idSchema = z.object({ id });

@@ -135,7 +135,7 @@ const PLACEMENT_STAGES: readonly Stage[] = ['working', 'commission'];
  * Moves an active candidate to any other stage (forward or back) and records
  * it in the history. Rejected / withdrawn candidates must be reactivated first.
  * `working` and `commission` need an agreed or working placement; entering
- * `working` marks that placement working and sets an empty start date to today.
+ * either marks that placement working and sets an empty start date to today.
  */
 export async function changeStage(db: Db, change: StageChange, userId: number): Promise<Candidate> {
   return db.transaction(async (tx) => {
@@ -151,7 +151,7 @@ export async function changeStage(db: Db, change: StageChange, userId: number): 
         .where(and(eq(placements.candidateId, current.id), inArray(placements.status, ACTIVE_PLACEMENT_STATUSES)))
         .limit(1);
       if (!placement) throw new AppError('placements.errors.noActivePlacement');
-      if (change.toStage === 'working') {
+      if (placement.status === 'agreed' || !placement.startDate) {
         await tx
           .update(placements)
           .set({ status: 'working', startDate: placement.startDate ?? today() })
@@ -177,7 +177,20 @@ export async function changeStage(db: Db, change: StageChange, userId: number): 
   });
 }
 
+/**
+ * Sets active / rejected / withdrawn. Rejecting or withdrawing someone who is
+ * working is refused: the placement must be ended first (otherwise commission
+ * would keep accruing for a person who is gone). An agreed placement does not block it.
+ */
 export async function setStatus(db: Db, id: number, status: CandidateStatus): Promise<Candidate> {
+  if (status !== 'active') {
+    const [working] = await db
+      .select({ id: placements.id })
+      .from(placements)
+      .where(and(eq(placements.candidateId, id), eq(placements.status, 'working')))
+      .limit(1);
+    if (working) throw new AppError('candidates.errors.hasWorkingPlacement');
+  }
   const [candidate] = await db
     .update(candidates)
     .set({ status, updatedAt: Date.now() })

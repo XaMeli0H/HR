@@ -7,7 +7,7 @@ import { AccrualTable } from '@/features/commission/AccrualTable';
 import { CommissionSummary } from '@/features/commission/CommissionSummary';
 import { GenerateAccrualsButton } from '@/features/commission/GenerateAccrualsButton';
 import { commissionTotals, listAccruals } from '@/features/commission/service';
-import { PlacementActions } from '@/features/placements/PlacementActions';
+import { PlacementActions, ReopenPlacementButton } from '@/features/placements/PlacementActions';
 import { PlacementDetails } from '@/features/placements/PlacementDetails';
 import { EditPlacementButton, PlacementForm, type VacancyOption } from '@/features/placements/PlacementForm';
 import { listPlacements } from '@/features/placements/service';
@@ -78,9 +78,13 @@ export default async function CandidateWorkPage({ params }: PageProps<'/candidat
           </Card>
           <Card
             title={t('commission.accruals')}
-            actions={active.startDate ? <GenerateAccrualsButton placementId={active.id} /> : undefined}
+            actions={
+              active.status === 'working' && active.startDate ? (
+                <GenerateAccrualsButton placementId={active.id} />
+              ) : undefined
+            }
           >
-            {!active.startDate ? (
+            {active.status !== 'working' || !active.startDate ? (
               <p className="text-muted text-sm">{t('commission.notStarted')}</p>
             ) : activeRows.length > 0 ? (
               <AccrualTable rows={activeRows} baseCurrency={baseCurrency} today={todayDate} />
@@ -107,9 +111,12 @@ export default async function CandidateWorkPage({ params }: PageProps<'/candidat
               return (
                 <section key={p.id} className="flex flex-col gap-3">
                   <PlacementDetails placement={p} />
-                  {rows.length > 0 && (
-                    <AccrualTable rows={rows} baseCurrency={baseCurrency} today={todayDate} readOnly />
+                  {p.status === 'ended' && (
+                    <div className="flex justify-end">
+                      <ReopenPlacementButton id={p.id} />
+                    </div>
                   )}
+                  {rows.length > 0 && <AccrualTable rows={rows} baseCurrency={baseCurrency} today={todayDate} />}
                 </section>
               );
             })}

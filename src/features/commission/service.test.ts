@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
-import { createCandidate } from '@/features/candidates/service';
+import { changeStage, createCandidate } from '@/features/candidates/service';
 import { createEmployer } from '@/features/employers/service';
 import { cancelPlacement, createPlacement, endPlacement, updatePlacement, type PlacementInput } from '@/features/placements/service';
 import { createUser, setRate } from '@/features/settings/service';
@@ -17,13 +17,14 @@ import {
 } from './service';
 
 let db: Db;
+let userId: number;
 let ravi: number;
 let anna: number;
 let vacancyId: number;
 
 beforeEach(async () => {
   db = await createTestDb();
-  const userId = (await createUser(db, { login: 'boss', name: 'Boss', password: 'password1' })).id;
+  userId = (await createUser(db, { login: 'boss', name: 'Boss', password: 'password1' })).id;
   ravi = (await createCandidate(db, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN' }, userId)).id;
   anna = (await createCandidate(db, { firstName: 'Anna', lastName: 'Petrova', country: 'UA' }, userId)).id;
   const employerId = (await createEmployer(db, { name: 'Kaufland' })).id;
@@ -33,9 +34,22 @@ beforeEach(async () => {
   await setRate(db, 'EUR', 19_500_000);
 });
 
-/** 12 000,00 MDL at 10 %, started 2026-11-24. */
-const place = (candidateId: number, extra: Partial<PlacementInput> = {}) =>
-  createPlacement(db, { candidateId, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-24', ...extra });
+/**
+ * 12 000,00 MDL at 10 %, started 2026-11-24. Only a working (or ended) placement
+ * accrues, so by default the candidate goes to work; `start: false` keeps it agreed.
+ */
+async function place(candidateId: number, extra: Partial<PlacementInput> = {}, { start = true } = {}) {
+  const placement = await createPlacement(db, {
+    candidateId,
+    vacancyId,
+    agreedAt: '2026-11-01',
+    startDate: '2026-11-24',
+    ...extra,
+  });
+  if (!start || !placement.startDate || placement.status !== 'agreed') return placement;
+  await changeStage(db, { candidateId, toStage: 'working' }, userId);
+  return { ...placement, status: 'working' as const };
+}
 
 const terms = { salaryMinor: 1_200_000, currency: 'MDL' as const, commissionBps: 1000, agreedAt: '2026-11-01', startDate: '2026-11-24' };
 
@@ -115,7 +129,7 @@ describe('generateAccruals', () => {
   });
 
   it('creates nothing for a cancelled placement even with a start date', async () => {
-    const p = await place(ravi);
+    const p = await place(ravi, {}, { start: false });
     await cancelPlacement(db, p.id);
     expect(await generateAccruals(db, p.id, '2027-06')).toBe(0);
     expect(await generateAllAccruals(db, '2027-06')).toBe(0);
@@ -123,6 +137,25 @@ describe('generateAccruals', () => {
 
   it('refuses an unknown placement', async () => {
     await expect(generateAccruals(db, 999, '2026-11')).rejects.toMatchObject({ key: 'placements.errors.notFound' });
+  });
+});
+
+describe('only working or ended placements accrue', () => {
+  it('an agreed placement never accrues, whatever its planned start date', async () => {
+    const agreed = await place(ravi, { startDate: '2026-01-10' }, { start: false });
+    expect(agreed.status).toBe('agreed');
+    expect(await generateAccruals(db, agreed.id, '2026-12')).toBe(0);
+    const working = await place(anna, { startDate: '2026-10-05', salaryMinor: 900_000 });
+    expect(await generateAllAccruals(db, '2026-12')).toBe(3);
+    expect((await listAccruals(db)).map((r) => [r.candidateName, r.period, r.amountMinor])).toEqual([
+      ['Anna Petrova', '2026-10', 90_000],
+      ['Anna Petrova', '2026-11', 90_000],
+      ['Anna Petrova', '2026-12', 90_000],
+    ]);
+    await endPlacement(db, working.id, '2026-11-15');
+    await generateAllAccruals(db, '2027-03');
+    expect(await commissionTotals(db, anna)).toEqual({ accruedBaseMinor: 180_000, receivedBaseMinor: 0 });
+    expect(await commissionTotals(db, ravi)).toEqual({ accruedBaseMinor: 0, receivedBaseMinor: 0 });
   });
 });
 

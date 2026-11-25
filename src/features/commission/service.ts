@@ -1,6 +1,6 @@
-import { and, asc, eq, isNotNull, ne, sum, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sum, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
-import type { AccrualStatus } from '@/db/enums';
+import type { AccrualStatus, PlacementStatus } from '@/db/enums';
 import { candidates, commissionAccruals, employers, placements, vacancies } from '@/db/schema';
 import { requireRate } from '@/features/settings/service';
 import { AppError } from '@/lib/action';
@@ -21,7 +21,17 @@ function notFound(): never {
 }
 
 /**
- * Creates the missing monthly accruals of a placement up to `upTo` (`YYYY-MM`),
+ * Only people who actually work earn commission: an agreed placement never
+ * accrues, whatever its planned start date; an ended one keeps its months.
+ */
+export const ACCRUING_PLACEMENT_STATUSES = ['working', 'ended'] as const satisfies readonly PlacementStatus[];
+
+function accrues(status: PlacementStatus): boolean {
+  return (ACCRUING_PLACEMENT_STATUSES as readonly PlacementStatus[]).includes(status);
+}
+
+/**
+ * Creates the missing monthly accruals of a working or ended placement up to `upTo` (`YYYY-MM`),
  * each a snapshot of the placement's current salary, percent and currency, in
  * the base currency at the current rate. Existing rows are never modified;
  * concurrent runs cannot duplicate a month (unique placement + period).
@@ -30,7 +40,7 @@ function notFound(): never {
 export async function generateAccruals(db: Db, placementId: number, upTo: string): Promise<number> {
   const [placement] = await db.select().from(placements).where(eq(placements.id, placementId));
   if (!placement) throw new AppError('placements.errors.notFound');
-  if (!placement.startDate || placement.status === 'cancelled') return 0;
+  if (!placement.startDate || !accrues(placement.status)) return 0;
 
   const existing = await db
     .select({ period: commissionAccruals.period })
@@ -63,12 +73,12 @@ export async function generateAccruals(db: Db, placementId: number, upTo: string
   return inserted.length;
 }
 
-/** Runs generateAccruals for every started, not cancelled placement; returns the total inserted. */
+/** Runs generateAccruals for every started working or ended placement; returns the total inserted. */
 export async function generateAllAccruals(db: Db, upTo: string): Promise<number> {
   const eligible = await db
     .select({ id: placements.id })
     .from(placements)
-    .where(and(isNotNull(placements.startDate), ne(placements.status, 'cancelled')))
+    .where(and(isNotNull(placements.startDate), inArray(placements.status, [...ACCRUING_PLACEMENT_STATUSES])))
     .orderBy(asc(placements.id));
   let total = 0;
   for (const { id } of eligible) total += await generateAccruals(db, id, upTo);

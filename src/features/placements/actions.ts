@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
 import { authedAction } from '@/lib/action';
 import { createPlacementSchema, endPlacementSchema, idSchema, updatePlacementSchema } from './schema';
-import { cancelPlacement, createPlacement, endPlacement, revertStart, updatePlacement } from './service';
+import { cancelPlacement, createPlacement, endPlacement, reopenPlacement, revertStart, updatePlacement } from './service';
 
 /** Placements show on the candidate card, the vacancy page and the commission page. */
 function revalidatePlacements() {
@@ -44,5 +44,11 @@ export const cancelPlacementAction = authedAction(idSchema, async ({ id }) => {
 /** Undo of a mistaken move to "working"; the candidate's stage is changed separately. */
 export const revertStartAction = authedAction(idSchema, async ({ id }) => {
   await revertStart(db, id);
+  revalidatePlacements();
+});
+
+/** Undo of a mistaken end; removed accruals come back with "accrue". */
+export const reopenPlacementAction = authedAction(idSchema, async ({ id }) => {
+  await reopenPlacement(db, id);
   revalidatePlacements();
 });

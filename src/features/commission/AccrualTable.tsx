@@ -13,11 +13,10 @@ type Props = {
   today: string;
   /** Candidate and vacancy columns, for the list across all candidates. */
   showCandidate?: boolean;
-  readOnly?: boolean;
 };
 
 /** Accruals by month: base, percent, amount (with the base-currency amount when it differs), status. */
-export function AccrualTable({ rows, baseCurrency, today, showCandidate, readOnly }: Props) {
+export function AccrualTable({ rows, baseCurrency, today, showCandidate }: Props) {
   const t = useTranslations('commission');
   const tp = useTranslations('placements');
   const locale = useLocale();
@@ -35,7 +34,7 @@ export function AccrualTable({ rows, baseCurrency, today, showCandidate, readOnl
           <Th className="text-right">{t('fields.amount')}</Th>
           <Th>{t('fields.status')}</Th>
           <Th>{t('fields.receivedAt')}</Th>
-          {!readOnly && <Th />}
+          <Th />
         </tr>
       </thead>
       <tbody>
@@ -64,11 +63,9 @@ export function AccrualTable({ rows, baseCurrency, today, showCandidate, readOnl
               <Badge tone={r.status === 'received' ? 'success' : 'warning'}>{t(`statuses.${r.status}`)}</Badge>
             </Td>
             <Td className="text-muted whitespace-nowrap">{r.receivedAt ?? t('notSet')}</Td>
-            {!readOnly && (
-              <Td>
-                <AccrualActions accrual={r} today={today} />
-              </Td>
-            )}
+            <Td>
+              <AccrualActions accrual={r} today={today} />
+            </Td>
           </tr>
         ))}
       </tbody>

@@ -5,7 +5,7 @@
   "emptyFiltered": "Nu există calcule pentru această lună",
   "generate": "Calculează până la luna curentă",
   "generated": "{count, plural, =0 {Nu există calcule noi} one {A fost adăugat # calcul} few {Au fost adăugate # calcule} other {Au fost adăugate # de calcule}}",
-  "notStarted": "Calculele vor apărea după ce se indică data începerii lucrului.",
+  "notStarted": "Calculele vor apărea după ce persoana începe lucrul: mutați-o la etapa „Începerea lucrului” (data începerii este data de la care se calculează).",
   "totalAccrued": "Calculat",
   "totalReceived": "Încasat",
   "totalOutstanding": "De încasat",

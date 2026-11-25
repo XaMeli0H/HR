@@ -70,6 +70,7 @@ describe('commissionForPeriod', () => {
         currency: 'MDL',
         commissionBps: 1000,
       });
+      await changeStage(db, { candidateId: c.id, toStage: 'working' }, userId);
       await generateAccruals(db, p.id, '2026-06');
     };
     await mk('A', 1_000_000);

@@ -5,6 +5,7 @@ import { candidates, commissionAccruals, employers, placements, vacancies } from
 import { isAccrualPeriod } from '@/features/commission/calc';
 import { AppError } from '@/lib/action';
 import { monthOf } from '@/lib/dates';
+import { isPlacementDateInRange } from './dates';
 import type { Currency } from '@/lib/money';
 import type { Stage } from '@/lib/stages';
 
@@ -203,6 +204,7 @@ export async function endPlacement(db: Db, id: number, endDate: string): Promise
   return db.transaction(async (tx) => {
     const current = assertActive((await tx.select().from(placements).where(eq(placements.id, id)))[0]);
     if (!current.startDate) throw new AppError('placements.errors.notStarted');
+    if (!isPlacementDateInRange(endDate)) throw new AppError('placements.errors.endDateOutOfRange', 'endDate');
     if (endDate < current.startDate) throw new AppError('placements.errors.endBeforeStart', 'endDate');
 
     const afterEnd = and(eq(commissionAccruals.placementId, id), gt(commissionAccruals.period, monthOf(endDate)));
@@ -217,6 +219,39 @@ export async function endPlacement(db: Db, id: number, endDate: string): Promise
     const [placement] = await tx
       .update(placements)
       .set({ status: 'ended', endDate })
+      .where(eq(placements.id, id))
+      .returning();
+    return placement;
+  });
+}
+
+/**
+ * Undoes a mistaken end: the ended placement is working again, without an end
+ * date. Accruals removed when it was ended are not recreated here ("accrue"
+ * does that). Refused while the candidate has another agreed or working
+ * placement, or is no longer active.
+ */
+export async function reopenPlacement(db: Db, id: number): Promise<Placement> {
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(placements).where(eq(placements.id, id));
+    if (!current) notFound();
+    if (current.status !== 'ended') throw new AppError('placements.errors.notEnded');
+    const [candidate] = await tx
+      .select({ status: candidates.status })
+      .from(candidates)
+      .where(eq(candidates.id, current.candidateId));
+    if (candidate.status !== 'active') throw new AppError('placements.errors.candidateNotActive');
+    const [other] = await tx
+      .select({ id: placements.id })
+      .from(placements)
+      .where(
+        and(eq(placements.candidateId, current.candidateId), inArray(placements.status, ACTIVE_PLACEMENT_STATUSES)),
+      )
+      .limit(1);
+    if (other) throw new AppError('placements.errors.alreadyActive');
+    const [placement] = await tx
+      .update(placements)
+      .set({ status: 'working', endDate: null })
       .where(eq(placements.id, id))
       .returning();
     return placement;

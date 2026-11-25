@@ -1,11 +1,11 @@
 'use client';
 
-import { Ban, CircleStop, Undo2 } from 'lucide-react';
+import { Ban, CircleStop, RotateCcw, Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button, ConfirmButton, Dialog, Field, FormError, Input, useActionForm } from '@/components/ui';
 import type { PlacementStatus } from '@/db/enums';
-import { cancelPlacementAction, endPlacementAction, revertStartAction } from './actions';
+import { cancelPlacementAction, endPlacementAction, reopenPlacementAction, revertStartAction } from './actions';
 
 function EndForm({ id, today, onDone }: { id: number; today: string; onDone: () => void }) {
   const t = useTranslations('placements');
@@ -80,6 +80,29 @@ export function PlacementActions({
       <Dialog open={open} onClose={() => setOpen(false)} title={t('placements.endTitle')}>
         <EndForm id={id} today={today} onDone={() => setOpen(false)} />
       </Dialog>
+    </div>
+  );
+}
+
+/** Undoes a mistaken end of a past placement: it becomes the current, working one again. */
+export function ReopenPlacementButton({ id }: { id: number }) {
+  const t = useTranslations();
+  const [error, setError] = useState<string>();
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <ConfirmButton
+        size="sm"
+        confirmVariant="primary"
+        message={t('placements.reopenConfirm')}
+        onConfirm={async () => {
+          const result = await reopenPlacementAction({ id });
+          setError(result.ok ? undefined : t(result.error));
+        }}
+      >
+        <RotateCcw className="size-4" aria-hidden />
+        {t('placements.reopen')}
+      </ConfirmButton>
+      {error && <p className="text-danger max-w-72 text-right text-xs">{error}</p>}
     </div>
   );
 }

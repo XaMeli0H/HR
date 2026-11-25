@@ -16,13 +16,15 @@ import { commissionReport, employersReport, expensesReport, funnelReport, paybac
  *
  * Candidates: A Ravi, B Sita, C Dev, D Nina (nothing but a profile).
  * Stages: A search>selection>employer_agreement>selection>employer_agreement>working
- *         B search>selection; C search>selection>visa_permit, then rejected; D search.
+ *         B search>selection>working; C search>selection>visa_permit, then rejected; D search.
+ * (Only working or ended placements accrue, so B goes to work.)
  * Expenses: A 1000 bani flight 03-10, 1.00 EUR visa 03-20 (=2000 bani)       -> 3000
  *           B 500 bani flight 04-05, 300 bani food 02-28                     -> 800
  *           C 0.50 EUR housing 04-10 (=1000 bani)                             -> 1000
  * Reimbursements: A 700 bani + 20.00 EUR (=40000 bani)                          -> 40700
  * Placements: A at Acme, salary 10000.00 MDL, 10 %, start 2026-03-01 => 100000 per month
  *             B at Beta, salary 500.00 EUR, 5 %, start 2026-04-01 => 25.00 EUR = 50000 MDL per month
+ *             D at Beta (v4), only agreed, no start: never accrues, not counted as working
  * Accruals up to 2026-05: A 03, 04, 05 (100000 each), B 04, 05 (50000 each).
  * Received: A 03 and B 05.
  */
@@ -76,7 +78,9 @@ beforeEach(async () => {
   await vacancy('v4', 'beta', 'open', 'EUR');
   await createPlacement(db, { candidateId: id.A, vacancyId: id.v1, agreedAt: '2026-02-20', salaryMinor: 1_000_000, currency: 'MDL', commissionBps: 1000, startDate: '2026-03-01' });
   await createPlacement(db, { candidateId: id.B, vacancyId: id.v3, agreedAt: '2026-03-20', salaryMinor: 50_000, currency: 'EUR', commissionBps: 500, startDate: '2026-04-01' });
+  await createPlacement(db, { candidateId: id.D, vacancyId: id.v4, agreedAt: '2026-04-20', salaryMinor: 40_000, currency: 'EUR', commissionBps: 500 });
   await go('A', 'working');
+  await go('B', 'working');
 
   await generateAllAccruals(db, '2026-05');
   const accrual = async (candidateId: number, period: string) => {
@@ -102,16 +106,16 @@ describe('funnelReport', () => {
       'commission',
     ]);
     const by = Object.fromEntries(report.stages.map((s) => [s.stage, [s.active, s.reached]]));
-    // active: D on search, B on selection, A working; C is rejected. reached: A went to selection twice but counts once.
+    // active: D on search, A and B working; C is rejected. reached: A went to selection twice but counts once.
     expect(by).toEqual({
       search: [1, 4],
-      selection: [1, 3],
+      selection: [0, 3],
       employer_agreement: [0, 1],
       visa_permit: [0, 1],
       relocation: [0, 0],
       housing: [0, 0],
       paperwork: [0, 0],
-      working: [1, 1],
+      working: [2, 2],
       commission: [0, 0],
     });
     expect(report.byStatus).toEqual({ active: 3, rejected: 1, withdrawn: 0 });
@@ -221,14 +225,14 @@ describe('employersReport', () => {
   it('counts open vacancies, working placements and commission per employer, zeros included', async () => {
     const report = await employersReport(db);
     // Acme: v1 open (v2 closed); A working; accrued 300000, received 100000
-    // Beta: v3 and v4 open; B only agreed (not working); accrued 100000, received 50000
+    // Beta: v3 and v4 open; B working, D only agreed (not counted); accrued 100000, received 50000
     // Gamma: nothing
     expect(report.rows).toEqual([
       { employerId: id.acme, name: 'Acme', openVacancies: 1, workingPlacements: 1, accruedBaseMinor: 300_000, receivedBaseMinor: 100_000 },
-      { employerId: id.beta, name: 'Beta', openVacancies: 2, workingPlacements: 0, accruedBaseMinor: 100_000, receivedBaseMinor: 50_000 },
+      { employerId: id.beta, name: 'Beta', openVacancies: 2, workingPlacements: 1, accruedBaseMinor: 100_000, receivedBaseMinor: 50_000 },
       { employerId: id.gamma, name: 'Gamma', openVacancies: 0, workingPlacements: 0, accruedBaseMinor: 0, receivedBaseMinor: 0 },
     ]);
-    // 1 + 2 + 0 open, 1 + 0 + 0 working, 300000 + 100000 accrued, 100000 + 50000 received
-    expect(report.totals).toEqual({ openVacancies: 3, workingPlacements: 1, accruedBaseMinor: 400_000, receivedBaseMinor: 150_000 });
+    // 1 + 2 + 0 open, 1 + 1 + 0 working, 300000 + 100000 accrued, 100000 + 50000 received
+    expect(report.totals).toEqual({ openVacancies: 3, workingPlacements: 2, accruedBaseMinor: 400_000, receivedBaseMinor: 150_000 });
   });
 });

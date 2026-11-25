@@ -16,6 +16,7 @@ import {
   endPlacement,
   getActivePlacement,
   listPlacements,
+  reopenPlacement,
   updatePlacement,
 } from './service';
 
@@ -173,6 +174,59 @@ describe('endPlacement', () => {
   });
 });
 
+describe('endPlacement date bounds', () => {
+  it('refuses an end date before 2000 or more than two years ahead', async () => {
+    const p = await link(ravi, { startDate: '1999-06-01' });
+    await expect(endPlacement(db, p.id, '1999-12-31')).rejects.toMatchObject({
+      key: 'placements.errors.endDateOutOfRange',
+      field: 'endDate',
+    });
+    const q = await link(anna, { startDate: '2026-11-10' });
+    const tooLate = `${Number(today().slice(0, 4)) + 2}-12-31`;
+    await expect(endPlacement(db, q.id, tooLate)).rejects.toMatchObject({
+      key: 'placements.errors.endDateOutOfRange',
+      field: 'endDate',
+    });
+    const latest = `${Number(today().slice(0, 4)) + 2}${today().slice(4)}`;
+    expect((await endPlacement(db, q.id, latest)).endDate).toBe(latest);
+  });
+});
+
+describe('reopenPlacement', () => {
+  it('undoes a mistaken end: working again, no end date, deleted accruals are not recreated', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    await changeStage(db, { candidateId: ravi, toStage: 'working' }, userId);
+    await generateAccruals(db, p.id, '2027-02');
+    await endPlacement(db, p.id, '2026-11-20');
+    expect(await periods(p.id)).toEqual(['2026-11']);
+    const other = await link(anna, { startDate: '2026-11-10' });
+
+    expect(await reopenPlacement(db, p.id)).toMatchObject({ status: 'working', endDate: null, startDate: '2026-11-10' });
+    expect(await periods(p.id)).toEqual(['2026-11']);
+    expect(await getActivePlacement(db, ravi)).toMatchObject({ id: p.id, status: 'working' });
+    expect((await listPlacements(db, { candidateId: anna })).map((x) => [x.id, x.status])).toEqual([[other.id, 'agreed']]);
+    await generateAccruals(db, p.id, '2027-01');
+    expect(await periods(p.id)).toEqual(['2026-11', '2026-12', '2027-01']);
+  });
+
+  it('refuses a placement that is not ended and one whose candidate already has another current placement', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    await expect(reopenPlacement(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.notEnded' });
+    await endPlacement(db, p.id, '2026-11-20');
+    await link(ravi);
+    await expect(reopenPlacement(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.alreadyActive' });
+    expect((await listPlacements(db, { candidateId: ravi })).find((x) => x.id === p.id)?.status).toBe('ended');
+    await expect(reopenPlacement(db, 999)).rejects.toMatchObject({ key: 'placements.errors.notFound' });
+  });
+
+  it('refuses when the candidate is no longer active', async () => {
+    const p = await link(ravi, { startDate: '2026-11-10' });
+    await endPlacement(db, p.id, '2026-11-20');
+    await setStatus(db, ravi, 'withdrawn');
+    await expect(reopenPlacement(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.candidateNotActive' });
+  });
+});
+
 describe('cancelPlacement', () => {
   it('cancels only an agreed placement', async () => {
     const p = await link(ravi, { startDate: '2026-11-10' });
@@ -211,6 +265,7 @@ describe('updatePlacement and accruals', () => {
 
   it('removes unreceived accruals outside the new start or term, keeps the rest untouched', async () => {
     const p = await link(ravi, { startDate: '2026-11-10' });
+    await changeStage(db, { candidateId: ravi, toStage: 'working' }, userId);
     await generateAccruals(db, p.id, '2027-03');
     await updatePlacement(db, p.id, { ...terms, salaryMinor: 999, startDate: '2026-12-05', commissionMonths: 2 });
     expect(await periods(p.id)).toEqual(['2026-12', '2027-01']);
@@ -226,6 +281,7 @@ describe('updatePlacement and accruals', () => {
 
   it('refuses when a received accrual would fall outside the new range', async () => {
     const p = await link(ravi, { startDate: '2026-11-10' });
+    await changeStage(db, { candidateId: ravi, toStage: 'working' }, userId);
     await generateAccruals(db, p.id, '2026-12');
     const [first] = await listAccruals(db, { placementId: p.id });
     await markReceived(db, first.id, '2026-12-10');
@@ -281,10 +337,21 @@ describe('revertStart', () => {
 });
 
 describe('cancelPlacement with accruals', () => {
-  it('refuses an agreed placement that already has accruals', async () => {
+  it('refuses an agreed placement that already has accruals; clearing the start date then lets it cancel', async () => {
+    // Agreed placements no longer accrue; such rows exist only in data created before that rule.
     const p = await link(ravi, { startDate: '2026-11-10' });
-    await generateAccruals(db, p.id, '2026-11');
+    await db.insert(commissionAccruals).values({
+      placementId: p.id,
+      period: '2026-11',
+      baseMinor: 1_200_000,
+      commissionBps: 1000,
+      amountMinor: 120_000,
+      currency: 'MDL',
+      baseAmountMinor: 120_000,
+    });
     await expect(cancelPlacement(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.hasAccruals' });
+    await updatePlacement(db, p.id, { ...terms, startDate: null });
+    expect((await cancelPlacement(db, p.id)).status).toBe('cancelled');
   });
 });
 

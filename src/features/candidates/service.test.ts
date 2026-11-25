@@ -144,11 +144,49 @@ describe('changeStage to working or commission', () => {
     expect(await getActivePlacement(db, id)).toMatchObject({ status: 'working', startDate: '2026-11-15' });
   });
 
+  it('moving straight to commission starts the agreed placement like working does', async () => {
+    const { id } = await createCandidate(db, base, userId);
+    const other = await createCandidate(db, { ...base, firstName: 'Anvar' }, userId);
+    const placement = await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01' });
+    await createPlacement(db, { candidateId: other.id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-15' });
+    await changeStage(db, { candidateId: id, toStage: 'commission' }, userId);
+    await changeStage(db, { candidateId: other.id, toStage: 'commission' }, userId);
+    expect(await getActivePlacement(db, id)).toMatchObject({ id: placement.id, status: 'working', startDate: today() });
+    expect(await getActivePlacement(db, other.id)).toMatchObject({ status: 'working', startDate: '2026-11-15' });
+  });
+
   it('keeps a start date that is already set', async () => {
     const { id } = await createCandidate(db, base, userId);
     await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-15' });
     await changeStage(db, { candidateId: id, toStage: 'working' }, userId);
     expect(await getActivePlacement(db, id)).toMatchObject({ status: 'working', startDate: '2026-11-15' });
+  });
+});
+
+describe('setStatus with a placement', () => {
+  let vacancyId: number;
+
+  beforeEach(async () => {
+    const employerId = (await createEmployer(db, { name: 'Kaufland' })).id;
+    vacancyId = (await createVacancy(db, { employerId, title: 'Picker', salaryMinor: 1_200_000, defaultCommissionBps: 1000 })).id;
+  });
+
+  it('refuses rejecting or withdrawing someone with a working placement until it is ended', async () => {
+    const { id } = await createCandidate(db, base, userId);
+    const placement = await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-02' });
+    await changeStage(db, { candidateId: id, toStage: 'working' }, userId);
+    for (const status of ['rejected', 'withdrawn'] as const) {
+      await expect(setStatus(db, id, status)).rejects.toThrow(new AppError('candidates.errors.hasWorkingPlacement'));
+    }
+    expect((await getCandidate(db, id))?.status).toBe('active');
+    await endPlacement(db, placement.id, '2026-11-20');
+    expect((await setStatus(db, id, 'withdrawn')).status).toBe('withdrawn');
+  });
+
+  it('allows it with only an agreed placement', async () => {
+    const { id } = await createCandidate(db, base, userId);
+    await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-02' });
+    expect((await setStatus(db, id, 'rejected')).status).toBe('rejected');
   });
 });
 

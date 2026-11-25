@@ -5,7 +5,7 @@
   "emptyFiltered": "No accruals for this month",
   "generate": "Accrue up to the current month",
   "generated": "{count, plural, =0 {No new accruals} one {Added # accrual} other {Added # accruals}}",
-  "notStarted": "Accruals appear once the start date is set.",
+  "notStarted": "Accruals appear once the person starts work: move them to the “Started work” stage (the start date is when accruals begin).",
   "totalAccrued": "Accrued",
   "totalReceived": "Received",
   "totalOutstanding": "Outstanding",

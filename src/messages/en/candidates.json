@@ -97,6 +97,7 @@
     "sameStage": "The candidate is already at this stage",
     "hasRecords": "This candidate cannot be deleted: expenses, reimbursements, documents or a placement are attached. Change the status instead.",
     "countryInvalid": "Choose a country from the list",
-    "notActive": "The candidate is not active. Set the status back to “Active” first."
+    "notActive": "The candidate is not active. Set the status back to “Active” first.",
+    "hasWorkingPlacement": "The person is still working in this placement: end the placement on the “Work” tab first"
   }
 }
