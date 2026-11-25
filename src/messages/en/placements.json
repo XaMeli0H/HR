@@ -60,7 +60,8 @@
     "hasReceived": "The placement already has received accruals: undo \"received\" on them first",
     "startDateOutOfRange": "The start date must be no earlier than 2000 and no more than two years ahead",
     "notEnded": "Only an ended placement can be taken back to work",
-    "endDateOutOfRange": "The end date must be no earlier than 2000 and no more than two years ahead"
+    "endDateOutOfRange": "The end date must be no earlier than 2000 and no more than two years ahead",
+    "employerArchived": "The employer is archived: unarchive it on its card first"
   },
   "editHint": "Accruals not received yet that fall outside the new term or before the new start date will be removed.",
   "revertStart": "Undo start of work",

@@ -21,13 +21,13 @@ export function StatusSelect({ id, status }: { id: number; status: CandidateStat
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex shrink-0 flex-col gap-1">
       <Select
         aria-label={t('candidates.fields.status')}
         value={status}
         disabled={pending}
         onChange={(e) => change(e.target.value as CandidateStatus)}
-        className="h-8 w-auto"
+        className="h-8 w-auto min-w-44"
       >
         {CANDIDATE_STATUSES.map((s) => (
           <option key={s} value={s}>

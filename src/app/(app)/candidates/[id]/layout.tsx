@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Badge, buttonClass, PageHeader, Tabs } from '@/components/ui';
 import { countryName } from '@/features/candidates/countries';
 import { DeleteCandidateButton } from '@/features/candidates/DeleteCandidateButton';
+import { BackToList } from '@/features/candidates/ListReturn';
 import { loadCandidate } from '@/features/candidates/load';
 import { StageActions } from '@/features/candidates/StageActions';
 import { StatusSelect } from '@/features/candidates/StatusSelect';
@@ -36,10 +37,10 @@ export default async function CandidateLayout({ params, children }: LayoutProps<
 
   return (
     <>
-      <Link href="/candidates" className="text-muted hover:text-fg mb-2 inline-flex items-center gap-1 text-sm">
+      <BackToList className="text-muted hover:text-fg mb-2 inline-flex items-center gap-1 text-sm">
         <ChevronLeft className="size-4" aria-hidden />
         {t('candidates.title')}
-      </Link>
+      </BackToList>
       <PageHeader
         title={name}
         description={

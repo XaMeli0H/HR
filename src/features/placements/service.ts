@@ -65,6 +65,16 @@ function checkTerms(
   return { salaryMinor, commissionBps, commissionMonths: months ?? null };
 }
 
+/** Refuses when the vacancy's employer is archived: nobody may start or resume work there. */
+async function assertEmployerNotArchived(tx: Pick<Db, 'select'>, vacancyId: number): Promise<void> {
+  const [row] = await tx
+    .select({ archivedAt: employers.archivedAt })
+    .from(vacancies)
+    .innerJoin(employers, eq(employers.id, vacancies.employerId))
+    .where(eq(vacancies.id, vacancyId));
+  if (row && row.archivedAt !== null) throw new AppError('placements.errors.employerArchived', 'vacancyId');
+}
+
 function textOrNull(value: string | null | undefined): string | null {
   return value?.trim() || null;
 }
@@ -84,6 +94,7 @@ export async function createPlacement(db: Db, input: PlacementInput): Promise<Pl
 
     const [vacancy] = await tx.select().from(vacancies).where(eq(vacancies.id, input.vacancyId));
     if (!vacancy) throw new AppError('placements.errors.vacancyNotFound', 'vacancyId');
+    await assertEmployerNotArchived(tx, vacancy.id);
     if (vacancy.status !== 'open') throw new AppError('placements.errors.vacancyClosed', 'vacancyId');
 
     const fromVacancy = input.salaryMinor == null;
@@ -244,6 +255,8 @@ export async function reopenPlacement(db: Db, id: number): Promise<Placement> {
       .from(candidates)
       .where(eq(candidates.id, current.candidateId));
     if (candidate.status !== 'active') throw new AppError('placements.errors.candidateNotActive');
+    // archiveEmployer refuses while someone works there; resuming work must not get around that.
+    await assertEmployerNotArchived(tx, current.vacancyId);
     const [other] = await tx
       .select({ id: placements.id })
       .from(placements)

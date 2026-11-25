@@ -36,6 +36,9 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
     ['salary', vacancy.salaryMinor == null ? null : formatMoney(vacancy.salaryMinor, vacancy.salaryCurrency, locale)],
     ['commission', vacancy.defaultCommissionBps == null ? null : `${bpsToPercentInput(vacancy.defaultCommissionBps)} %`],
   ];
+  // Same marker as the vacancies list and the vacancy form.
+  const employerName =
+    employer && (employer.archivedAt !== null ? t('archivedEmployer', { name: employer.name }) : employer.name);
   const employerRows: [string, string | null | undefined][] = [
     ['idno', employer?.idno],
     ['contactName', employer?.contactName],
@@ -55,7 +58,7 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
           <span className="flex flex-wrap items-center gap-2">
             {employer && (
               <Link href={`/employers/${employer.id}`} className="hover:text-accent">
-                {employer.name}
+                {employerName}
               </Link>
             )}
             <VacancyStatusBadge status={vacancy.status} />
@@ -86,7 +89,7 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
         <Card title={t('fields.employer')}>
           <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted">{te('fields.name')}</dt>
-            <dd className="break-words">{employer?.name ?? t('notSet')}</dd>
+            <dd className="break-words">{employerName ?? t('notSet')}</dd>
             {employerRows.map(([field, value]) => (
               <div key={field} className="contents">
                 <dt className="text-muted">{te(`fields.${field}`)}</dt>

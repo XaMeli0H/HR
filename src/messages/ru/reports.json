@@ -48,6 +48,7 @@
   },
   "inactive": {
     "label": "Включая неактивных",
+    "labelEmployers": "Включая архивных",
     "apply": "Показать",
     "shown": {
       "payback": {

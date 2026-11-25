@@ -60,7 +60,8 @@
     "hasReceived": "Angajarea are deja sume încasate: anulați mai întâi marcajul „încasat”",
     "startDateOutOfRange": "Data începerii trebuie să fie nu mai devreme de anul 2000 și nu mai târziu de peste doi ani",
     "notEnded": "Se poate readuce la lucru doar o angajare încheiată",
-    "endDateOutOfRange": "Data încheierii trebuie să fie nu mai devreme de anul 2000 și nu mai târziu de peste doi ani"
+    "endDateOutOfRange": "Data încheierii trebuie să fie nu mai devreme de anul 2000 și nu mai târziu de peste doi ani",
+    "employerArchived": "Angajatorul este în arhivă: mai întâi readuceți-l din arhivă pe fișa lui"
   },
   "editHint": "Calculele încă neîncasate din afara noii durate sau dinaintea noii date de începere vor fi șterse.",
   "revertStart": "Anulează începerea lucrului",

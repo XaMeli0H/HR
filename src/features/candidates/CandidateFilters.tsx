@@ -43,7 +43,7 @@ export function CandidateFilters({
         name="status"
         defaultValue={status}
         aria-label={t('candidates.fields.status')}
-        className="w-auto"
+        className="w-auto min-w-44"
       >
         {CANDIDATE_STATUS_FILTERS.map((s) => (
           <option key={s} value={s}>

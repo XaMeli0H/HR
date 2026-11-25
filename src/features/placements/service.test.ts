@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { changeStage, createCandidate, getCandidate, setStatus } from '@/features/candidates/service';
-import { createEmployer } from '@/features/employers/service';
+import { archiveEmployer, createEmployer, unarchiveEmployer } from '@/features/employers/service';
 import { createUser } from '@/features/settings/service';
-import { createVacancy } from '@/features/vacancies/service';
+import { createVacancy, getVacancy } from '@/features/vacancies/service';
 import { addMonths, monthOf, today } from '@/lib/dates';
 import { createTestDb } from '@/test/db';
-import { commissionAccruals } from '@/db/schema';
+import { commissionAccruals, vacancies } from '@/db/schema';
+import { eq } from 'drizzle-orm';
 import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
 import { createPlacementSchema } from './schema';
 import {
@@ -410,5 +411,47 @@ describe('createPlacementSchema start date bounds', () => {
       expect(result.success).toBe(false);
       expect(result.error?.issues[0]).toMatchObject({ path: ['startDate'], message: 'placements.errors.startDateOutOfRange' });
     }
+  });
+});
+
+describe('placements under an archived employer', () => {
+  const employerOf = async (id: number) => (await getVacancy(db, id))!.employerId;
+
+  it('reopenPlacement refuses while the employer is archived, and works again after unarchiving', async () => {
+    const p = await start(ravi, { startDate: '2026-11-10' });
+    await endPlacement(db, p.id, '2026-11-20');
+    const employerId = await employerOf(vacancyId);
+    await archiveEmployer(db, employerId);
+    await expect(reopenPlacement(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.employerArchived' });
+    expect((await listPlacements(db, { candidateId: ravi }))[0].status).toBe('ended');
+    await unarchiveEmployer(db, employerId);
+    expect((await reopenPlacement(db, p.id)).status).toBe('working');
+  });
+
+  it('createPlacement refuses a vacancy of an archived employer even if it was left open', async () => {
+    const employerId = await employerOf(vacancyId);
+    await archiveEmployer(db, employerId);
+    // Not reachable through the services (archiving closes it, reopening is refused); forced to prove the guard.
+    await db.update(vacancies).set({ status: 'open' }).where(eq(vacancies.id, vacancyId));
+    await expect(link(ravi)).rejects.toMatchObject({ key: 'placements.errors.employerArchived' });
+  });
+
+  it('nothing else can make a placement under an archived employer agreed or working again', async () => {
+    const p = await start(ravi, { startDate: '2026-11-10' });
+    await endPlacement(db, p.id, '2026-11-20');
+    await changeStage(db, { candidateId: ravi, toStage: 'search' }, userId);
+    await archiveEmployer(db, await employerOf(vacancyId));
+    // the ended placement cannot be edited or reverted, and the stage alone does not start work
+    await expect(updatePlacement(db, p.id, { agreedAt: '2026-11-01', startDate: '2026-11-10' })).rejects.toMatchObject({
+      key: 'placements.errors.notActive',
+    });
+    await expect(revertStart(db, p.id)).rejects.toMatchObject({ key: 'placements.errors.notWorking' });
+    await expect(changeStage(db, { candidateId: ravi, toStage: 'working' }, userId)).rejects.toMatchObject({
+      key: 'placements.errors.noActivePlacement',
+    });
+    await expect(changeStage(db, { candidateId: ravi, toStage: 'commission' }, userId)).rejects.toMatchObject({
+      key: 'placements.errors.noActivePlacement',
+    });
+    expect((await listPlacements(db, { candidateId: ravi })).map((x) => x.status)).toEqual(['ended']);
   });
 });

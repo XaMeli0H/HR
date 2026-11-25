@@ -4,6 +4,7 @@ import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { CandidateFilters } from '@/features/candidates/CandidateFilters';
+import { RememberListQuery } from '@/features/candidates/ListReturn';
 import { countryName } from '@/features/candidates/countries';
 import { daysSince } from '@/features/candidates/days';
 import { candidateFilterSchema } from '@/features/candidates/schema';
@@ -40,6 +41,8 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
           </Link>
         }
       />
+      {/* The card's back link returns to these filters and this page. */}
+      <RememberListQuery query={pageHref('', filter, list.page)} />
       <CandidateFilters filter={filter} hidden={list.hidden} showAllHref={pageHref('/candidates', { ...filter, status: 'all' }, 1)} />
       <Card>
         {candidates.length === 0 ? (

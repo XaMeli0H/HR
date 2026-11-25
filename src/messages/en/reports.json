@@ -48,6 +48,7 @@
   },
   "inactive": {
     "label": "Include inactive",
+    "labelEmployers": "Include archived",
     "apply": "Show",
     "shown": {
       "payback": {

@@ -48,6 +48,7 @@
   },
   "inactive": {
     "label": "Inclusiv inactivii",
+    "labelEmployers": "Inclusiv arhivații",
     "apply": "Afișează",
     "shown": {
       "payback": {

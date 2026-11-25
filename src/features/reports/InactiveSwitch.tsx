@@ -14,7 +14,8 @@ export function InactiveSwitch({ report, includeInactive }: { report: Extract<Re
         <input type="hidden" name="tab" value={report} />
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="inactive" value="1" defaultChecked={includeInactive} className="accent-accent size-4" />
-          {t('label')}
+          {/* On the employers tab the switch only concerns archived employers. */}
+          {t(report === 'employers' ? 'labelEmployers' : 'label')}
         </label>
         <Button type="submit" variant="secondary" size="sm">
           {t('apply')}
