@@ -96,6 +96,7 @@
     "notFound": "Candidatul nu a fost găsit",
     "sameStage": "Candidatul este deja la această etapă",
     "hasRecords": "Candidatul nu poate fi șters: are cheltuieli, rambursări, documente sau angajare atașate. Schimbați statutul în loc de ștergere.",
-    "countryInvalid": "Alegeți o țară din listă"
+    "countryInvalid": "Alegeți o țară din listă",
+    "notActive": "Candidatul nu este în lucru. Mai întâi readuceți-i statutul „În lucru”."
   }
 }

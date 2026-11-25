@@ -96,6 +96,7 @@
     "notFound": "Candidate not found",
     "sameStage": "The candidate is already at this stage",
     "hasRecords": "This candidate cannot be deleted: expenses, reimbursements, documents or a placement are attached. Change the status instead.",
-    "countryInvalid": "Choose a country from the list"
+    "countryInvalid": "Choose a country from the list",
+    "notActive": "The candidate is not active. Set the status back to “Active” first."
   }
 }

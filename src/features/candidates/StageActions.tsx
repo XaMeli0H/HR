@@ -7,6 +7,11 @@ import { Button, Dialog, Field, FormError, Select, Textarea, useActionForm } fro
 import { nextStage, STAGES, type Stage } from '@/lib/stages';
 import { changeStageAction } from './actions';
 
+/** Preselected target in "move to…": the next stage, or the previous one on the last stage. */
+function defaultTarget(stage: Stage): Stage {
+  return nextStage(stage) ?? STAGES[STAGES.indexOf(stage) - 1];
+}
+
 function MoveForm({ candidateId, stage, onDone }: { candidateId: number; stage: Stage; onDone: () => void }) {
   const t = useTranslations();
   const { onSubmit, pending, formError, fieldError } = useActionForm(changeStageAction, onDone);
@@ -16,7 +21,7 @@ function MoveForm({ candidateId, stage, onDone }: { candidateId: number; stage: 
       <input type="hidden" name="candidateId" value={candidateId} />
       <FormError message={formError} />
       <Field label={t('candidates.stage.toStage')} htmlFor={`${id}-stage`} error={fieldError('toStage')}>
-        <Select id={`${id}-stage`} name="toStage" defaultValue={nextStage(stage) ?? stage} required>
+        <Select id={`${id}-stage`} name="toStage" defaultValue={defaultTarget(stage)} required>
           {STAGES.map((s) => (
             <option key={s} value={s} disabled={s === stage}>
               {t(`stages.${s}`)}

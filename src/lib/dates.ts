@@ -6,10 +6,21 @@ function pad(n: number, width = 2): string {
   return String(n).padStart(width, '0');
 }
 
-/** Today's date in the server's local time zone. */
+/**
+ * The agency works in Moldova: every "today" and every displayed timestamp uses
+ * this zone, whatever the host's zone is. Override with env HR_TIME_ZONE.
+ */
+export const APP_TIME_ZONE = process.env.HR_TIME_ZONE || 'Europe/Chisinau';
+
+/** Today's date in APP_TIME_ZONE. */
 export function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  // en-CA formats dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: APP_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
 function toUtcMs(date: string): number {

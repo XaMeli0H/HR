@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { db } from '@/db';
 import { authedAction } from '@/lib/action';
 import {
@@ -40,7 +41,12 @@ export const setStatusAction = authedAction(setStatusSchema, async ({ id, status
   revalidateCandidates();
 });
 
+/**
+ * On success redirects to the list from the server, so the deleted card route
+ * is never re-rendered (no 404 flash). `authedAction` lets the redirect through.
+ */
 export const deleteCandidateAction = authedAction(idSchema, async ({ id }) => {
   await deleteCandidate(db, id);
   revalidateCandidates();
+  redirect('/candidates');
 });

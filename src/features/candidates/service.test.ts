@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '@/db';
 import { documents, expenses } from '@/db/schema';
 import { AppError } from '@/lib/action';
@@ -79,6 +79,19 @@ describe('changeStage', () => {
     ]);
   });
 
+  it('refuses candidates that are not active until they are reactivated', async () => {
+    const { id } = await createCandidate(db, base, userId);
+    await setStatus(db, id, 'withdrawn');
+    await expect(changeStage(db, { candidateId: id, toStage: 'selection' }, userId)).rejects.toThrow(
+      new AppError('candidates.errors.notActive'),
+    );
+    expect(await listStageHistory(db, id)).toHaveLength(1);
+
+    await setStatus(db, id, 'active');
+    await changeStage(db, { candidateId: id, toStage: 'selection' }, userId);
+    expect((await getCandidate(db, id))?.stage).toBe('selection');
+  });
+
   it('refuses an unknown candidate', async () => {
     await expect(changeStage(db, { candidateId: 999, toStage: 'selection' }, userId)).rejects.toThrow(
       new AppError('candidates.errors.notFound'),
@@ -117,6 +130,28 @@ describe('listCandidates', () => {
     expect(await names({ status: 'rejected' })).toEqual(['Анвар']);
     expect(await names({ country: 'VN' })).toEqual(['Nguyen']);
     expect(await names({})).toHaveLength(3);
+  });
+});
+
+describe('stageSince', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is each candidate’s own last stage change', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(1_000_000);
+    const a = await createCandidate(db, base, userId);
+    const b = await createCandidate(db, { ...base, firstName: 'Bilal' }, userId);
+    vi.setSystemTime(2_000_000);
+    await changeStage(db, { candidateId: a.id, toStage: 'selection' }, userId);
+    vi.setSystemTime(3_000_000);
+    await changeStage(db, { candidateId: b.id, toStage: 'selection' }, userId);
+    vi.setSystemTime(4_000_000);
+    const c = await createCandidate(db, { ...base, firstName: 'Chen' }, userId);
+
+    const since = Object.fromEntries((await listCandidates(db)).map((x) => [x.id, x.stageSince]));
+    expect(since).toEqual({ [a.id]: 2_000_000, [b.id]: 3_000_000, [c.id]: 4_000_000 });
   });
 });
 

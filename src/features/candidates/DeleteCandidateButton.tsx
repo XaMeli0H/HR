@@ -1,22 +1,23 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ConfirmButton, FormError } from '@/components/ui';
 import { deleteCandidateAction } from './actions';
 
-/** Deletes after confirmation and returns to the list; shows the refusal otherwise. */
+/**
+ * Deletes after confirmation. On success the action redirects to the list
+ * itself; here we only show the refusal.
+ */
 export function DeleteCandidateButton({ id, name }: { id: number; name: string }) {
   const t = useTranslations();
-  const router = useRouter();
   const [error, setError] = useState<string>();
 
   async function remove() {
     const result = await deleteCandidateAction({ id });
-    if (result.ok) router.push('/candidates');
-    else setError(t(result.error));
+    // A redirect leaves no result to read; only a refusal comes back.
+    if (result?.ok === false) setError(t(result.error));
   }
 
   return (

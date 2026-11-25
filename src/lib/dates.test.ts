@@ -1,9 +1,23 @@
-import { describe, expect, it } from 'vitest';
-import { addMonths, comparePeriods, daysBetween, monthOf, today } from './dates';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { addMonths, APP_TIME_ZONE, comparePeriods, daysBetween, monthOf, today } from './dates';
 
 describe('dates', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('returns today as YYYY-MM-DD', () => {
     expect(today()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('takes today in the application time zone, not the host one', () => {
+    expect(APP_TIME_ZONE).toBe('Europe/Chisinau');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 22:30 UTC on New Year's Eve is already 00:30 on 1 January in Chisinau (UTC+2).
+    vi.setSystemTime(new Date('2026-12-31T22:30:00Z'));
+    expect(today()).toBe('2027-01-01');
+    vi.setSystemTime(new Date('2026-07-01T20:59:00Z'));
+    expect(today()).toBe('2026-07-01');
   });
 
   it('counts days between dates', () => {

@@ -59,9 +59,11 @@ export default async function CandidateLayout({ params, children }: LayoutProps<
           </>
         }
       />
-      <div className="mb-4">
-        <StageActions candidateId={candidate.id} stage={candidate.stage} />
-      </div>
+      {candidate.status === 'active' && (
+        <div className="mb-4">
+          <StageActions candidateId={candidate.id} stage={candidate.stage} />
+        </div>
+      )}
       <Tabs items={TABS.map(([path, key]) => ({ href: base + path, label: t(`candidates.tabs.${key}`) }))} />
       {children}
     </>

@@ -57,9 +57,9 @@ export async function createSession(db: Db, userId: number): Promise<void> {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    // HR_COOKIE_SECURE=true marks the cookie Secure; set it only when the app is served over HTTPS
-    // (off by default, otherwise sign-in loops on plain-HTTP `pnpm start`).
-    secure: process.env.HR_COOKIE_SECURE === 'true',
+    // Secure by default in production (`next start`), off in development. For a production
+    // run over plain HTTP set HR_COOKIE_SECURE=false, otherwise sign-in loops there.
+    secure: process.env.NODE_ENV === 'production' && process.env.HR_COOKIE_SECURE !== 'false',
     path: '/',
     expires: new Date(expiresAt),
   });

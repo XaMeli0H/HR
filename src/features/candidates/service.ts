@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, max, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
 import {
   candidates,
@@ -100,12 +100,21 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
   if (filter.status) conditions.push(eq(candidates.status, filter.status));
   if (filter.country) conditions.push(eq(candidates.country, filter.country.toUpperCase()));
 
+  // A grouped join rather than a correlated subquery: in a single-table select
+  // drizzle drops table qualifiers inside `sql`, which would uncorrelate it.
+  const lastChange = db
+    .select({ candidateId: stageHistory.candidateId, at: max(stageHistory.at).as('lastAt') })
+    .from(stageHistory)
+    .groupBy(stageHistory.candidateId)
+    .as('lastChange');
+
   const rows = await db
     .select({
       candidate: candidates,
-      stageSince: sql<number>`coalesce((select max(${stageHistory.at}) from ${stageHistory} where ${stageHistory.candidateId} = ${candidates.id}), ${candidates.createdAt})`,
+      stageSince: sql<number>`coalesce(${lastChange.at}, ${candidates.createdAt})`,
     })
     .from(candidates)
+    .leftJoin(lastChange, eq(lastChange.candidateId, candidates.id))
     .where(and(...conditions))
     .orderBy(desc(candidates.createdAt), desc(candidates.id));
 
@@ -117,11 +126,15 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
 
 export type StageChange = { candidateId: number; toStage: Stage; comment?: string | null };
 
-/** Moves a candidate to any other stage (forward or back) and records it in the history. */
+/**
+ * Moves an active candidate to any other stage (forward or back) and records
+ * it in the history. Rejected / withdrawn candidates must be reactivated first.
+ */
 export async function changeStage(db: Db, change: StageChange, userId: number): Promise<Candidate> {
   return db.transaction(async (tx) => {
     const [current] = await tx.select().from(candidates).where(eq(candidates.id, change.candidateId));
     if (!current) notFound();
+    if (current.status !== 'active') throw new AppError('candidates.errors.notActive');
     if (current.stage === change.toStage) throw new AppError('candidates.errors.sameStage');
 
     const now = Date.now();
