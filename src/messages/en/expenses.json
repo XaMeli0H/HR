@@ -1,1 +1,73 @@
-{}
+{
+  "title": "Expenses",
+  "count": "Records: {count}",
+  "total": "Total",
+  "totals": "Totals",
+  "reimbursable": "To be reimbursed",
+  "reimbursed": "Reimbursed",
+  "outstanding": "Still to reimburse",
+  "add": "Add expense",
+  "edit": "Edit expense",
+  "delete": "Delete",
+  "deleteConfirm": "Delete this expense?",
+  "empty": "No expenses for this candidate yet",
+  "emptyAll": "No expenses yet",
+  "emptyFiltered": "No expenses match the filters",
+  "noStage": "No stage",
+  "noExpense": "Not linked to an expense",
+  "fields": {
+    "date": "Date",
+    "candidate": "Candidate",
+    "category": "Category",
+    "stage": "Stage",
+    "amount": "Amount",
+    "reimbursableBy": "Reimbursed by",
+    "description": "Description",
+    "payer": "Paid by",
+    "expense": "Expense",
+    "notes": "Notes"
+  },
+  "categories": {
+    "flight": "Flight",
+    "visa": "Visa",
+    "permit": "Permit",
+    "housing": "Housing",
+    "medical": "Medical",
+    "documents": "Documents",
+    "translation": "Translation",
+    "transport": "Transport",
+    "food": "Food",
+    "other": "Other"
+  },
+  "reimbursableBy": {
+    "none": "Nobody",
+    "worker": "Worker",
+    "employer": "Employer"
+  },
+  "payers": {
+    "worker": "Worker",
+    "employer": "Employer"
+  },
+  "filters": {
+    "q": "Candidate",
+    "qPlaceholder": "Candidate first or last name",
+    "anyCategory": "Any category",
+    "from": "Date from",
+    "to": "Date to",
+    "apply": "Apply",
+    "reset": "Reset"
+  },
+  "reimbursements": {
+    "title": "Reimbursements",
+    "add": "Add reimbursement",
+    "empty": "No reimbursements yet",
+    "deleteConfirm": "Delete this reimbursement?"
+  },
+  "errors": {
+    "amountInvalid": "Enter an amount above zero with at most two decimals",
+    "notFound": "Expense not found",
+    "hasReimbursements": "Cannot delete the expense: reimbursements are linked to it. Delete them first.",
+    "expenseMismatch": "This expense belongs to another candidate",
+    "reimbursementNotFound": "Reimbursement not found"
+  }
+}

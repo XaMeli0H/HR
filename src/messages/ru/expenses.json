@@ -1,1 +1,73 @@
-{}
+{
+  "title": "Расходы",
+  "count": "Записей: {count}",
+  "total": "Итого",
+  "totals": "Итоги",
+  "reimbursable": "К возврату",
+  "reimbursed": "Возвращено",
+  "outstanding": "Осталось вернуть",
+  "add": "Добавить расход",
+  "edit": "Изменить расход",
+  "delete": "Удалить",
+  "deleteConfirm": "Удалить этот расход?",
+  "empty": "Расходов на кандидата пока нет",
+  "emptyAll": "Расходов пока нет",
+  "emptyFiltered": "По выбранным условиям расходов нет",
+  "noStage": "Без этапа",
+  "noExpense": "Без привязки к расходу",
+  "fields": {
+    "date": "Дата",
+    "candidate": "Кандидат",
+    "category": "Категория",
+    "stage": "Этап",
+    "amount": "Сумма",
+    "reimbursableBy": "Кто возвращает",
+    "description": "Описание",
+    "payer": "Кто вернул",
+    "expense": "Расход",
+    "notes": "Заметка"
+  },
+  "categories": {
+    "flight": "Перелёт",
+    "visa": "Виза",
+    "permit": "Разрешение",
+    "housing": "Жильё",
+    "medical": "Медицина",
+    "documents": "Документы",
+    "translation": "Перевод",
+    "transport": "Транспорт",
+    "food": "Питание",
+    "other": "Прочее"
+  },
+  "reimbursableBy": {
+    "none": "Никто",
+    "worker": "Работник",
+    "employer": "Работодатель"
+  },
+  "payers": {
+    "worker": "Работник",
+    "employer": "Работодатель"
+  },
+  "filters": {
+    "q": "Кандидат",
+    "qPlaceholder": "Имя или фамилия кандидата",
+    "anyCategory": "Любая категория",
+    "from": "Дата с",
+    "to": "Дата по",
+    "apply": "Применить",
+    "reset": "Сбросить"
+  },
+  "reimbursements": {
+    "title": "Возвраты",
+    "add": "Добавить возврат",
+    "empty": "Возвратов пока нет",
+    "deleteConfirm": "Удалить этот возврат?"
+  },
+  "errors": {
+    "amountInvalid": "Введите сумму больше нуля, до двух знаков после запятой",
+    "notFound": "Расход не найден",
+    "hasReimbursements": "Нельзя удалить расход: к нему привязаны возвраты. Сначала удалите их.",
+    "expenseMismatch": "Этот расход относится к другому кандидату",
+    "reimbursementNotFound": "Возврат не найден"
+  }
+}

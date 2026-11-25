@@ -1,1 +1,73 @@
-{}
+{
+  "title": "Cheltuieli",
+  "count": "Înregistrări: {count}",
+  "total": "Total",
+  "totals": "Totaluri",
+  "reimbursable": "De restituit",
+  "reimbursed": "Restituit",
+  "outstanding": "Rămas de restituit",
+  "add": "Adaugă cheltuială",
+  "edit": "Modifică cheltuiala",
+  "delete": "Șterge",
+  "deleteConfirm": "Ștergeți această cheltuială?",
+  "empty": "Încă nu sunt cheltuieli pentru candidat",
+  "emptyAll": "Încă nu sunt cheltuieli",
+  "emptyFiltered": "Nu sunt cheltuieli pentru filtrele alese",
+  "noStage": "Fără etapă",
+  "noExpense": "Fără legătură cu o cheltuială",
+  "fields": {
+    "date": "Data",
+    "candidate": "Candidat",
+    "category": "Categorie",
+    "stage": "Etapa",
+    "amount": "Suma",
+    "reimbursableBy": "Cine restituie",
+    "description": "Descriere",
+    "payer": "Cine a restituit",
+    "expense": "Cheltuiala",
+    "notes": "Notă"
+  },
+  "categories": {
+    "flight": "Zbor",
+    "visa": "Viză",
+    "permit": "Permis",
+    "housing": "Locuință",
+    "medical": "Medicină",
+    "documents": "Documente",
+    "translation": "Traducere",
+    "transport": "Transport",
+    "food": "Masă",
+    "other": "Altele"
+  },
+  "reimbursableBy": {
+    "none": "Nimeni",
+    "worker": "Lucrătorul",
+    "employer": "Angajatorul"
+  },
+  "payers": {
+    "worker": "Lucrătorul",
+    "employer": "Angajatorul"
+  },
+  "filters": {
+    "q": "Candidat",
+    "qPlaceholder": "Prenumele sau numele candidatului",
+    "anyCategory": "Orice categorie",
+    "from": "De la data",
+    "to": "Până la data",
+    "apply": "Aplică",
+    "reset": "Resetează"
+  },
+  "reimbursements": {
+    "title": "Restituiri",
+    "add": "Adaugă restituire",
+    "empty": "Încă nu sunt restituiri",
+    "deleteConfirm": "Ștergeți această restituire?"
+  },
+  "errors": {
+    "amountInvalid": "Introduceți o sumă mai mare ca zero, cu cel mult două zecimale",
+    "notFound": "Cheltuiala nu a fost găsită",
+    "hasReimbursements": "Cheltuiala nu poate fi ștearsă: are restituiri legate. Ștergeți-le mai întâi.",
+    "expenseMismatch": "Această cheltuială aparține altui candidat",
+    "reimbursementNotFound": "Restituirea nu a fost găsită"
+  }
+}

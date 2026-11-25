@@ -1,0 +1,206 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Db } from '@/db';
+import { AppError } from '@/lib/action';
+import { createTestDb } from '@/test/db';
+import { createCandidate } from '@/features/candidates/service';
+import { createUser, setRate } from '@/features/settings/service';
+import { addReimbursement, deleteReimbursement, listReimbursements } from './reimbursements';
+import { addExpense, deleteExpense, expenseTotals, listExpenses, updateExpense } from './service';
+
+let db: Db;
+let userId: number;
+let ravi: number;
+let anna: number;
+
+beforeEach(async () => {
+  db = await createTestDb();
+  userId = (await createUser(db, { login: 'boss', name: 'Boss', password: 'password1' })).id;
+  ravi = (await createCandidate(db, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN' }, userId)).id;
+  anna = (await createCandidate(db, { firstName: 'Anna', lastName: 'Petrova', country: 'UA' }, userId)).id;
+  await setRate(db, 'EUR', 19_500_000);
+});
+
+const flight = (candidateId: number, extra = {}) => ({
+  candidateId,
+  category: 'flight' as const,
+  date: '2026-03-10',
+  amountMinor: 45000,
+  currency: 'EUR' as const,
+  ...extra,
+});
+
+describe('addExpense', () => {
+  it('converts by the current rate: 450.00 EUR at 19.50 is 8775.00 MDL', async () => {
+    const e = await addExpense(db, flight(ravi), userId);
+    expect(e.baseAmountMinor).toBe(877500);
+    expect(e.amountMinor).toBe(45000);
+  });
+
+  it('keeps a base-currency amount unchanged', async () => {
+    const e = await addExpense(db, flight(ravi, { currency: 'MDL', amountMinor: 12345 }), userId);
+    expect(e.baseAmountMinor).toBe(12345);
+  });
+
+  it('does not touch recorded expenses when the rate changes', async () => {
+    const e = await addExpense(db, flight(ravi), userId);
+    await setRate(db, 'EUR', 20_000_000);
+    const [row] = await listExpenses(db, { candidateId: ravi });
+    expect(row.baseAmountMinor).toBe(877500);
+    expect(row.id).toBe(e.id);
+  });
+
+  it('defaults reimbursableBy to none', async () => {
+    expect((await addExpense(db, flight(ravi), userId)).reimbursableBy).toBe('none');
+  });
+
+  it('refuses a currency whose rate is not set', async () => {
+    await expect(addExpense(db, flight(ravi, { currency: 'USD' }), userId)).rejects.toMatchObject({
+      key: 'settings.errors.rateNotSet',
+    });
+  });
+
+  it('refuses zero, negative and fractional amounts', async () => {
+    for (const amountMinor of [0, -5, 10.5]) {
+      await expect(addExpense(db, flight(ravi, { amountMinor }), userId)).rejects.toBeInstanceOf(AppError);
+    }
+  });
+
+  it('refuses an unknown candidate', async () => {
+    await expect(addExpense(db, flight(999), userId)).rejects.toMatchObject({ key: 'candidates.errors.notFound' });
+  });
+});
+
+describe('updateExpense', () => {
+  it('recomputes the base amount only when amount or currency changes', async () => {
+    const e = await addExpense(db, flight(ravi), userId);
+    await setRate(db, 'EUR', 20_000_000);
+
+    const renamed = await updateExpense(db, e.id, { ...flight(ravi), description: 'Chisinau' });
+    expect(renamed.baseAmountMinor).toBe(877500);
+    expect(renamed.description).toBe('Chisinau');
+
+    const changed = await updateExpense(db, e.id, flight(ravi, { amountMinor: 50000 }));
+    expect(changed.baseAmountMinor).toBe(1_000_000);
+  });
+});
+
+describe('listExpenses and totals', () => {
+  it('filters by dates inclusive of both bounds', async () => {
+    for (const date of ['2026-03-01', '2026-03-15', '2026-03-31', '2026-04-01']) {
+      await addExpense(db, flight(ravi, { date }), userId);
+    }
+    const rows = await listExpenses(db, { from: '2026-03-01', to: '2026-03-31' });
+    expect(rows.map((r) => r.date).sort()).toEqual(['2026-03-01', '2026-03-15', '2026-03-31']);
+  });
+
+  it('filters by category and carries the candidate name', async () => {
+    await addExpense(db, flight(ravi), userId);
+    await addExpense(db, flight(anna, { category: 'visa' }), userId);
+    const rows = await listExpenses(db, { category: 'visa' });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ candidateId: anna, candidateName: 'Anna Petrova' });
+  });
+
+  it('searches by candidate name', async () => {
+    await addExpense(db, flight(ravi), userId);
+    await addExpense(db, flight(anna), userId);
+    expect(await listExpenses(db, { q: 'petr' })).toHaveLength(1);
+  });
+
+  it('totals per candidate without mixing candidates', async () => {
+    await addExpense(db, flight(ravi), userId);
+    await addExpense(db, flight(ravi, { category: 'visa', currency: 'MDL', amountMinor: 10000 }), userId);
+    await addExpense(db, flight(anna, { currency: 'MDL', amountMinor: 99900 }), userId);
+
+    const totals = await expenseTotals(db, ravi);
+    expect(totals.baseTotalMinor).toBe(887500);
+    expect(totals.byCategory).toEqual({ flight: 877500, visa: 10000 });
+    expect((await expenseTotals(db, anna)).baseTotalMinor).toBe(99900);
+  });
+
+  it('computes the outstanding reimbursement per candidate', async () => {
+    await addExpense(db, flight(ravi, { currency: 'MDL', amountMinor: 100000, reimbursableBy: 'worker' }), userId);
+    await addExpense(db, flight(ravi, { currency: 'MDL', amountMinor: 78000, reimbursableBy: 'employer' }), userId);
+    await addExpense(db, flight(ravi, { currency: 'MDL', amountMinor: 50000 }), userId);
+    await addExpense(db, flight(anna, { currency: 'MDL', amountMinor: 70000, reimbursableBy: 'worker' }), userId);
+    await addReimbursement(
+      db,
+      { candidateId: ravi, payer: 'worker', date: '2026-04-01', amountMinor: 50000, currency: 'MDL' },
+      userId,
+    );
+    await addReimbursement(
+      db,
+      { candidateId: anna, payer: 'worker', date: '2026-04-01', amountMinor: 20000, currency: 'MDL' },
+      userId,
+    );
+
+    expect(await expenseTotals(db, ravi)).toMatchObject({
+      reimbursableBaseMinor: 178000,
+      reimbursedBaseMinor: 50000,
+      outstandingBaseMinor: 128000,
+    });
+    expect(await expenseTotals(db, anna)).toMatchObject({
+      reimbursableBaseMinor: 70000,
+      reimbursedBaseMinor: 20000,
+      outstandingBaseMinor: 50000,
+    });
+  });
+
+  it('never shows a negative outstanding amount', async () => {
+    await addExpense(db, flight(ravi, { currency: 'MDL', amountMinor: 10000, reimbursableBy: 'worker' }), userId);
+    await addReimbursement(
+      db,
+      { candidateId: ravi, payer: 'worker', date: '2026-04-01', amountMinor: 30000, currency: 'MDL' },
+      userId,
+    );
+    expect((await expenseTotals(db, ravi)).outstandingBaseMinor).toBe(0);
+  });
+});
+
+describe('deleteExpense', () => {
+  it('deletes an expense', async () => {
+    const e = await addExpense(db, flight(ravi), userId);
+    await deleteExpense(db, e.id);
+    expect(await listExpenses(db, {})).toHaveLength(0);
+  });
+
+  it('refuses while reimbursements are linked to it', async () => {
+    const e = await addExpense(db, flight(ravi, { reimbursableBy: 'worker' }), userId);
+    const r = await addReimbursement(
+      db,
+      { candidateId: ravi, payer: 'worker', date: '2026-04-01', amountMinor: 100, currency: 'EUR', expenseId: e.id },
+      userId,
+    );
+    await expect(deleteExpense(db, e.id)).rejects.toMatchObject({ key: 'expenses.errors.hasReimbursements' });
+    await deleteReimbursement(db, r.id);
+    await deleteExpense(db, e.id);
+  });
+});
+
+describe('reimbursements', () => {
+  it('converts by the current rate and lists with filters', async () => {
+    const r = await addReimbursement(
+      db,
+      { candidateId: ravi, payer: 'employer', date: '2026-04-05', amountMinor: 1000, currency: 'EUR' },
+      userId,
+    );
+    expect(r.baseAmountMinor).toBe(19500);
+    await addReimbursement(
+      db,
+      { candidateId: anna, payer: 'worker', date: '2026-05-05', amountMinor: 1000, currency: 'MDL' },
+      userId,
+    );
+    expect(await listReimbursements(db, { candidateId: ravi })).toHaveLength(1);
+    expect(await listReimbursements(db, { payer: 'worker' })).toHaveLength(1);
+    expect(await listReimbursements(db, { from: '2026-04-05', to: '2026-04-05' })).toHaveLength(1);
+  });
+
+  it('refuses a link to another candidate\'s expense and a zero amount', async () => {
+    const e = await addExpense(db, flight(anna, { reimbursableBy: 'worker' }), userId);
+    const base = { candidateId: ravi, payer: 'worker' as const, date: '2026-04-01', currency: 'MDL' as const };
+    await expect(addReimbursement(db, { ...base, amountMinor: 100, expenseId: e.id }, userId)).rejects.toBeInstanceOf(
+      AppError,
+    );
+    await expect(addReimbursement(db, { ...base, amountMinor: 0 }, userId)).rejects.toBeInstanceOf(AppError);
+  });
+});
