@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { formatDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from './format';
 import type { PlacementListItem } from './service';
@@ -21,9 +22,9 @@ export function PlacementDetails({ placement: p }: { placement: PlacementListIte
     ['salary', formatMoney(p.salaryMinor, p.currency, locale)],
     ['commission', formatPercent(p.commissionBps, locale)],
     ['commissionMonths', p.commissionMonths == null ? t('noTerm') : t('months', { count: p.commissionMonths })],
-    ['agreedAt', p.agreedAt],
-    ['startDate', p.startDate],
-    ['endDate', p.endDate],
+    ['agreedAt', formatDate(p.agreedAt)],
+    ['startDate', p.startDate && formatDate(p.startDate)],
+    ['endDate', p.endDate && formatDate(p.endDate)],
     ['notes', p.notes],
   ];
   return (

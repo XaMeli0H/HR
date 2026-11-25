@@ -1,4 +1,4 @@
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { Badge, Card, PageHeader, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { AddUserButton } from '@/features/settings/AddUserButton';
@@ -7,6 +7,7 @@ import { RateForm } from '@/features/settings/RateForm';
 import { UserRowActions } from '@/features/settings/UserRowActions';
 import { getBaseCurrency, getRates, listUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
+import { formatDay } from '@/lib/dates';
 import { CURRENCIES } from '@/lib/money';
 
 export async function generateMetadata() {
@@ -16,9 +17,8 @@ export async function generateMetadata() {
 
 export default async function SettingsPage() {
   const me = await requireUser();
-  const [t, format, users, base, rates] = await Promise.all([
+  const [t, users, base, rates] = await Promise.all([
     getTranslations('settings'),
-    getFormatter(),
     listUsers(db),
     getBaseCurrency(db),
     getRates(db),
@@ -44,7 +44,7 @@ export default async function SettingsPage() {
                 <tr key={user.id}>
                   <Td className={user.disabledAt === null ? 'font-medium' : 'text-muted font-medium'}>{user.name}</Td>
                   <Td className="text-muted">{user.login}</Td>
-                  <Td className="text-muted">{format.dateTime(user.createdAt, { dateStyle: 'medium' })}</Td>
+                  <Td className="text-muted">{formatDay(user.createdAt)}</Td>
                   <Td>
                     {user.disabledAt === null ? (
                       <Badge tone="success">{t('users.active')}</Badge>

@@ -8,6 +8,7 @@ import { expenseFilterSchema } from '@/features/expenses/schema';
 import { listExpenses } from '@/features/expenses/service';
 import { getBaseCurrency } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
+import { formatDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 
 export async function generateMetadata() {
@@ -55,7 +56,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<'/expense
             <tbody>
               {rows.map((e) => (
                 <tr key={e.id}>
-                  <Td className="text-muted whitespace-nowrap">{e.date}</Td>
+                  <Td className="text-muted whitespace-nowrap">{formatDate(e.date)}</Td>
                   <Td className="font-medium">
                     <Link href={`/candidates/${e.candidateId}/expenses`} className="hover:text-accent">
                       {e.candidateName}

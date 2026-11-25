@@ -1,5 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addMonths, APP_TIME_ZONE, comparePeriods, daysBetween, monthOf, resolveTimeZone, today } from './dates';
+import {
+  addMonths,
+  APP_TIME_ZONE,
+  comparePeriods,
+  daysBetween,
+  formatDate,
+  formatDateTime,
+  formatDay,
+  formatPeriod,
+  monthOf,
+  resolveTimeZone,
+  today,
+} from './dates';
 
 describe('dates', () => {
   afterEach(() => {
@@ -70,5 +82,24 @@ describe('HR_TIME_ZONE', () => {
     expect(fresh.today()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     fresh.today();
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('display formats', () => {
+  it('formats a date as DD.MM.YYYY and leaves other values unchanged', () => {
+    expect(formatDate('2026-11-05')).toBe('05.11.2026');
+    expect(formatDate('2026-1-5')).toBe('2026-1-5');
+    expect(formatDate('')).toBe('');
+  });
+
+  it('formats a period as MM.YYYY and leaves other values unchanged', () => {
+    expect(formatPeriod('2026-11')).toBe('11.2026');
+    expect(formatPeriod('2026')).toBe('2026');
+  });
+
+  it('formats timestamps in the application time zone', () => {
+    expect(formatDay(Date.UTC(2026, 11, 31, 22, 30))).toBe('01.01.2027');
+    expect(formatDateTime(Date.UTC(2026, 11, 31, 22, 30))).toBe('01.01.2027 00:30');
+    expect(formatDateTime(Date.UTC(2026, 6, 1, 9, 5))).toBe('01.07.2026 12:05');
   });
 });

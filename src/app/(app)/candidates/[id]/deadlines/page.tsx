@@ -10,7 +10,7 @@ import { listCandidateReminders } from '@/features/deadlines/reminders';
 import { listDeadlines } from '@/features/deadlines/service';
 import { listActiveUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
-import { today } from '@/lib/dates';
+import { formatDate, today } from '@/lib/dates';
 
 export default async function CandidateDeadlinesPage({ params }: PageProps<'/candidates/[id]/deadlines'>) {
   await requireUser();
@@ -51,7 +51,7 @@ export default async function CandidateDeadlinesPage({ params }: PageProps<'/can
             <tbody>
               {done.map((d) => (
                 <tr key={d.id}>
-                  <Td className="text-muted whitespace-nowrap">{d.dueDate}</Td>
+                  <Td className="text-muted whitespace-nowrap">{formatDate(d.dueDate)}</Td>
                   <Td className="text-muted">{d.title}</Td>
                   <Td className="text-muted">{d.assignedUserName}</Td>
                   <Td actions>

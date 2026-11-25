@@ -11,12 +11,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
   const [t, overdueCount] = await Promise.all([getTranslations('common'), countOverdue(db, today())]);
   return (
-    <div className="flex min-h-dvh flex-col md:flex-row">
-      <aside className="bg-surface border-b p-3 md:sticky md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-r md:border-b-0">
+    <div className="flex min-h-dvh w-full max-w-full min-w-0 flex-col md:flex-row">
+      <aside className="bg-surface w-full max-w-full min-w-0 border-b p-3 md:sticky md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-r md:border-b-0">
         <p className="text-accent mb-3 px-2.5 font-semibold">{t('appName')}</p>
         <Sidebar overdueCount={overdueCount} />
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex w-full max-w-full min-w-0 flex-1 flex-col">
         <Topbar user={user} />
         <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">{children}</main>
       </div>

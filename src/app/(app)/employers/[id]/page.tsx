@@ -1,6 +1,6 @@
 import { BriefcaseBusiness, ChevronLeft, Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { buttonClass, Card, EmptyState, PageHeader } from '@/components/ui';
 import { db } from '@/db';
@@ -9,6 +9,7 @@ import { loadEmployer } from '@/features/employers/load';
 import { listVacancies } from '@/features/vacancies/service';
 import { VacancyTable } from '@/features/vacancies/VacancyTable';
 import { requireUser } from '@/lib/auth';
+import { formatDay } from '@/lib/dates';
 
 export async function generateMetadata({ params }: PageProps<'/employers/[id]'>) {
   await requireUser();
@@ -18,10 +19,9 @@ export async function generateMetadata({ params }: PageProps<'/employers/[id]'>)
 export default async function EmployerPage({ params }: PageProps<'/employers/[id]'>) {
   await requireUser();
   const employer = await loadEmployer((await params).id);
-  const [t, tv, format, vacancies] = await Promise.all([
+  const [t, tv, vacancies] = await Promise.all([
     getTranslations('employers'),
     getTranslations('vacancies'),
-    getFormatter(),
     listVacancies(db, { employerId: employer.id }),
   ]);
 
@@ -31,7 +31,7 @@ export default async function EmployerPage({ params }: PageProps<'/employers/[id
       [
         ['idno', employer.idno],
         ['address', employer.address],
-        ['createdAt', format.dateTime(employer.createdAt, { dateStyle: 'medium' })],
+        ['createdAt', formatDay(employer.createdAt)],
       ],
     ],
     [

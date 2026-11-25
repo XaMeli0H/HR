@@ -1,19 +1,16 @@
 import { History } from 'lucide-react';
-import { getFormatter, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import { Card, EmptyState } from '@/components/ui';
 import { db } from '@/db';
 import { loadCandidate } from '@/features/candidates/load';
 import { listStageHistory } from '@/features/candidates/service';
 import { requireUser } from '@/lib/auth';
+import { formatDateTime } from '@/lib/dates';
 
 export default async function CandidateHistoryPage({ params }: PageProps<'/candidates/[id]/history'>) {
   await requireUser();
   const candidate = await loadCandidate((await params).id);
-  const [t, format, history] = await Promise.all([
-    getTranslations(),
-    getFormatter(),
-    listStageHistory(db, candidate.id),
-  ]);
+  const [t, history] = await Promise.all([getTranslations(), listStageHistory(db, candidate.id)]);
 
   return (
     <Card>
@@ -35,7 +32,7 @@ export default async function CandidateHistoryPage({ params }: PageProps<'/candi
               <p className="text-muted text-xs">
                 {t('candidates.history.by', {
                   user: entry.userName,
-                  date: format.dateTime(entry.at, { dateStyle: 'medium', timeStyle: 'short' }),
+                  date: formatDateTime(entry.at),
                 })}
               </p>
             </li>

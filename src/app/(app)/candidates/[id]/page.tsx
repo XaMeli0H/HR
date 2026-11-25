@@ -1,4 +1,4 @@
-import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Card } from '@/components/ui';
 import { db } from '@/db';
@@ -6,18 +6,17 @@ import { countryName } from '@/features/candidates/countries';
 import { loadCandidate } from '@/features/candidates/load';
 import { listUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
+import { formatDate, formatDay } from '@/lib/dates';
 
 export default async function CandidateOverviewPage({ params }: PageProps<'/candidates/[id]'>) {
   await requireUser();
-  const [candidate, t, format, locale, users] = await Promise.all([
+  const [candidate, t, locale, users] = await Promise.all([
     loadCandidate((await params).id),
     getTranslations('candidates'),
-    getFormatter(),
     getLocale(),
     listUsers(db),
   ]);
-  const date = (value: string | null) =>
-    value && format.dateTime(new Date(`${value}T00:00:00Z`), { dateStyle: 'medium', timeZone: 'UTC' });
+  const date = (value: string | null) => value && formatDate(value);
   const responsible = users.find((u) => u.id === candidate.responsibleUserId)?.name;
 
   const sections: [string, [string, ReactNode][]][] = [
@@ -50,7 +49,7 @@ export default async function CandidateOverviewPage({ params }: PageProps<'/cand
       [
         ['source', candidate.source],
         ['responsibleUserId', responsible ?? t('nobody')],
-        ['createdAt', format.dateTime(candidate.createdAt, { dateStyle: 'medium' })],
+        ['createdAt', formatDay(candidate.createdAt)],
       ],
     ],
   ];

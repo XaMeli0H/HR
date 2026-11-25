@@ -1,5 +1,6 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { Card, EmptyState, Table, Td, Th } from '@/components/ui';
+import { formatPeriod } from '@/lib/dates';
 import type { Currency } from '@/lib/money';
 import { formatMoney } from '@/lib/money';
 import type {
@@ -131,7 +132,7 @@ export function CommissionTable({ report, baseCurrency }: { report: CommissionRe
         <tbody>
           {report.rows.map((r) => (
             <tr key={r.period}>
-              <Td>{r.period}</Td>
+              <Td>{formatPeriod(r.period)}</Td>
               <Td className={num}>{money(r.accruedBaseMinor)}</Td>
               <Td className={num}>{money(r.receivedBaseMinor)}</Td>
             </tr>

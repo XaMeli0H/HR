@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Badge, Table, Td, Th } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { formatDate } from '@/lib/dates';
 import { DeadlineRowActions } from './DeadlineRowActions';
 import type { Reminder } from './reminders';
 
@@ -52,7 +53,7 @@ export function ReminderTable({ reminders, showCandidate = true, actions = true 
             <tr key={`${r.source}-${r.id}`} className={cn(tone === 'danger' && 'bg-danger-soft', tone === 'warning' && 'bg-warning-soft')}>
               <Td className="whitespace-nowrap">
                 <span className={cn('block', tone === 'danger' && 'text-danger font-medium', tone === 'warning' && 'text-warning font-medium')}>
-                  {r.dueDate}
+                  {formatDate(r.dueDate)}
                 </span>
                 <span className="text-muted block text-xs">
                   {r.overdue ? t('deadlines.overdueBy', { days: -r.daysLeft }) : t('deadlines.daysLeft', { days: r.daysLeft })}

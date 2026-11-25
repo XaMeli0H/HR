@@ -11,7 +11,7 @@ export async function Topbar({ user }: { user: User }) {
   const t = await getTranslations('nav');
   const { theme, scale } = await getPreferences();
   return (
-    <header className="bg-bg flex flex-wrap items-center justify-end gap-3 border-b px-4 py-2">
+    <header className="bg-bg flex max-w-full min-w-0 flex-wrap items-center justify-end gap-3 border-b px-4 py-2">
       <ThemeSwitcher initial={theme} />
       <ScaleSwitcher initial={scale} />
       <LocaleSwitcher />

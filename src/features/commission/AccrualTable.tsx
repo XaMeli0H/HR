@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Badge, Table, Td, Th } from '@/components/ui';
 import { formatPercent } from '@/features/placements/format';
+import { formatDate, formatPeriod } from '@/lib/dates';
 import { formatMoney, type Currency } from '@/lib/money';
 import { AccrualActions } from './AccrualActions';
 import type { AccrualListItem } from './service';
@@ -40,7 +41,7 @@ export function AccrualTable({ rows, baseCurrency, today, showCandidate }: Props
       <tbody>
         {rows.map((r) => (
           <tr key={r.id}>
-            <Td className="whitespace-nowrap">{r.period}</Td>
+            <Td className="whitespace-nowrap">{formatPeriod(r.period)}</Td>
             {showCandidate && (
               <Td className="font-medium">
                 <Link href={`/candidates/${r.candidateId}/work`} className="hover:text-accent">
@@ -62,7 +63,7 @@ export function AccrualTable({ rows, baseCurrency, today, showCandidate }: Props
             <Td>
               <Badge tone={r.status === 'received' ? 'success' : 'warning'}>{t(`statuses.${r.status}`)}</Badge>
             </Td>
-            <Td className="text-muted whitespace-nowrap">{r.receivedAt ?? t('notSet')}</Td>
+            <Td className="text-muted whitespace-nowrap">{r.receivedAt ? formatDate(r.receivedAt) : t('notSet')}</Td>
             <Td actions>
               <AccrualActions accrual={r} today={today} />
             </Td>

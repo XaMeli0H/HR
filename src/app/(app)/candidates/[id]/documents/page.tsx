@@ -8,7 +8,7 @@ import { DocumentFormButton } from '@/features/documents/DocumentFormButton';
 import { listDocuments } from '@/features/documents/service';
 import { documentStatus, type DocumentStatus } from '@/features/documents/status';
 import { requireUser } from '@/lib/auth';
-import { today } from '@/lib/dates';
+import { formatDate, today } from '@/lib/dates';
 
 const STATUS_TONES = { ok: 'success', expiring: 'warning', expired: 'danger' } as const;
 
@@ -67,8 +67,8 @@ export default async function CandidateDocumentsPage({ params }: PageProps<'/can
                     {d.fileName}
                   </a>
                 </Td>
-                <Td className="text-muted whitespace-nowrap">{d.issuedAt ?? '—'}</Td>
-                <Td className="text-muted whitespace-nowrap">{d.expiresAt ?? '—'}</Td>
+                <Td className="text-muted whitespace-nowrap">{d.issuedAt ? formatDate(d.issuedAt) : '—'}</Td>
+                <Td className="text-muted whitespace-nowrap">{d.expiresAt ? formatDate(d.expiresAt) : '—'}</Td>
                 <Td>{status(documentStatus(d.expiresAt, todayDate))}</Td>
                 <Td className="text-muted text-right whitespace-nowrap">{size(d.sizeBytes)}</Td>
                 <Td className="text-muted">{d.uploadedByName}</Td>

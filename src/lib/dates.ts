@@ -61,3 +61,45 @@ export function addMonths(period: string, n: number): string {
 export function comparePeriods(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
+
+/* Display formats: the same on every interface language. Display only; stored values are unchanged. */
+
+/** `2026-11-05` → `05.11.2026`; anything else is returned unchanged. */
+export function formatDate(date: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : date;
+}
+
+/** `2026-11` → `11.2026`; anything else is returned unchanged. */
+export function formatPeriod(period: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(period);
+  return m ? `${m[2]}.${m[1]}` : period;
+}
+
+const PARTS_FORMAT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: APP_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+function partsOf(ms: number): Record<string, string> {
+  const parts: Record<string, string> = {};
+  for (const p of PARTS_FORMAT.formatToParts(new Date(ms))) parts[p.type] = p.value;
+  return parts;
+}
+
+/** A timestamp as `25.11.2026` in APP_TIME_ZONE. */
+export function formatDay(ms: number): string {
+  const p = partsOf(ms);
+  return `${p.day}.${p.month}.${p.year}`;
+}
+
+/** A timestamp as `25.11.2026 14:30` (24-hour) in APP_TIME_ZONE. */
+export function formatDateTime(ms: number): string {
+  const p = partsOf(ms);
+  return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
+}

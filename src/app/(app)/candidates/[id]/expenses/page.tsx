@@ -10,7 +10,7 @@ import { ReimbursementFormButton } from '@/features/expenses/ReimbursementFormBu
 import { expenseTotals, listExpenses } from '@/features/expenses/service';
 import { getBaseCurrency } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
-import { today } from '@/lib/dates';
+import { formatDate, today } from '@/lib/dates';
 import { formatMoney, type Currency } from '@/lib/money';
 
 export default async function CandidateExpensesPage({ params }: PageProps<'/candidates/[id]/expenses'>) {
@@ -35,7 +35,7 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
   );
   const labelOf = (e: (typeof expenses)[number]) =>
     t('expenses.expenseLabel', {
-      date: e.date,
+      date: formatDate(e.date),
       category: t(`expenses.categories.${e.category}`),
       amount: money(e.amountMinor, e.currency),
     });
@@ -69,7 +69,7 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
             <tbody>
               {expenses.map((e) => (
                 <tr key={e.id}>
-                  <Td className="text-muted whitespace-nowrap">{e.date}</Td>
+                  <Td className="text-muted whitespace-nowrap">{formatDate(e.date)}</Td>
                   <Td>{t(`expenses.categories.${e.category}`)}</Td>
                   <Td className="text-muted">{e.stage ? t(`stages.${e.stage}`) : t('expenses.noStage')}</Td>
                   {amountCell(e)}
@@ -144,7 +144,7 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
             <tbody>
               {reimbursements.map((r) => (
                 <tr key={r.id}>
-                  <Td className="text-muted whitespace-nowrap">{r.date}</Td>
+                  <Td className="text-muted whitespace-nowrap">{formatDate(r.date)}</Td>
                   <Td>{t(`expenses.payers.${r.payer}`)}</Td>
                   {amountCell(r)}
                   <Td className="text-muted">

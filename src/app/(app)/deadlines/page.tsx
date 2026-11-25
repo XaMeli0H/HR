@@ -13,7 +13,7 @@ import { ALL_HORIZON, deadlineFilterSchema } from '@/features/deadlines/schema';
 import { listDoneDeadlines } from '@/features/deadlines/service';
 import { listActiveUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
-import { today } from '@/lib/dates';
+import { formatDate, today } from '@/lib/dates';
 
 export async function generateMetadata() {
   const t = await getTranslations('deadlines');
@@ -65,7 +65,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
             <tbody>
               {done.map((d) => (
                 <tr key={d.id}>
-                  <Td className="text-muted whitespace-nowrap">{d.dueDate}</Td>
+                  <Td className="text-muted whitespace-nowrap">{formatDate(d.dueDate)}</Td>
                   <Td className="text-muted">{d.title}</Td>
                   <Td className="text-muted">
                     {d.candidateId === null ? (

@@ -5,6 +5,7 @@ import { Card, EmptyState, Table, Td, Th } from '@/components/ui';
 import { formatPercent } from '@/features/placements/format';
 import type { PlacementListItem } from '@/features/placements/service';
 import { PlacementStatusBadge } from '@/features/placements/StatusBadge';
+import { formatDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 
 /** The candidates placed on a vacancy, newest placement first. */
@@ -38,7 +39,7 @@ export function PlacedCandidates({ placements }: { placements: PlacementListItem
                 <Td>
                   <PlacementStatusBadge status={p.status} />
                 </Td>
-                <Td className="text-muted whitespace-nowrap">{p.startDate ?? tp('notSet')}</Td>
+                <Td className="text-muted whitespace-nowrap">{p.startDate ? formatDate(p.startDate) : tp('notSet')}</Td>
                 <Td className="text-right whitespace-nowrap">{formatMoney(p.salaryMinor, p.currency, locale)}</Td>
                 <Td className="text-right whitespace-nowrap">{formatPercent(p.commissionBps, locale)}</Td>
               </tr>
