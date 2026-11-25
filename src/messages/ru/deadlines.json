@@ -1,1 +1,43 @@
-{}
+{
+  "title": "Сроки",
+  "summary": "Напоминаний: {count}",
+  "empty": "Нет сроков в выбранном периоде",
+  "emptyCandidate": "У кандидата нет ближайших сроков",
+  "doneTitle": "Выполненные",
+  "add": "Добавить срок",
+  "done": "Выполнено",
+  "reopen": "Вернуть",
+  "delete": "Удалить",
+  "deleteConfirm": "Удалить срок?",
+  "noAssignee": "Не назначен",
+  "noCandidate": "Без кандидата",
+  "passportExpires": "Истекает паспорт",
+  "documentExpires": "Истекает документ: {type}",
+  "daysLeft": "{days, plural, =0 {сегодня} one {остался # день} few {осталось # дня} many {осталось # дней} other {осталось # дня}}",
+  "overdueBy": "{days, plural, one {просрочено на # день} few {просрочено на # дня} many {просрочено на # дней} other {просрочено на # дня}}",
+  "fields": {
+    "title": "Что сделать",
+    "dueDate": "Срок",
+    "candidate": "Кандидат",
+    "assignee": "Ответственный",
+    "notes": "Заметка",
+    "source": "Источник"
+  },
+  "sources": {
+    "manual": "Срок",
+    "document": "Документ",
+    "passport": "Паспорт"
+  },
+  "filters": {
+    "horizon": "Горизонт",
+    "within": "Ближайшие {days} дн.",
+    "anySource": "Все источники",
+    "apply": "Показать"
+  },
+  "errors": {
+    "notFound": "Срок не найден",
+    "titleRequired": "Укажите, что нужно сделать",
+    "dateInvalid": "Укажите дату",
+    "userNotFound": "Сотрудник не найден"
+  }
+}

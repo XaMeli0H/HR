@@ -18,5 +18,6 @@
   },
   "scale": "Scară",
   "language": "Limbă",
-  "signOut": "Ieșire"
+  "signOut": "Ieșire",
+  "overdue": "Termene depășite: {count}"
 }

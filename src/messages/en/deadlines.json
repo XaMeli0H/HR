@@ -1,1 +1,43 @@
-{}
+{
+  "title": "Deadlines",
+  "summary": "Reminders: {count}",
+  "empty": "No deadlines in the chosen period",
+  "emptyCandidate": "This candidate has no upcoming deadlines",
+  "doneTitle": "Completed",
+  "add": "Add deadline",
+  "done": "Done",
+  "reopen": "Reopen",
+  "delete": "Delete",
+  "deleteConfirm": "Delete this deadline?",
+  "noAssignee": "Unassigned",
+  "noCandidate": "No candidate",
+  "passportExpires": "Passport expires",
+  "documentExpires": "Document expires: {type}",
+  "daysLeft": "{days, plural, =0 {today} one {# day left} other {# days left}}",
+  "overdueBy": "{days, plural, one {overdue by # day} other {overdue by # days}}",
+  "fields": {
+    "title": "To do",
+    "dueDate": "Due date",
+    "candidate": "Candidate",
+    "assignee": "Assignee",
+    "notes": "Notes",
+    "source": "Source"
+  },
+  "sources": {
+    "manual": "Deadline",
+    "document": "Document",
+    "passport": "Passport"
+  },
+  "filters": {
+    "horizon": "Horizon",
+    "within": "Next {days} days",
+    "anySource": "All sources",
+    "apply": "Show"
+  },
+  "errors": {
+    "notFound": "Deadline not found",
+    "titleRequired": "Enter what needs to be done",
+    "dateInvalid": "Enter a date",
+    "userNotFound": "User not found"
+  }
+}

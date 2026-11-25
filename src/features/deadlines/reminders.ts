@@ -1,0 +1,131 @@
+import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import type { Db } from '@/db';
+import type { DocumentType } from '@/db/enums';
+import { candidates, deadlines, documents } from '@/db/schema';
+import { daysBetween } from '@/lib/dates';
+
+export type ReminderSource = 'manual' | 'document' | 'passport';
+export const REMINDER_SOURCES: readonly ReminderSource[] = ['manual', 'document', 'passport'];
+
+export type Reminder = {
+  source: ReminderSource;
+  /** Deadline id, document id or candidate id, by source. */
+  id: number;
+  candidateId: number | null;
+  candidateName: string | null;
+  /** Manual: the deadline title; document: the document's own title or ''; passport: ''. */
+  title: string;
+  /** Only for documents: the UI renders the localized type label. */
+  documentType?: DocumentType;
+  dueDate: string;
+  /** Negative when overdue; due today is 0. */
+  daysLeft: number;
+  overdue: boolean;
+};
+
+export type ReminderFilter = { today: string; horizonDays: number; candidateId?: number };
+
+const SOURCE_ORDER: Record<ReminderSource, number> = { manual: 0, document: 1, passport: 2 };
+
+/**
+ * Derived, never stored: open manual deadlines, document expiries and passport
+ * expiries, in one list by due date. Candidate-bound items belong only to
+ * `active` candidates; a deadline without a candidate is always eligible.
+ * Only the latest expiry per (candidate, document type) counts, and a passport
+ * document with an expiry replaces the candidate's own passport date. Items
+ * past the horizon are dropped, overdue ones never.
+ * Separate simple queries combined here: the data is small, and it avoids
+ * correlated subqueries that would lose their table qualifier.
+ */
+export async function listReminders(db: Db, filter: ReminderFilter): Promise<Reminder[]> {
+  const { today, horizonDays, candidateId } = filter;
+  const active = new Map(
+    (
+      await db
+        .select({
+          id: candidates.id,
+          firstName: candidates.firstName,
+          lastName: candidates.lastName,
+          passportExpiry: candidates.passportExpiry,
+        })
+        .from(candidates)
+        .where(and(eq(candidates.status, 'active'), candidateId ? eq(candidates.id, candidateId) : undefined))
+    ).map((c) => [c.id, c]),
+  );
+  const nameOf = (id: number | null) => {
+    const c = id === null ? undefined : active.get(id);
+    return c ? `${c.firstName} ${c.lastName}` : null;
+  };
+
+  const all: Reminder[] = [];
+  const add = (r: Omit<Reminder, 'daysLeft' | 'overdue'>) => {
+    const daysLeft = daysBetween(today, r.dueDate);
+    if (daysLeft <= horizonDays) all.push({ ...r, daysLeft, overdue: daysLeft < 0 });
+  };
+
+  const manual = await db
+    .select()
+    .from(deadlines)
+    .where(and(isNull(deadlines.doneAt), candidateId ? eq(deadlines.candidateId, candidateId) : undefined))
+    .orderBy(asc(deadlines.id));
+  for (const d of manual) {
+    if (d.candidateId !== null && !active.has(d.candidateId)) continue;
+    add({
+      source: 'manual',
+      id: d.id,
+      candidateId: d.candidateId,
+      candidateName: nameOf(d.candidateId),
+      title: d.title,
+      dueDate: d.dueDate,
+    });
+  }
+
+  const docs = await db
+    .select()
+    .from(documents)
+    .where(and(isNotNull(documents.expiresAt), candidateId ? eq(documents.candidateId, candidateId) : undefined))
+    .orderBy(asc(documents.id));
+  const latest = new Map<string, (typeof docs)[number]>();
+  const passportWithExpiry = new Set<number>();
+  for (const doc of docs) {
+    if (!active.has(doc.candidateId)) continue;
+    if (doc.type === 'passport') passportWithExpiry.add(doc.candidateId);
+    const key = `${doc.candidateId}:${doc.type}`;
+    const seen = latest.get(key);
+    // Later expiry wins; on equal dates the newer document (higher id, scanned last) wins.
+    if (!seen || doc.expiresAt! >= seen.expiresAt!) latest.set(key, doc);
+  }
+  for (const doc of latest.values()) {
+    add({
+      source: 'document',
+      id: doc.id,
+      candidateId: doc.candidateId,
+      candidateName: nameOf(doc.candidateId),
+      title: doc.title ?? '',
+      documentType: doc.type,
+      dueDate: doc.expiresAt!,
+    });
+  }
+
+  for (const c of active.values()) {
+    if (!c.passportExpiry || passportWithExpiry.has(c.id)) continue;
+    add({
+      source: 'passport',
+      id: c.id,
+      candidateId: c.id,
+      candidateName: nameOf(c.id),
+      title: '',
+      dueDate: c.passportExpiry,
+    });
+  }
+
+  return all.sort(
+    (a, b) =>
+      a.dueDate.localeCompare(b.dueDate) || SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source] || a.id - b.id,
+  );
+}
+
+/** How many reminders are overdue on `today`. */
+export async function countOverdue(db: Db, today: string): Promise<number> {
+  return (await listReminders(db, { today, horizonDays: -1 })).length;
+}

@@ -10,7 +10,8 @@ function isActive(pathname: string, href: string) {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function Sidebar() {
+/** `overdueCount` is shown as a badge on the deadlines item; nothing when 0. */
+export function Sidebar({ overdueCount = 0 }: { overdueCount?: number }) {
   const pathname = usePathname();
   const t = useTranslations('nav');
   return (
@@ -29,6 +30,14 @@ export function Sidebar() {
           >
             <Icon className="size-4 shrink-0" aria-hidden />
             {t(key)}
+            {href === '/deadlines' && overdueCount > 0 && (
+              <span
+                className="bg-danger ml-auto rounded-full px-1.5 text-xs font-medium text-white"
+                aria-label={t('overdue', { count: overdueCount })}
+              >
+                {overdueCount}
+              </span>
+            )}
           </Link>
         );
       })}

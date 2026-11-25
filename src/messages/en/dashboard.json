@@ -1,3 +1,21 @@
 {
-  "title": "Dashboard"
+  "title": "Dashboard",
+  "stages": {
+    "title": "Candidates by stage"
+  },
+  "expenses": {
+    "title": "Expenses for {month}",
+    "open": "All expenses"
+  },
+  "commission": {
+    "title": "Commission for {month}",
+    "accrued": "Accrued",
+    "received": "Received",
+    "open": "Open commission"
+  },
+  "reminders": {
+    "title": "Upcoming deadlines",
+    "all": "All deadlines",
+    "empty": "No upcoming deadlines"
+  }
 }

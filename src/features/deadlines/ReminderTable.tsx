@@ -1,0 +1,95 @@
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { Badge, Table, Td, Th } from '@/components/ui';
+import { cn } from '@/lib/cn';
+import { DeadlineRowActions } from './DeadlineRowActions';
+import type { Reminder } from './reminders';
+
+/** A reminder is "soon" when this many days or fewer are left. */
+export const SOON_DAYS = 7;
+
+type Props = {
+  reminders: Reminder[];
+  /** Column with the candidate's name (hidden on the card tab). */
+  showCandidate?: boolean;
+  /** Done / delete buttons for manual rows. */
+  actions?: boolean;
+};
+
+/** Reminders as a table; overdue rows use the danger tone, those within 7 days the warning tone. */
+export function ReminderTable({ reminders, showCandidate = true, actions = true }: Props) {
+  const t = useTranslations();
+
+  const titleOf = (r: Reminder) => {
+    if (r.source === 'manual') return r.title;
+    if (r.source === 'passport') return t('deadlines.passportExpires');
+    const type = t(`documents.types.${r.documentType}`);
+    return r.title ? `${t('deadlines.documentExpires', { type })}: ${r.title}` : t('deadlines.documentExpires', { type });
+  };
+  const hrefOf = (r: Reminder) =>
+    r.source === 'document'
+      ? `/candidates/${r.candidateId}/documents`
+      : r.source === 'passport'
+        ? `/candidates/${r.candidateId}/edit`
+        : null;
+
+  return (
+    <Table>
+      <thead>
+        <tr>
+          <Th>{t('deadlines.fields.dueDate')}</Th>
+          <Th>{t('deadlines.fields.title')}</Th>
+          {showCandidate && <Th>{t('deadlines.fields.candidate')}</Th>}
+          <Th>{t('deadlines.fields.source')}</Th>
+          {actions && <Th />}
+        </tr>
+      </thead>
+      <tbody>
+        {reminders.map((r) => {
+          const tone = r.overdue ? 'danger' : r.daysLeft <= SOON_DAYS ? 'warning' : null;
+          const href = hrefOf(r);
+          return (
+            <tr key={`${r.source}-${r.id}`} className={cn(tone === 'danger' && 'bg-danger-soft', tone === 'warning' && 'bg-warning-soft')}>
+              <Td className="whitespace-nowrap">
+                <span className={cn('block', tone === 'danger' && 'text-danger font-medium', tone === 'warning' && 'text-warning font-medium')}>
+                  {r.dueDate}
+                </span>
+                <span className="text-muted block text-xs">
+                  {r.overdue ? t('deadlines.overdueBy', { days: -r.daysLeft }) : t('deadlines.daysLeft', { days: r.daysLeft })}
+                </span>
+              </Td>
+              <Td className="font-medium">
+                {href ? (
+                  <Link href={href} className="hover:text-accent">
+                    {titleOf(r)}
+                  </Link>
+                ) : (
+                  titleOf(r)
+                )}
+              </Td>
+              {showCandidate && (
+                <Td>
+                  {r.candidateId !== null ? (
+                    <Link href={`/candidates/${r.candidateId}`} className="hover:text-accent">
+                      {r.candidateName}
+                    </Link>
+                  ) : (
+                    <span className="text-muted">{t('deadlines.noCandidate')}</span>
+                  )}
+                </Td>
+              )}
+              <Td>
+                <Badge tone={r.source === 'manual' ? 'neutral' : 'accent'}>{t(`deadlines.sources.${r.source}`)}</Badge>
+              </Td>
+              {actions && (
+                <Td>
+                  <div className="flex justify-end">{r.source === 'manual' && <DeadlineRowActions id={r.id} />}</div>
+                </Td>
+              )}
+            </tr>
+          );
+        })}
+      </tbody>
+    </Table>
+  );
+}

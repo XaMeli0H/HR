@@ -1,3 +1,21 @@
 {
-  "title": "Pagina principală"
+  "title": "Pagina principală",
+  "stages": {
+    "title": "Candidați pe etape"
+  },
+  "expenses": {
+    "title": "Cheltuieli în luna {month}",
+    "open": "Toate cheltuielile"
+  },
+  "commission": {
+    "title": "Comision pentru luna {month}",
+    "accrued": "Calculat",
+    "received": "Încasat",
+    "open": "Deschide comisionul"
+  },
+  "reminders": {
+    "title": "Termene apropiate",
+    "all": "Toate termenele",
+    "empty": "Nu există termene apropiate"
+  }
 }

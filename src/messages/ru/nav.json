@@ -18,5 +18,6 @@
   },
   "scale": "Масштаб",
   "language": "Язык",
-  "signOut": "Выйти"
+  "signOut": "Выйти",
+  "overdue": "Просрочено сроков: {count}"
 }

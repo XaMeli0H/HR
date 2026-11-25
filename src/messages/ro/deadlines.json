@@ -1,1 +1,43 @@
-{}
+{
+  "title": "Termene",
+  "summary": "Mementouri: {count}",
+  "empty": "Niciun termen în perioada aleasă",
+  "emptyCandidate": "Candidatul nu are termene apropiate",
+  "doneTitle": "Finalizate",
+  "add": "Adaugă termen",
+  "done": "Gata",
+  "reopen": "Redeschide",
+  "delete": "Șterge",
+  "deleteConfirm": "Ștergeți termenul?",
+  "noAssignee": "Neatribuit",
+  "noCandidate": "Fără candidat",
+  "passportExpires": "Pașaportul expiră",
+  "documentExpires": "Documentul expiră: {type}",
+  "daysLeft": "{days, plural, =0 {astăzi} one {a rămas # zi} few {au rămas # zile} other {au rămas # de zile}}",
+  "overdueBy": "{days, plural, one {întârziat cu # zi} few {întârziat cu # zile} other {întârziat cu # de zile}}",
+  "fields": {
+    "title": "De făcut",
+    "dueDate": "Termen",
+    "candidate": "Candidat",
+    "assignee": "Responsabil",
+    "notes": "Notă",
+    "source": "Sursă"
+  },
+  "sources": {
+    "manual": "Termen",
+    "document": "Document",
+    "passport": "Pașaport"
+  },
+  "filters": {
+    "horizon": "Orizont",
+    "within": "Următoarele {days} zile",
+    "anySource": "Toate sursele",
+    "apply": "Afișează"
+  },
+  "errors": {
+    "notFound": "Termenul nu a fost găsit",
+    "titleRequired": "Indicați ce trebuie făcut",
+    "dateInvalid": "Indicați data",
+    "userNotFound": "Angajatul nu a fost găsit"
+  }
+}
