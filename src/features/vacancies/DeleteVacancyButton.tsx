@@ -1,7 +1,6 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ConfirmButton, FormError } from '@/components/ui';
@@ -10,13 +9,12 @@ import { deleteVacancyAction } from './actions';
 /** Deletes after confirmation and returns to the list; shows the refusal otherwise. */
 export function DeleteVacancyButton({ id, title }: { id: number; title: string }) {
   const t = useTranslations();
-  const router = useRouter();
   const [error, setError] = useState<string>();
 
   async function remove() {
     const result = await deleteVacancyAction({ id });
-    if (result.ok) router.push('/vacancies');
-    else setError(t(result.error));
+    // On success the action redirects from the server.
+    if (!result.ok) setError(t(result.error));
   }
 
   return (

@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { count, desc, eq } from 'drizzle-orm';
 import type { Db } from '@/db';
 import { employers, vacancies } from '@/db/schema';
 import { AppError } from '@/lib/action';
@@ -52,11 +52,10 @@ function matches(employer: Employer, q: string): boolean {
  */
 export async function listEmployers(db: Db, filter: { q?: string } = {}): Promise<EmployerListItem[]> {
   const rows = await db
-    .select({
-      employer: employers,
-      vacancyCount: sql<number>`(select count(*) from ${vacancies} where ${vacancies.employerId} = ${employers.id})`,
-    })
+    .select({ employer: employers, vacancyCount: count(vacancies.id) })
     .from(employers)
+    .leftJoin(vacancies, eq(vacancies.employerId, employers.id))
+    .groupBy(employers.id)
     .orderBy(desc(employers.createdAt), desc(employers.id));
 
   const q = filter.q?.trim().toLocaleLowerCase();

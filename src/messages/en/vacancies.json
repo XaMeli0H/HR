@@ -49,6 +49,7 @@
   "notSet": "—",
   "errors": {
     "notFound": "Vacancy not found",
+    "employerLocked": "The employer cannot be changed: candidates are already placed on this vacancy.",
     "employerNotFound": "Employer not found",
     "hasPlacements": "This vacancy cannot be deleted: candidates are placed on it. Close the vacancy instead.",
     "salaryInvalid": "Enter an amount, for example 1200 or 1200.50",

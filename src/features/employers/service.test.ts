@@ -50,6 +50,18 @@ describe('listEmployers', () => {
   });
 });
 
+describe('listEmployers vacancyCount', () => {
+  it('counts vacancies per employer, including zero', async () => {
+    const a = await createEmployer(db, { name: 'A' });
+    const b = await createEmployer(db, { name: 'B' });
+    const c = await createEmployer(db, { name: 'C' });
+    await createVacancy(db, { employerId: b.id, title: 'x' });
+    await createVacancy(db, { employerId: b.id, title: 'y', status: 'closed' });
+    const counts = Object.fromEntries((await listEmployers(db)).map((e) => [e.id, e.vacancyCount]));
+    expect(counts).toEqual({ [a.id]: 0, [b.id]: 2, [c.id]: 0 });
+  });
+});
+
 describe('deleteEmployer', () => {
   it('deletes an employer without vacancies', async () => {
     const { id } = await createEmployer(db, { name: 'A' });

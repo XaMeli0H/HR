@@ -34,6 +34,6 @@
   "notSet": "—",
   "errors": {
     "notFound": "Angajatorul nu a fost găsit",
-    "hasVacancies": "Angajatorul nu poate fi șters: are posturi vacante. Ștergeți-le sau închideți-le mai întâi."
+    "hasVacancies": "Angajatorul nu poate fi șters: are posturi vacante. Ștergeți-le mai întâi."
   }
 }

@@ -55,6 +55,26 @@ describe('updateVacancy', () => {
     expect(await getVacancy(db, id)).toMatchObject({ title: 'B', status: 'closed' });
   });
 
+  it('refuses moving a vacancy with placements to another employer', async () => {
+    const user = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
+    const candidate = await createCandidate(db, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN' }, user.id);
+    const other = (await createEmployer(db, { name: 'Build SRL' })).id;
+    const { id } = await createVacancy(db, { employerId, title: 'A' });
+    await db.insert(placements).values({
+      candidateId: candidate.id,
+      vacancyId: id,
+      salaryMinor: 100000,
+      currency: 'MDL',
+      commissionBps: 1000,
+      agreedAt: '2026-01-10',
+    });
+    await expect(updateVacancy(db, id, { employerId: other, title: 'A' })).rejects.toThrow(
+      new AppError('vacancies.errors.employerLocked', 'employerId'),
+    );
+    await updateVacancy(db, id, { employerId, title: 'Renamed' });
+    expect(await getVacancy(db, id)).toMatchObject({ employerId, title: 'Renamed' });
+  });
+
   it('refuses an unknown vacancy', async () => {
     await expect(updateVacancy(db, 999, { employerId, title: 'x' })).rejects.toThrow(
       new AppError('vacancies.errors.notFound'),

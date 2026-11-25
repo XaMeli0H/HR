@@ -53,6 +53,11 @@ export async function createVacancy(db: Db, input: VacancyInput): Promise<Vacanc
 
 export async function updateVacancy(db: Db, id: number, input: VacancyInput): Promise<Vacancy> {
   await requireEmployer(db, input.employerId);
+  const [current] = await db.select({ employerId: vacancies.employerId }).from(vacancies).where(eq(vacancies.id, id));
+  if (current && current.employerId !== input.employerId) {
+    const [placement] = await db.select({ id: placements.id }).from(placements).where(eq(placements.vacancyId, id)).limit(1);
+    if (placement) throw new AppError('vacancies.errors.employerLocked', 'employerId');
+  }
   const [vacancy] = await db.update(vacancies).set(toRow(input)).where(eq(vacancies.id, id)).returning();
   return vacancy ?? notFound();
 }

@@ -49,6 +49,7 @@
   "notSet": "—",
   "errors": {
     "notFound": "Postul vacant nu a fost găsit",
+    "employerLocked": "Angajatorul nu poate fi schimbat: pe post sunt deja angajați candidați.",
     "employerNotFound": "Angajatorul nu a fost găsit",
     "hasPlacements": "Postul nu poate fi șters: pe el sunt angajați candidați. Închideți postul în loc să îl ștergeți.",
     "salaryInvalid": "Introduceți o sumă, de exemplu 1200 sau 1200,50",
