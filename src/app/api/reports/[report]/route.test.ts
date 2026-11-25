@@ -1,6 +1,7 @@
 import { createTranslator } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '@/db';
+import { createEmployer } from '@/features/employers/service';
 import { createCandidate } from '@/features/candidates/service';
 import { addExpense } from '@/features/expenses/service';
 import { createUser } from '@/features/settings/service';
@@ -66,15 +67,29 @@ describe('GET /api/reports/[report]', () => {
     expect(body.startsWith('﻿Кандидат;Расходы;Возвращено;Начислено;Получено;Баланс\r\n')).toBe(true);
     // the formula-looking name is guarded; money is a plain decimal with a dot
     expect(body.indexOf('Ravi Kumar')).toBeLessThan(body.indexOf("'=Evil Name")); // worst balance first
-    expect(body).toContain("\r\n'=Evil Name;8855.00;0.00;0.00;0.00;-8855.00\r\n");
-    expect(body).toContain('\r\nRavi Kumar;11755.00;0.00;0.00;0.00;-11755.00\r\n');
-    expect(body.endsWith('\r\nИтого;20610.00;0.00;0.00;0.00;-20610.00\r\n')).toBe(true);
+    expect(body).toContain('\r\n\'=Evil Name;"8855,00";"0,00";"0,00";"0,00";"-8855,00"\r\n');
+    expect(body).toContain('\r\nRavi Kumar;"11755,00";"0,00";"0,00";"0,00";"-11755,00"\r\n');
+    expect(body.endsWith('\r\nИтого;"20610,00";"0,00";"0,00";"0,00";"-20610,00"\r\n')).toBe(true);
   });
 
   it('keeps the period filter for the expenses CSV', async () => {
     const body = await textOf(await get('expenses', '?from=2026-05-01&to=2026-05-31'));
-    expect(body).toContain('Виза;8855.00');
+    expect(body).toContain('Виза;"8855,00"');
     expect(body).not.toContain('Перелёт');
-    expect(body.endsWith('Итого;;8855.00\r\n')).toBe(true);
+    expect(body.endsWith('Итого;;"8855,00"\r\n')).toBe(true);
+  });
+
+  it('serves the funnel CSV with the by-status totals', async () => {
+    const body = await textOf(await get('funnel'));
+    expect(body).toContain('\r\nПоиск;2;2\r\n');
+    expect(body).toContain('\r\nИтого;2;\r\n');
+    expect(body.endsWith('\r\nВ работе;2;\r\nОтказ;0;\r\nОтказался сам;0;\r\n')).toBe(true);
+  });
+
+  it('guards a numeric-looking employer name and totals the employers CSV', async () => {
+    await createEmployer(db, { name: '-5' });
+    const body = await textOf(await get('employers'));
+    expect(body).toContain("\r\n'-5;0;0;\"0,00\";\"0,00\"\r\n");
+    expect(body.endsWith('\r\nИтого;0;0;"0,00";"0,00"\r\n')).toBe(true);
   });
 });

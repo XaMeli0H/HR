@@ -27,6 +27,11 @@ function sumMap<K extends string | number>(rows: { key: K; total: unknown }[]): 
   return new Map(rows.map((r) => [r.key, num(r.total)]));
 }
 
+/** Locale-independent name order (fixed collation), ties by id, so output does not depend on the server's ICU default. */
+function byName<K extends string>(a: { name: string } & Record<K, number>, b: { name: string } & Record<K, number>, id: K) {
+  return a.name.localeCompare(b.name, 'ru') || a[id] - b[id];
+}
+
 export type DateRange = { from?: string; to?: string };
 
 /** Accrual rows of the commission period: accrued counts every row, received only the received ones. */
@@ -36,7 +41,11 @@ const accruedSum = sql<number>`coalesce(sum(${commissionAccruals.baseAmountMinor
 // Funnel
 
 export type FunnelRow = { stage: Stage; active: number; reached: number };
-export type FunnelReport = { stages: FunnelRow[]; byStatus: Record<CandidateStatus, number> };
+export type FunnelReport = {
+  stages: FunnelRow[];
+  byStatus: Record<CandidateStatus, number>;
+  totals: { active: number };
+};
 
 export async function funnelReport(db: Db): Promise<FunnelReport> {
   const active = await db
@@ -56,8 +65,10 @@ export async function funnelReport(db: Db): Promise<FunnelReport> {
   const activeBy = sumMap(active);
   const reachedBy = sumMap(reached);
   const statusBy = sumMap(statuses);
+  const rows = STAGES.map((stage) => ({ stage, active: activeBy.get(stage) ?? 0, reached: reachedBy.get(stage) ?? 0 }));
   return {
-    stages: STAGES.map((stage) => ({ stage, active: activeBy.get(stage) ?? 0, reached: reachedBy.get(stage) ?? 0 })),
+    stages: rows,
+    totals: { active: rows.reduce((sum, r) => sum + r.active, 0) },
     byStatus: Object.fromEntries(CANDIDATE_STATUSES.map((s) => [s, statusBy.get(s) ?? 0])) as Record<
       CandidateStatus,
       number
@@ -104,7 +115,7 @@ export async function expensesReport(db: Db, { from, to }: DateRange): Promise<E
   }));
   const byCandidate = perCandidate
     .map((r) => ({ candidateId: r.candidateId, name: `${r.firstName} ${r.lastName}`, baseMinor: num(r.total) }))
-    .sort((a, b) => b.baseMinor - a.baseMinor || a.name.localeCompare(b.name));
+    .sort((a, b) => b.baseMinor - a.baseMinor || byName(a, b, 'candidateId'));
   return { totalBaseMinor: byCategory.reduce((sum, r) => sum + r.baseMinor, 0), byCategory, byCandidate };
 }
 
@@ -197,7 +208,7 @@ export async function paybackReport(db: Db): Promise<PaybackReport> {
         balanceMinor: receivedBaseMinor + reimbursedBaseMinor - expensesBaseMinor,
       };
     })
-    .sort((a, b) => a.balanceMinor - b.balanceMinor || a.name.localeCompare(b.name));
+    .sort((a, b) => a.balanceMinor - b.balanceMinor || byName(a, b, 'candidateId'));
 
   const totals: PaybackTotals = {
     expensesBaseMinor: 0,
@@ -227,7 +238,12 @@ export type EmployerReportRow = {
   receivedBaseMinor: number;
 };
 
-export async function employersReport(db: Db): Promise<EmployerReportRow[]> {
+export type EmployersReport = {
+  rows: EmployerReportRow[];
+  totals: Omit<EmployerReportRow, 'employerId' | 'name'>;
+};
+
+export async function employersReport(db: Db): Promise<EmployersReport> {
   const list = await db.select({ id: employers.id, name: employers.name }).from(employers);
   const open = sumMap(
     await db
@@ -252,7 +268,7 @@ export async function employersReport(db: Db): Promise<EmployerReportRow[]> {
     .groupBy(vacancies.employerId);
   const commissionBy = new Map(commission.map((c) => [c.employerId, c]));
 
-  return list
+  const rows = list
     .map((e) => ({
       employerId: e.id,
       name: e.name,
@@ -261,5 +277,15 @@ export async function employersReport(db: Db): Promise<EmployerReportRow[]> {
       accruedBaseMinor: num(commissionBy.get(e.id)?.accrued),
       receivedBaseMinor: num(commissionBy.get(e.id)?.received),
     }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => byName(a, b, 'employerId'));
+  const sum = (pick: (row: EmployerReportRow) => number) => rows.reduce((acc, row) => acc + pick(row), 0);
+  return {
+    rows,
+    totals: {
+      openVacancies: sum((r) => r.openVacancies),
+      workingPlacements: sum((r) => r.workingPlacements),
+      accruedBaseMinor: sum((r) => r.accruedBaseMinor),
+      receivedBaseMinor: sum((r) => r.receivedBaseMinor),
+    },
+  };
 }

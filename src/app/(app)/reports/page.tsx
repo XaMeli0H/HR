@@ -71,6 +71,6 @@ async function Report({
     case 'payback':
       return <PaybackTable report={await paybackReport(db)} baseCurrency={baseCurrency} />;
     case 'employers':
-      return <EmployersTable rows={await employersReport(db)} baseCurrency={baseCurrency} />;
+      return <EmployersTable report={await employersReport(db)} baseCurrency={baseCurrency} />;
   }
 }

@@ -1,5 +1,6 @@
 import type { Db } from '@/db';
-import { csvMoney, toCsv, type CsvCell } from './csv';
+import { CANDIDATE_STATUSES } from '@/db/enums';
+import { toCsv, type CsvCell } from './csv';
 import type { ReportId } from './filter';
 import {
   commissionReport,
@@ -13,19 +14,21 @@ import {
 /** Translator over the whole message tree: `t('reports.columns.name')`. */
 export type Translate = (key: string) => string;
 
-/** CSV text of one report: localized headers, money as plain decimals in the base currency. */
+/** CSV text of one report: localized headers, money as decimals with a comma in the base currency. */
 export async function reportCsv(db: Db, report: ReportId, range: DateRange, t: Translate): Promise<string> {
   const col = (key: string) => t(`reports.columns.${key}`);
   const total = t('reports.total');
 
   switch (report) {
     case 'funnel': {
-      const { stages } = await funnelReport(db);
+      const { stages, byStatus, totals } = await funnelReport(db);
       return toCsv(
         [col('stage'), col('active'), col('reached')],
         [
           ...stages.map((s): CsvCell[] => [t(`stages.${s.stage}`), s.active, s.reached]),
-          [total, stages.reduce((sum, s) => sum + s.active, 0), null],
+          [total, totals.active, null],
+          [t('reports.funnel.statusTotals'), null, null],
+          ...CANDIDATE_STATUSES.map((status): CsvCell[] => [t(`candidates.statuses.${status}`), byStatus[status], null]),
         ],
       );
     }
@@ -37,10 +40,10 @@ export async function reportCsv(db: Db, report: ReportId, range: DateRange, t: T
           ...r.byCategory.map((c): CsvCell[] => [
             t('reports.expenses.byCategory'),
             t(`expenses.categories.${c.category}`),
-            csvMoney(c.baseMinor),
+            { money: c.baseMinor },
           ]),
-          ...r.byCandidate.map((c): CsvCell[] => [t('reports.expenses.byCandidate'), c.name, csvMoney(c.baseMinor)]),
-          [total, null, csvMoney(r.totalBaseMinor)],
+          ...r.byCandidate.map((c): CsvCell[] => [t('reports.expenses.byCandidate'), c.name, { money: c.baseMinor }]),
+          [total, null, { money: r.totalBaseMinor }],
         ],
       );
     }
@@ -49,19 +52,19 @@ export async function reportCsv(db: Db, report: ReportId, range: DateRange, t: T
       return toCsv(
         [col('period'), col('accrued'), col('received')],
         [
-          ...r.rows.map((row): CsvCell[] => [row.period, csvMoney(row.accruedBaseMinor), csvMoney(row.receivedBaseMinor)]),
-          [total, csvMoney(r.totals.accruedBaseMinor), csvMoney(r.totals.receivedBaseMinor)],
+          ...r.rows.map((row): CsvCell[] => [row.period, { money: row.accruedBaseMinor }, { money: row.receivedBaseMinor }]),
+          [total, { money: r.totals.accruedBaseMinor }, { money: r.totals.receivedBaseMinor }],
         ],
       );
     }
     case 'payback': {
       const r = await paybackReport(db);
       const money = (x: { expensesBaseMinor: number; reimbursedBaseMinor: number; accruedBaseMinor: number; receivedBaseMinor: number; balanceMinor: number }): CsvCell[] => [
-        csvMoney(x.expensesBaseMinor),
-        csvMoney(x.reimbursedBaseMinor),
-        csvMoney(x.accruedBaseMinor),
-        csvMoney(x.receivedBaseMinor),
-        csvMoney(x.balanceMinor),
+        { money: x.expensesBaseMinor },
+        { money: x.reimbursedBaseMinor },
+        { money: x.accruedBaseMinor },
+        { money: x.receivedBaseMinor },
+        { money: x.balanceMinor },
       ];
       return toCsv(
         [col('candidate'), col('expenses'), col('reimbursed'), col('accrued'), col('received'), col('balance')],
@@ -69,8 +72,7 @@ export async function reportCsv(db: Db, report: ReportId, range: DateRange, t: T
       );
     }
     case 'employers': {
-      const rows = await employersReport(db);
-      const sum = (pick: (row: (typeof rows)[number]) => number) => rows.reduce((acc, row) => acc + pick(row), 0);
+      const { rows, totals } = await employersReport(db);
       return toCsv(
         [col('employer'), col('openVacancies'), col('workingPlacements'), col('accrued'), col('received')],
         [
@@ -78,15 +80,15 @@ export async function reportCsv(db: Db, report: ReportId, range: DateRange, t: T
             row.name,
             row.openVacancies,
             row.workingPlacements,
-            csvMoney(row.accruedBaseMinor),
-            csvMoney(row.receivedBaseMinor),
+            { money: row.accruedBaseMinor },
+            { money: row.receivedBaseMinor },
           ]),
           [
             total,
-            sum((r) => r.openVacancies),
-            sum((r) => r.workingPlacements),
-            csvMoney(sum((r) => r.accruedBaseMinor)),
-            csvMoney(sum((r) => r.receivedBaseMinor)),
+            totals.openVacancies,
+            totals.workingPlacements,
+            { money: totals.accruedBaseMinor },
+            { money: totals.receivedBaseMinor },
           ],
         ],
       );

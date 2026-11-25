@@ -4,7 +4,7 @@ import type { Currency } from '@/lib/money';
 import { formatMoney } from '@/lib/money';
 import type {
   CommissionReport,
-  EmployerReportRow,
+  EmployersReport,
   ExpensesReport,
   FunnelReport,
   PaybackReport,
@@ -27,7 +27,6 @@ function balanceTone(minor: number): string {
 
 export function FunnelTable({ report }: { report: FunnelReport }) {
   const t = useTranslations();
-  const totalActive = report.stages.reduce((sum, s) => sum + s.active, 0);
   return (
     <div className="grid gap-4">
       <Card>
@@ -51,7 +50,7 @@ export function FunnelTable({ report }: { report: FunnelReport }) {
             ))}
             <tr className={totalRow}>
               <Td>{t('reports.total')}</Td>
-              <Td className={num}>{totalActive}</Td>
+              <Td className={num}>{report.totals.active}</Td>
               <Td />
             </tr>
           </tbody>
@@ -192,11 +191,11 @@ export function PaybackTable({ report, baseCurrency }: { report: PaybackReport }
   );
 }
 
-export function EmployersTable({ rows, baseCurrency }: { rows: EmployerReportRow[] } & MoneyProps) {
+export function EmployersTable({ report, baseCurrency }: { report: EmployersReport } & MoneyProps) {
   const t = useTranslations();
   const money = useMoney(baseCurrency);
+  const { rows, totals } = report;
   if (rows.length === 0) return <Card><EmptyState title={t('reports.empty')} /></Card>;
-  const sum = (pick: (row: EmployerReportRow) => number) => rows.reduce((acc, row) => acc + pick(row), 0);
   const head = (key: string) => <Th className="text-right">{t(`reports.columns.${key}`)}</Th>;
   return (
     <Card>
@@ -222,10 +221,10 @@ export function EmployersTable({ rows, baseCurrency }: { rows: EmployerReportRow
           ))}
           <tr className={totalRow}>
             <Td>{t('reports.total')}</Td>
-            <Td className={num}>{sum((r) => r.openVacancies)}</Td>
-            <Td className={num}>{sum((r) => r.workingPlacements)}</Td>
-            <Td className={num}>{money(sum((r) => r.accruedBaseMinor))}</Td>
-            <Td className={num}>{money(sum((r) => r.receivedBaseMinor))}</Td>
+            <Td className={num}>{totals.openVacancies}</Td>
+            <Td className={num}>{totals.workingPlacements}</Td>
+            <Td className={num}>{money(totals.accruedBaseMinor)}</Td>
+            <Td className={num}>{money(totals.receivedBaseMinor)}</Td>
           </tr>
         </tbody>
       </Table>

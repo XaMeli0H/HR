@@ -115,6 +115,7 @@ describe('funnelReport', () => {
       commission: [0, 0],
     });
     expect(report.byStatus).toEqual({ active: 3, rejected: 1, withdrawn: 0 });
+    expect(report.totals).toEqual({ active: 3 });
   });
 });
 
@@ -222,10 +223,12 @@ describe('employersReport', () => {
     // Acme: v1 open (v2 closed); A working; accrued 300000, received 100000
     // Beta: v3 and v4 open; B only agreed (not working); accrued 100000, received 50000
     // Gamma: nothing
-    expect(report).toEqual([
+    expect(report.rows).toEqual([
       { employerId: id.acme, name: 'Acme', openVacancies: 1, workingPlacements: 1, accruedBaseMinor: 300_000, receivedBaseMinor: 100_000 },
       { employerId: id.beta, name: 'Beta', openVacancies: 2, workingPlacements: 0, accruedBaseMinor: 100_000, receivedBaseMinor: 50_000 },
       { employerId: id.gamma, name: 'Gamma', openVacancies: 0, workingPlacements: 0, accruedBaseMinor: 0, receivedBaseMinor: 0 },
     ]);
+    // 1 + 2 + 0 open, 1 + 0 + 0 working, 300000 + 100000 accrued, 100000 + 50000 received
+    expect(report.totals).toEqual({ openVacancies: 3, workingPlacements: 1, accruedBaseMinor: 400_000, receivedBaseMinor: 150_000 });
   });
 });
