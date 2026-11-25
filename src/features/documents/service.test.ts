@@ -162,4 +162,21 @@ describe('sanitizeFileName', () => {
     expect(Array.from(long)).toHaveLength(200);
     expect(long.endsWith('я.docx')).toBe(true);
   });
+
+  // Built from numbers so this file holds no raw invisible characters.
+  const unsafe = [
+    0x00, 0x09, 0x0a, 0x0d, 0x1f, 0x7f, 0x85, 0x9f, 0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e,
+    0x2066, 0x2067, 0x2068, 0x2069,
+  ];
+  it.each(unsafe.map((cp) => [`U+${cp.toString(16).toUpperCase().padStart(4, '0')}`, cp] as const))(
+    'strips %s from a file name',
+    (_label, cp) => {
+      expect(sanitizeFileName(`scan${String.fromCodePoint(cp)}.pdf`)).toBe('scan.pdf');
+    },
+  );
+
+  it('keeps characters just outside the stripped ranges', () => {
+    const name = `a${String.fromCodePoint(0x200d)}b${String.fromCodePoint(0x2070)}.pdf`;
+    expect(sanitizeFileName(name)).toBe(name);
+  });
 });

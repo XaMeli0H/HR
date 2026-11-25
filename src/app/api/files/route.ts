@@ -2,7 +2,7 @@ import { db } from '@/db';
 import { MAX_UPLOAD_BYTES } from '@/features/documents/files';
 import { uploadDocumentSchema } from '@/features/documents/schema';
 import { addDocument } from '@/features/documents/service';
-import { failure, parseInput, type ActionResult } from '@/lib/action';
+import { AppError, failure, parseInput, type ActionResult } from '@/lib/action';
 import { getCurrentUser } from '@/lib/auth';
 
 /** Room for multipart boundaries, part headers and the other form fields. */
@@ -12,8 +12,14 @@ function reply(result: ActionResult<{ id: number }>, status = 200) {
   return Response.json(result, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-/** Same-origin check, as Next.js does for server actions (CSRF). */
+/**
+ * CSRF guard. Browsers that send `Sec-Fetch-Site` must report a same-origin
+ * request (`none` is a user-initiated one); `Origin`, when present, must match
+ * the host, as Next.js checks for server actions.
+ */
 function isCrossSite(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site');
+  if (site !== null && site !== 'same-origin' && site !== 'none') return true;
   const origin = request.headers.get('origin');
   if (!origin) return false;
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? new URL(request.url).host;
@@ -62,6 +68,7 @@ export async function POST(request: Request) {
     );
     return reply({ ok: true, data: { id: doc.id } });
   } catch (error) {
-    return reply(failure(error), 400);
+    // `failure` turns an AppError into its key and logs anything else as `common.errors.unknown`.
+    return reply(failure(error), error instanceof AppError ? 400 : 500);
   }
 }

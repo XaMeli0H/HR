@@ -38,9 +38,18 @@ async function save(candidateId: number, fileName: string, bytes: Uint8Array): P
   }
   const storedPath = `${candidateId}/${randomUUID()}${safeExtension(fileName)}`;
   const full = resolveInside(storedPath);
-  await mkdir(/*turbopackIgnore: true*/ path.dirname(full), { recursive: true });
-  // `wx`: never overwrite, even in the (practically impossible) case of a UUID clash.
-  await writeFile(/*turbopackIgnore: true*/ full, bytes, { flag: 'wx' });
+  // Owner-only: these are passports and permits.
+  await mkdir(/*turbopackIgnore: true*/ path.dirname(full), { recursive: true, mode: 0o700 });
+  try {
+    // `wx`: never overwrite, even in the (practically impossible) case of a UUID clash.
+    await writeFile(/*turbopackIgnore: true*/ full, bytes, { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    // Drop a partly written file, but never a file that was already there.
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      await rm(/*turbopackIgnore: true*/ full, { force: true }).catch(() => {});
+    }
+    throw error;
+  }
   return { storedPath };
 }
 

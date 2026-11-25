@@ -30,6 +30,8 @@ export async function GET(_request: Request, { params }: RouteContext<'/api/file
       'Content-Disposition': contentDisposition(doc.fileName, isInline(doc.mimeType)),
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, no-store',
+      // Even if a stored file were ever rendered as a page, it gets no scripts and no origin.
+      'Content-Security-Policy': 'sandbox',
     },
   });
 }
@@ -38,9 +40,15 @@ function notFound() {
   return new Response('Not found', { status: 404 });
 }
 
-/** Only PDFs and raster images open in the browser; everything else downloads. */
+/**
+ * Types the browser may open in place. An explicit list, so a type added to the
+ * upload allow-list later (an SVG, say) downloads instead of rendering inline.
+ * HEIC stays an attachment: most browsers cannot show it.
+ */
+const INLINE_MIME_TYPES: ReadonlySet<string> = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+
 function isInline(mimeType: string): boolean {
-  return mimeType === 'application/pdf' || mimeType.startsWith('image/');
+  return INLINE_MIME_TYPES.has(mimeType);
 }
 
 /** RFC 6266 header with an ASCII fallback and an RFC 5987 `filename*` that keeps any Unicode name. */

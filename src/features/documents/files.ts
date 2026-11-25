@@ -36,8 +36,26 @@ export function mimeTypeFor(fileName: string): string | null {
 }
 
 const MAX_NAME_LENGTH = 200;
-// C0/C1 control characters, and bidi controls that can disguise an extension (`‮fdp.exe`).
-const UNSAFE_CHARS = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
+
+/**
+ * Code point ranges removed from display names: C0/C1 control characters and
+ * the bidi controls that can disguise an extension (U+202E before "fdp.exe"
+ * displays as "exe.pdf"). Kept as numbers on purpose: this file must never
+ * contain the raw invisible characters.
+ */
+export const UNSAFE_CODE_POINT_RANGES: ReadonlyArray<readonly [number, number]> = [
+  [0x0000, 0x001f], // C0 controls
+  [0x007f, 0x009f], // DEL and C1 controls
+  [0x061c, 0x061c], // ARABIC LETTER MARK
+  [0x200e, 0x200f], // LRM, RLM
+  [0x202a, 0x202e], // LRE, RLE, PDF, LRO, RLO
+  [0x2066, 0x2069], // LRI, RLI, FSI, PDI
+];
+
+function isUnsafe(char: string): boolean {
+  const cp = char.codePointAt(0)!;
+  return UNSAFE_CODE_POINT_RANGES.some(([from, to]) => cp >= from && cp <= to);
+}
 
 /**
  * Display name of an uploaded file: last path segment only, without control
@@ -45,7 +63,10 @@ const UNSAFE_CHARS = /[\u0000-\u001f\u007f-\u009f‎‏‪-‮⁦-⁩]/g;
  */
 export function sanitizeFileName(raw: string): string {
   const base = raw.split(/[/\\]/).pop() ?? '';
-  const clean = base.replace(UNSAFE_CHARS, '').trim();
+  const clean = Array.from(base)
+    .filter((char) => !isUnsafe(char))
+    .join('')
+    .trim();
   if (!clean) return 'file';
   const chars = Array.from(clean);
   if (chars.length <= MAX_NAME_LENGTH) return clean;

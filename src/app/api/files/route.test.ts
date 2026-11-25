@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -66,7 +66,13 @@ describe('GET /api/files/[id]', () => {
   it('answers 404 when the file is missing on disk', async () => {
     const doc = await stored('passport.pdf');
     await rm(path.join(root, doc.storedPath));
-    expect((await download(doc.id)).status).toBe(404);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect((await download(doc.id)).status).toBe(404);
+      expect(logged).toHaveBeenCalledOnce();
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it('serves a PDF inline with safe headers and a Cyrillic file name', async () => {
@@ -77,6 +83,7 @@ describe('GET /api/files/[id]', () => {
     expect(res.headers.get('content-type')).toBe('application/pdf');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(res.headers.get('content-security-policy')).toBe('sandbox');
     const disposition = res.headers.get('content-disposition')!;
     expect(disposition).toMatch(/^inline; filename="[\x20-\x7e]+"; filename\*=UTF-8''/);
     const encoded = /filename\*=UTF-8''(.+)$/.exec(disposition)![1];
@@ -91,13 +98,20 @@ describe('GET /api/files/[id]', () => {
     expect(res.headers.get('content-type')).toBe(
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     );
+    expect(res.headers.get('content-security-policy')).toBe('sandbox');
   });
 
-  it('serves an image inline', async () => {
-    const doc = await stored('photo.JPG');
-    const res = await download(doc.id);
-    expect(res.headers.get('content-type')).toBe('image/jpeg');
-    expect(res.headers.get('content-disposition')).toMatch(/^inline;/);
+  it.each([
+    ['photo.JPG', 'image/jpeg', 'inline'],
+    ['scan.png', 'image/png', 'inline'],
+    ['scan.webp', 'image/webp', 'inline'],
+    ['phone.heic', 'image/heic', 'attachment'],
+    ['notes.txt', 'text/plain', 'attachment'],
+  ])('serves %s as %s, %s, sandboxed', async (fileName, mimeType, disposition) => {
+    const res = await download((await stored(fileName)).id);
+    expect(res.headers.get('content-type')).toBe(mimeType);
+    expect(res.headers.get('content-disposition')).toMatch(new RegExp(`^${disposition};`));
+    expect(res.headers.get('content-security-policy')).toBe('sandbox');
   });
 });
 
@@ -190,5 +204,43 @@ describe('POST /api/files', () => {
     );
     expect(res.status).toBe(403);
     expect(await readdir(root)).toEqual([]);
+  });
+
+  it('accepts a browser upload from the same origin', async () => {
+    const res = await POST(
+      await uploadRequest(
+        { candidateId: String(candidateId), type: 'visa', file: pdf() },
+        { origin: 'http://localhost:3000', host: 'localhost:3000', 'sec-fetch-site': 'same-origin' },
+      ),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true });
+  });
+
+  it.each(['cross-site', 'same-site'])('refuses Sec-Fetch-Site: %s even with a matching Origin', async (site) => {
+    const res = await POST(
+      await uploadRequest(
+        { candidateId: String(candidateId), type: 'visa', file: pdf() },
+        { origin: 'http://localhost:3000', host: 'localhost:3000', 'sec-fetch-site': site },
+      ),
+    );
+    expect(res.status).toBe(403);
+    expect(await readdir(root)).toEqual([]);
+  });
+
+  it('answers 500 with a generic error, and logs it, when storage fails unexpectedly', async () => {
+    // The upload root is a file, so creating the candidate folder fails with ENOTDIR.
+    const notADir = path.join(root, 'not-a-dir');
+    await writeFile(notADir, '');
+    process.env.HR_UPLOAD_DIR = notADir;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await POST(await uploadRequest({ candidateId: String(candidateId), type: 'visa', file: pdf() }));
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ ok: false, error: 'common.errors.unknown' });
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
   });
 });

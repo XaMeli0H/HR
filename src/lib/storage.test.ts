@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -80,6 +80,21 @@ describe('storage', () => {
     } finally {
       await rm(outside, { force: true });
     }
+  });
+
+  it.skipIf(process.platform === 'win32')('creates owner-only folders and files', async () => {
+    const { storedPath } = await storage.save(7, 'a.pdf', bytes('x'));
+    expect((await stat(path.join(root, '7'))).mode & 0o777).toBe(0o700);
+    expect((await stat(path.join(root, storedPath))).mode & 0o777).toBe(0o600);
+  });
+
+  it('removes a partly written file when writing fails', async () => {
+    async function* failing() {
+      yield bytes('first chunk');
+      throw new Error('disk gone');
+    }
+    await expect(storage.save(7, 'a.pdf', failing() as unknown as Uint8Array)).rejects.toThrow('disk gone');
+    expect(await readdir(path.join(root, '7'))).toEqual([]);
   });
 
   it('removes a file, and a missing file is not an error', async () => {
