@@ -90,11 +90,14 @@
     "moved": "{from} → {to}",
     "by": "{user}, {date}"
   },
-  "funnel": {
-    "title": "Funnel",
-    "description": "Active candidates by stage",
-    "empty": "Empty",
-    "showAll": "Showing {shown, number} of {count, number} — open all"
+  "tracker": {
+    "label": "Candidate stages",
+    "title": "Stage {current, number} of {total, number}",
+    "onStage": "on this stage for {count, plural, one {# day} other {# days}}",
+    "done": "completed",
+    "currentStep": "current",
+    "upcoming": "upcoming",
+    "progress": "{current, number} of {total, number}"
   },
   "errors": {
     "notFound": "Candidate not found",

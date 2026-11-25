@@ -1,4 +1,4 @@
-/** Funnel stages in their fixed order; labels live in messages (`stages`). */
+/** Candidate stages in their fixed order; labels live in messages (`stages`). */
 export const STAGES = [
   'search',
   'selection',

@@ -1,0 +1,34 @@
+import { dayOf, daysBetween } from '@/lib/dates';
+import { STAGES, type Stage } from '@/lib/stages';
+
+export type TrackerStep = {
+  stage: Stage;
+  index: number;
+  state: 'done' | 'current' | 'upcoming';
+  /** ms of the latest history entry into this stage; null when the candidate never was there. */
+  enteredAt: number | null;
+};
+export type Tracker = { steps: TrackerStep[]; currentIndex: number; total: number; daysOnCurrent: number };
+
+/**
+ * Parcel-tracking view of the nine stages. The state follows the position
+ * relative to the current stage (a skipped stage is done without a date; a
+ * stage visited before a move back is upcoming but keeps its date).
+ */
+export function buildTracker(currentStage: Stage, history: { toStage: Stage; at: number }[], now: number): Tracker {
+  const latest = new Map<Stage, number>();
+  for (const h of history) {
+    const seen = latest.get(h.toStage);
+    if (seen === undefined || h.at > seen) latest.set(h.toStage, h.at);
+  }
+  const currentIndex = STAGES.indexOf(currentStage);
+  const steps = STAGES.map((stage, index): TrackerStep => ({
+    stage,
+    index,
+    state: index < currentIndex ? 'done' : index === currentIndex ? 'current' : 'upcoming',
+    enteredAt: latest.get(stage) ?? null,
+  }));
+  const since = steps[currentIndex].enteredAt;
+  const daysOnCurrent = since === null ? 0 : Math.max(0, daysBetween(dayOf(since), dayOf(now)));
+  return { steps, currentIndex, total: STAGES.length, daysOnCurrent };
+}

@@ -105,3 +105,9 @@ export function formatDateTime(ms: number): string {
   const p = partsOf(ms);
   return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`;
 }
+
+/** A timestamp as a `YYYY-MM-DD` date in APP_TIME_ZONE (same zone as `today()`). */
+export function dayOf(ms: number): string {
+  const p = partsOf(ms);
+  return `${p.year}-${p.month}-${p.day}`;
+}

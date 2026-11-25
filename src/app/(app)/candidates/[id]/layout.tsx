@@ -1,14 +1,19 @@
 import { ChevronLeft, Pencil } from 'lucide-react';
 import Link from 'next/link';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { Badge, buttonClass, PageHeader, Tabs } from '@/components/ui';
+import { db } from '@/db';
 import { countryName } from '@/features/candidates/countries';
 import { DeleteCandidateButton } from '@/features/candidates/DeleteCandidateButton';
 import { BackToList } from '@/features/candidates/ListReturn';
 import { loadCandidate } from '@/features/candidates/load';
-import { StageActions } from '@/features/candidates/StageActions';
+import { listStageHistory } from '@/features/candidates/service';
+import { StageActions, StageMoveProvider } from '@/features/candidates/StageActions';
+import { StageTracker } from '@/features/candidates/StageTracker';
+import { buildTracker } from '@/features/candidates/tracker';
 import { StatusSelect } from '@/features/candidates/StatusSelect';
 import { requireUser } from '@/lib/auth';
+import { formatDay } from '@/lib/dates';
 
 const TABS = [
   ['', 'overview'],
@@ -32,6 +37,21 @@ export default async function CandidateLayout({ params, children }: LayoutProps<
     getTranslations(),
     getLocale(),
   ]);
+  const history = await listStageHistory(db, candidate.id);
+  const tracker = buildTracker(candidate.stage, history.map((h) => ({ toStage: h.toStage, at: h.at })), (await getNow()).getTime());
+  const steps = tracker.steps.map((s) => ({
+    stage: s.stage,
+    state: s.state,
+    date: s.enteredAt === null ? null : formatDay(s.enteredAt),
+  }));
+  const trackerView = (
+    <StageTracker
+      steps={steps}
+      currentIndex={tracker.currentIndex}
+      daysOnCurrent={tracker.daysOnCurrent}
+      status={candidate.status}
+    />
+  );
   const base = `/candidates/${candidate.id}`;
   const name = `${candidate.firstName} ${candidate.lastName}`;
 
@@ -60,10 +80,15 @@ export default async function CandidateLayout({ params, children }: LayoutProps<
           </>
         }
       />
-      {candidate.status === 'active' && (
-        <div className="mb-4">
-          <StageActions candidateId={candidate.id} stage={candidate.stage} />
-        </div>
+      {candidate.status === 'active' ? (
+        <StageMoveProvider candidateId={candidate.id} stage={candidate.stage}>
+          <div className="mb-4">
+            <StageActions candidateId={candidate.id} stage={candidate.stage} />
+          </div>
+          {trackerView}
+        </StageMoveProvider>
+      ) : (
+        trackerView
       )}
       <Tabs items={TABS.map(([path, key]) => ({ href: base + path, label: t(`candidates.tabs.${key}`) }))} />
       {children}

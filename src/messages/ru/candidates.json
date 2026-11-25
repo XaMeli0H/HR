@@ -90,11 +90,14 @@
     "moved": "{from} → {to}",
     "by": "{user}, {date}"
   },
-  "funnel": {
-    "title": "Воронка",
-    "description": "Кандидаты в работе по этапам",
-    "empty": "Пусто",
-    "showAll": "Показаны {shown, number} из {count, number} — открыть всех"
+  "tracker": {
+    "label": "Этапы кандидата",
+    "title": "Этап {current, number} из {total, number}",
+    "onStage": "на этапе {count, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+    "done": "пройден",
+    "currentStep": "текущий",
+    "upcoming": "впереди",
+    "progress": "{current, number} из {total, number}"
   },
   "errors": {
     "notFound": "Кандидат не найден",

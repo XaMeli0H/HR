@@ -9,6 +9,7 @@ import { countryName } from '@/features/candidates/countries';
 import { daysSince } from '@/features/candidates/days';
 import { candidateFilterSchema } from '@/features/candidates/schema';
 import { listCandidatesPage } from '@/features/candidates/service';
+import { StageStrip } from '@/features/candidates/StageStrip';
 import { StatusBadge } from '@/features/candidates/StatusBadge';
 import { requireUser } from '@/lib/auth';
 
@@ -71,7 +72,9 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                     </Link>
                   </Td>
                   <Td>{countryName(c.country, locale)}</Td>
-                  <Td>{t(`stages.${c.stage}`)}</Td>
+                  <Td>
+                    <StageStrip stage={c.stage} />
+                  </Td>
                   <Td className="text-muted">{t('candidates.days', { count: daysSince(c.stageSince, now) })}</Td>
                   <Td>
                     <StatusBadge status={c.status} />

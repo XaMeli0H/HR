@@ -90,11 +90,14 @@
     "moved": "{from} → {to}",
     "by": "{user}, {date}"
   },
-  "funnel": {
-    "title": "Pâlnie",
-    "description": "Candidații în lucru pe etape",
-    "empty": "Gol",
-    "showAll": "Se afișează {shown, number} din {count, number} — deschide toți"
+  "tracker": {
+    "label": "Etapele candidatului",
+    "title": "Etapa {current, number} din {total, number}",
+    "onStage": "în etapă de {count, plural, one {# zi} few {# zile} other {# de zile}}",
+    "done": "parcursă",
+    "currentStep": "curentă",
+    "upcoming": "urmează",
+    "progress": "{current, number} din {total, number}"
   },
   "errors": {
     "notFound": "Candidatul nu a fost găsit",
