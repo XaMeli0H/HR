@@ -43,6 +43,7 @@
     "fileEmpty": "Fișierul este gol",
     "fileTooLarge": "Fișierul depășește 20 MB",
     "expiresBeforeIssued": "Data expirării este înainte de data eliberării",
-    "notFound": "Documentul nu a fost găsit"
+    "notFound": "Documentul nu a fost găsit",
+    "contentMismatch": "Conținutul fișierului nu corespunde extensiei sale (de exemplu, nu este un PDF real sau o imagine). Alegeți fișierul original"
   }
 }

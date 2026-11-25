@@ -35,6 +35,30 @@ export function mimeTypeFor(fileName: string): string | null {
   return Object.hasOwn(ALLOWED_FILE_TYPES, ext) ? ALLOWED_FILE_TYPES[ext] : null;
 }
 
+/** Leading bytes (with their offset) a file must have to be stored under a type served inline. */
+const SIGNATURES: Readonly<Record<string, ReadonlyArray<{ offset: number; bytes: readonly number[] }>>> = {
+  // "%PDF-"
+  'application/pdf': [{ offset: 0, bytes: [0x25, 0x50, 0x44, 0x46, 0x2d] }],
+  'image/jpeg': [{ offset: 0, bytes: [0xff, 0xd8, 0xff] }],
+  'image/png': [{ offset: 0, bytes: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] }],
+  // "RIFF" …size… "WEBP"
+  'image/webp': [
+    { offset: 0, bytes: [0x52, 0x49, 0x46, 0x46] },
+    { offset: 8, bytes: [0x57, 0x45, 0x42, 0x50] },
+  ],
+};
+
+/**
+ * True when the content fits the MIME type. Only the types the browser opens in
+ * place are checked (a renamed HTML page must not be served inline as a PDF);
+ * types served as attachments always pass.
+ */
+export function contentMatchesType(mimeType: string, bytes: Uint8Array): boolean {
+  const parts = SIGNATURES[mimeType];
+  if (!parts) return true;
+  return parts.every(({ offset, bytes: expected }) => expected.every((b, i) => bytes[offset + i] === b));
+}
+
 const MAX_NAME_LENGTH = 200;
 
 /**

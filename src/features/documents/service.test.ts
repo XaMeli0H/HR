@@ -71,11 +71,11 @@ describe('addDocument', () => {
   });
 
   it('does not overwrite an earlier file with the same name', async () => {
-    const a = await addDocument(db, passport(ravi, { bytes: new TextEncoder().encode('one') }), userId);
-    const b = await addDocument(db, passport(ravi, { bytes: new TextEncoder().encode('two') }), userId);
+    const a = await addDocument(db, passport(ravi, { bytes: new TextEncoder().encode('%PDF-one') }), userId);
+    const b = await addDocument(db, passport(ravi, { bytes: new TextEncoder().encode('%PDF-two') }), userId);
     expect(a.storedPath).not.toBe(b.storedPath);
-    expect((await storage.read(a.storedPath)).toString()).toBe('one');
-    expect((await storage.read(b.storedPath)).toString()).toBe('two');
+    expect((await storage.read(a.storedPath)).toString()).toBe('%PDF-one');
+    expect((await storage.read(b.storedPath)).toString()).toBe('%PDF-two');
   });
 
   it('refuses a file type outside the allow-list', async () => {
@@ -95,7 +95,9 @@ describe('addDocument', () => {
     await expect(
       addDocument(db, passport(ravi, { bytes: new Uint8Array(MAX_UPLOAD_BYTES + 1) }), userId),
     ).rejects.toMatchObject({ key: 'documents.errors.fileTooLarge' });
-    const doc = await addDocument(db, passport(ravi, { bytes: new Uint8Array(MAX_UPLOAD_BYTES) }), userId);
+    const full = new Uint8Array(MAX_UPLOAD_BYTES);
+    full.set(new TextEncoder().encode('%PDF-1.7'));
+    const doc = await addDocument(db, passport(ravi, { bytes: full }), userId);
     expect(doc.sizeBytes).toBe(MAX_UPLOAD_BYTES);
   });
 
@@ -118,10 +120,56 @@ describe('addDocument', () => {
   });
 });
 
+describe('file content of inline types', () => {
+  const bytes = (...values: number[]) => new Uint8Array(values);
+  const ascii = (text: string) => Array.from(new TextEncoder().encode(text));
+
+  it('accepts real PDF, JPEG, PNG and WebP headers', async () => {
+    await addDocument(db, passport(ravi, { fileName: 'scan.pdf', bytes: new TextEncoder().encode('%PDF-1.4\n%') }), userId);
+    await addDocument(db, passport(ravi, { fileName: 'photo.JPEG', bytes: bytes(0xff, 0xd8, 0xff, 0xe0, 0) }), userId);
+    await addDocument(
+      db,
+      passport(ravi, { fileName: 'scan.png', bytes: bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0) }),
+      userId,
+    );
+    await addDocument(
+      db,
+      passport(ravi, { fileName: 'scan.webp', bytes: bytes(...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WEBPVP8 ')) }),
+      userId,
+    );
+    expect(await filesOf(ravi)).toHaveLength(4);
+  });
+
+  it('refuses an HTML page renamed to .pdf and a fake .png, .jpg, .webp, leaving no file', async () => {
+    const html = new TextEncoder().encode('<html><script>alert(1)</script></html>');
+    for (const fileName of ['passport.pdf', 'scan.png', 'photo.jpg', 'scan.webp']) {
+      await expect(addDocument(db, passport(ravi, { fileName, bytes: html }), userId), fileName).rejects.toMatchObject({
+        key: 'documents.errors.contentMismatch',
+        field: 'file',
+      });
+    }
+    await expect(
+      addDocument(db, passport(ravi, { fileName: 'x.webp', bytes: bytes(...ascii('RIFF'), 1, 2, 3, 4, ...ascii('WAVE')) }), userId),
+    ).rejects.toMatchObject({ key: 'documents.errors.contentMismatch' });
+    await expect(addDocument(db, passport(ravi, { fileName: 'x.pdf', bytes: new TextEncoder().encode('%PDF') }), userId)).rejects.toMatchObject({
+      key: 'documents.errors.contentMismatch',
+    });
+    expect(await filesOf(ravi)).toEqual([]);
+  });
+
+  it('does not check types served as attachments', async () => {
+    const text = new TextEncoder().encode('<html></html>');
+    for (const fileName of ['notes.txt', 'contract.docx', 'phone.heic']) {
+      await addDocument(db, passport(ravi, { fileName, bytes: text }), userId);
+    }
+    expect(await filesOf(ravi)).toHaveLength(3);
+  });
+});
+
 describe('listDocuments and getDocument', () => {
   it('lists only the candidate’s documents, newest first, with the uploader name', async () => {
     const first = await addDocument(db, passport(ravi), userId);
-    const second = await addDocument(db, passport(ravi, { type: 'visa', fileName: 'visa.jpg' }), userId);
+    const second = await addDocument(db, passport(ravi, { type: 'visa', fileName: 'visa.jpg', bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]) }), userId);
     await addDocument(db, passport(anna), userId);
     const rows = await listDocuments(db, ravi);
     expect(rows.map((r) => r.id)).toEqual([second.id, first.id]);

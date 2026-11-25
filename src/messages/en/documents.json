@@ -43,6 +43,7 @@
     "fileEmpty": "The file is empty",
     "fileTooLarge": "The file is larger than 20 MB",
     "expiresBeforeIssued": "The expiry date is before the issue date",
-    "notFound": "Document not found"
+    "notFound": "Document not found",
+    "contentMismatch": "The file content does not match its extension (for example, it is not a real PDF or image). Choose the original file"
   }
 }

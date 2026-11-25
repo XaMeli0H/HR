@@ -44,8 +44,19 @@ afterEach(async () => {
 const download = (id: string | number) =>
   GET(new Request(`http://localhost/api/files/${id}`), { params: Promise.resolve({ id: String(id) }) });
 
+/** Leading bytes the upload check requires for the types served inline. */
+const MAGIC: Record<string, number[]> = {
+  pdf: [...new TextEncoder().encode('%PDF-')],
+  jpg: [0xff, 0xd8, 0xff],
+  png: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  webp: [...new TextEncoder().encode('RIFF0000WEBP')],
+};
+
+/** Stores a file; for an inline type the text follows the right leading bytes. */
 async function stored(fileName: string, text = 'content') {
-  return addDocument(db, { candidateId, type: 'passport', fileName, bytes: new TextEncoder().encode(text) }, user.id);
+  const magic = MAGIC[fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase()] ?? [];
+  const bytes = new Uint8Array([...magic, ...new TextEncoder().encode(text)]);
+  return addDocument(db, { candidateId, type: 'passport', fileName, bytes }, user.id);
 }
 
 describe('GET /api/files/[id]', () => {
@@ -76,10 +87,10 @@ describe('GET /api/files/[id]', () => {
   });
 
   it('serves a PDF inline with safe headers and a Cyrillic file name', async () => {
-    const doc = await stored('Паспорт "Иванов".pdf', '%PDF');
+    const doc = await stored('Паспорт "Иванов".pdf', '1.7');
     const res = await download(doc.id);
     expect(res.status).toBe(200);
-    expect(await res.text()).toBe('%PDF');
+    expect(await res.text()).toBe('%PDF-1.7');
     expect(res.headers.get('content-type')).toBe('application/pdf');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
@@ -133,7 +144,7 @@ async function uploadRequest(fields: Record<string, string | File>, headers: Rec
   });
 }
 
-const pdf = (name = 'Виза.pdf', text = '%PDF') => new File([text], name, { type: 'text/html' });
+const pdf = (name = 'Виза.pdf', text = '%PDF-1.4') => new File([text], name, { type: 'text/html' });
 
 describe('POST /api/files', () => {
   it('answers 401 without a session and stores nothing', async () => {
@@ -160,7 +171,15 @@ describe('POST /api/files', () => {
     expect(body).toEqual({ ok: true, data: { id: expect.any(Number) } });
     const served = await download(body.data.id);
     expect(served.headers.get('content-type')).toBe('application/pdf');
-    expect(await served.text()).toBe('%PDF');
+    expect(await served.text()).toBe('%PDF-1.4');
+  });
+
+  it('refuses an HTML page renamed to .pdf as a field error and stores nothing', async () => {
+    const res = await POST(
+      await uploadRequest({ candidateId: String(candidateId), type: 'visa', file: pdf('Виза.pdf', '<html><body>x</body></html>') }),
+    );
+    expect(await res.json()).toMatchObject({ ok: false, fieldErrors: { file: 'documents.errors.contentMismatch' } });
+    expect(await readdir(root)).toEqual([]);
   });
 
   it('reports a missing file and a refused type as field errors', async () => {
