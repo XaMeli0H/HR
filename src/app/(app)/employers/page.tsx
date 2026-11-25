@@ -1,7 +1,7 @@
 import { Building, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Badge, buttonClass, Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
+import { Badge, buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { EmployerFilters } from '@/features/employers/EmployerFilters';
 import { employerFilterSchema } from '@/features/employers/schema';
@@ -18,7 +18,7 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
   const filter = employerFilterSchema.parse(await searchParams);
   const [t, list] = await Promise.all([getTranslations('employers'), listEmployersPage(db, filter)]);
   const employers = list.rows;
-  const showAll = new URLSearchParams({ ...(filter.q ? { q: filter.q } : {}), archived: '1' });
+  const params = { q: filter.q, archived: filter.includeArchived ? '1' : undefined };
 
   return (
     <>
@@ -36,7 +36,7 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
         q={filter.q}
         includeArchived={filter.includeArchived}
         hidden={list.hidden}
-        showAllHref={`/employers?${showAll}`}
+        showAllHref={pageHref('/employers', { ...params, archived: '1' }, 1)}
       />
       <Card>
         {employers.length === 0 ? (
@@ -75,6 +75,7 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
             </tbody>
           </Table>
         )}
+        <Pagination page={list.page} pageCount={list.pageCount} total={list.total} pathname="/employers" params={params} />
       </Card>
     </>
   );

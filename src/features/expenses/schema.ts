@@ -48,4 +48,6 @@ export const expenseFilterSchema = z.object({
   category: optionalParam(z.enum(EXPENSE_CATEGORIES)),
   from: optionalParam(z.iso.date()),
   to: optionalParam(z.iso.date()),
+  /** 1-based page of the list; clamped by the service. */
+  page: optionalParam(z.coerce.number().int().positive()),
 });

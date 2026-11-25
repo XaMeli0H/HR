@@ -51,4 +51,6 @@ export const candidateFilterSchema = z.object({
   /** Absent = `active` (the page default); `all` includes the inactive ones. */
   status: optionalParam(z.enum(CANDIDATE_STATUS_FILTERS)),
   country: optionalParam(z.string().regex(/^[A-Za-z]{2}$/)),
+  /** 1-based page of the list; clamped by the service. */
+  page: optionalParam(z.coerce.number().int().positive()),
 });

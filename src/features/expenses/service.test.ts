@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { AppError } from '@/lib/action';
 import { createTestDb } from '@/test/db';
-import { createCandidate } from '@/features/candidates/service';
+import { createCandidate, setStatus } from '@/features/candidates/service';
 import { createUser, setRate } from '@/features/settings/service';
 import { addReimbursement, deleteReimbursement, listReimbursements } from './reimbursements';
-import { addExpense, deleteExpense, expenseTotals, listExpenses, updateExpense } from './service';
+import { addExpense, deleteExpense, expenseTotals, listExpenses, listExpensesPage, updateExpense } from './service';
 
 let db: Db;
 let userId: number;
@@ -247,5 +247,28 @@ describe('input bounds and reimbursable expenses', () => {
     );
     expect((await updateExpense(db, linked.id, flight(ravi, { reimbursableBy: 'employer' }))).reimbursableBy).toBe('employer');
     expect((await updateExpense(db, free.id, flight(anna, { reimbursableBy: 'none' }))).reimbursableBy).toBe('none');
+  });
+});
+
+describe('listExpensesPage', () => {
+  it('shows 50 rows per page while the total covers every matching row, inactive people included', async () => {
+    let expected = 0;
+    for (let i = 0; i < 120; i++) {
+      const amountMinor = 100 + i;
+      const candidateId = i % 2 ? ravi : anna;
+      await addExpense(db, flight(candidateId, { currency: 'MDL', amountMinor, date: `2026-03-${String((i % 28) + 1).padStart(2, '0')}` }), userId);
+      expected += amountMinor;
+    }
+    await addExpense(db, flight(ravi, { currency: 'MDL', amountMinor: 99_999, date: '2026-04-01' }), userId);
+    await setStatus(db, anna, 'archived');
+
+    const page = await listExpensesPage(db, { from: '2026-03-01', to: '2026-03-31', page: 1 });
+    expect(page.rows).toHaveLength(50);
+    expect(page).toMatchObject({ total: 120, page: 1, pageCount: 3, totalBaseMinor: expected });
+    expect(page.rows.reduce((sum, r) => sum + r.baseAmountMinor, 0)).toBeLessThan(expected);
+    const last = await listExpensesPage(db, { from: '2026-03-01', to: '2026-03-31', page: 3 });
+    expect(last.rows).toHaveLength(20);
+    expect(last.totalBaseMinor).toBe(expected);
+    expect((await listExpensesPage(db, { q: 'petrova', from: '2026-03-01', to: '2026-03-31' })).total).toBe(60);
   });
 });

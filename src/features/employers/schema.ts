@@ -26,5 +26,7 @@ export const employerFilterSchema = z
     q: optionalParam(z.string().trim().max(100)),
     /** `archived=1`: include archived employers. */
     archived: optionalParam(z.literal('1')),
+    /** 1-based page of the list; clamped by the service. */
+    page: optionalParam(z.coerce.number().int().positive()),
   })
-  .transform(({ q, archived }) => ({ q, includeArchived: archived === '1' }));
+  .transform(({ q, archived, page }) => ({ q, includeArchived: archived === '1', page }));

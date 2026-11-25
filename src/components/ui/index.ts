@@ -9,6 +9,8 @@ export { FormError } from './FormError';
 export { Input } from './Input';
 export { MoneyInput } from './MoneyInput';
 export { PageHeader } from './PageHeader';
+export { pageHref, Pagination } from './Pagination';
+export { PICKER_LIMIT, SearchSelect } from './SearchSelect';
 export { Select } from './Select';
 export { Table, Td, Th } from './Table';
 export { Tabs, type TabItem } from './Tabs';

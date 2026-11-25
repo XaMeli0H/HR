@@ -1,21 +1,25 @@
 import type { Db } from '@/db';
 import { CANDIDATE_STATUSES } from '@/db/enums';
 import { toCsv, type CsvCell } from './csv';
-import type { ReportId } from './filter';
+import type { ReportId, ReportOptions } from './filter';
 import {
   commissionReport,
   employersReport,
   expensesReport,
   funnelReport,
   paybackReport,
-  type DateRange,
 } from './service';
 
 /** Translator over the whole message tree: `t('reports.columns.name')`. */
 export type Translate = (key: string) => string;
 
-/** CSV text of one report: localized headers, money as decimals with a comma in the base currency. */
-export async function reportCsv(db: Db, report: ReportId, range: DateRange, t: Translate): Promise<string> {
+/**
+ * CSV text of one report: localized headers, money as decimals with a comma in
+ * the base currency. Never paginated; payback and employers follow the
+ * "include inactive" switch exactly like the page.
+ */
+export async function reportCsv(db: Db, report: ReportId, range: ReportOptions, t: Translate): Promise<string> {
+  const onlyActive = !range.includeInactive;
   const col = (key: string) => t(`reports.columns.${key}`);
   const total = t('reports.total');
 
@@ -58,7 +62,7 @@ export async function reportCsv(db: Db, report: ReportId, range: DateRange, t: T
       );
     }
     case 'payback': {
-      const r = await paybackReport(db);
+      const r = await paybackReport(db, { onlyActive });
       const money = (x: { expensesBaseMinor: number; reimbursedBaseMinor: number; accruedBaseMinor: number; receivedBaseMinor: number; balanceMinor: number }): CsvCell[] => [
         { money: x.expensesBaseMinor },
         { money: x.reimbursedBaseMinor },
@@ -72,7 +76,7 @@ export async function reportCsv(db: Db, report: ReportId, range: DateRange, t: T
       );
     }
     case 'employers': {
-      const { rows, totals } = await employersReport(db);
+      const { rows, totals } = await employersReport(db, { onlyActive });
       return toCsv(
         [col('employer'), col('openVacancies'), col('workingPlacements'), col('accrued'), col('received')],
         [

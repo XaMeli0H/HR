@@ -193,3 +193,15 @@ describe('vacancies of archived employers', () => {
     expect(edited.title).toBe('Old one (2025)');
   });
 });
+
+describe('listVacanciesPage pages', () => {
+  it('returns the requested slice and the total', async () => {
+    for (let i = 0; i < 120; i++) await createVacancy(db, { employerId, title: `V${i}` });
+    const first = await listVacanciesPage(db, { page: 1 });
+    expect(first).toMatchObject({ total: 120, page: 1, pageCount: 3 });
+    expect(first.rows[0].title).toBe('V119');
+    const second = await listVacanciesPage(db, { page: 2 });
+    expect(second.rows.map((v) => v.title)).toEqual(Array.from({ length: 50 }, (_, i) => `V${69 - i}`));
+    expect((await listVacanciesPage(db, { page: 3 })).rows).toHaveLength(20);
+  });
+});

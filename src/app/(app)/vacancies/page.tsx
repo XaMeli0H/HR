@@ -1,7 +1,7 @@
 import { BriefcaseBusiness, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { buttonClass, Card, EmptyState, PageHeader } from '@/components/ui';
+import { buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination } from '@/components/ui';
 import { db } from '@/db';
 import { listEmployerOptions } from '@/features/employers/service';
 import { vacancyFilterSchema } from '@/features/vacancies/schema';
@@ -17,19 +17,17 @@ export async function generateMetadata() {
 
 export default async function VacanciesPage({ searchParams }: PageProps<'/vacancies'>) {
   await requireUser();
-  const filter = vacancyFilterSchema.parse(await searchParams);
+  const { page, ...filter } = vacancyFilterSchema.parse(await searchParams);
   const [t, list, employers] = await Promise.all([
     getTranslations('vacancies'),
-    listVacanciesPage(db, filter),
+    listVacanciesPage(db, { ...filter, page }),
     // Archived employers are offered in the filter only when their vacancies are shown.
     listEmployerOptions(db, filter.employerId, filter.includeArchived),
   ]);
   const vacancies = list.rows;
   const filtered = list.hidden > 0 || Object.values(filter).some(Boolean);
-  const showAll = new URLSearchParams();
-  for (const [key, value] of Object.entries({ ...filter, includeArchived: undefined, archived: '1' })) {
-    if (value) showAll.set(key, String(value));
-  }
+  const { includeArchived, ...rest } = filter;
+  const params = { ...rest, archived: includeArchived ? '1' : undefined };
 
   return (
     <>
@@ -43,7 +41,7 @@ export default async function VacanciesPage({ searchParams }: PageProps<'/vacanc
           </Link>
         }
       />
-      <VacancyFilters filter={filter} employers={employers} hidden={list.hidden} showAllHref={`/vacancies?${showAll}`} />
+      <VacancyFilters filter={filter} employers={employers} hidden={list.hidden} showAllHref={pageHref('/vacancies', { ...params, archived: '1' }, 1)} />
       <Card>
         {vacancies.length === 0 ? (
           <EmptyState
@@ -53,6 +51,7 @@ export default async function VacanciesPage({ searchParams }: PageProps<'/vacanc
         ) : (
           <VacancyTable vacancies={vacancies} />
         )}
+        <Pagination page={list.page} pageCount={list.pageCount} total={list.total} pathname="/vacancies" params={params} />
       </Card>
     </>
   );

@@ -5,6 +5,7 @@ import { candidates, expenses, reimbursements } from '@/db/schema';
 import { requireRate } from '@/features/settings/service';
 import { AppError } from '@/lib/action';
 import { isAmountInRange, toBase, type Currency } from '@/lib/money';
+import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
 import type { Stage } from '@/lib/stages';
 
 export type Expense = typeof expenses.$inferSelect;
@@ -124,6 +125,25 @@ export async function listExpenses(db: Db, filter: ExpenseFilter = {}): Promise<
   return rows
     .filter((r) => !q || `${r.firstName} ${r.lastName}\n${r.lastName} ${r.firstName}`.toLocaleLowerCase().includes(q))
     .map((r) => ({ ...r.expense, candidateName: `${r.firstName} ${r.lastName}` }));
+}
+
+export type ExpensePage = Paginated<ExpenseListItem> & {
+  /** Base-currency sum of every matching row, not only the page. */
+  totalBaseMinor: number;
+};
+
+/**
+ * The all-expenses page: one page of `listExpenses` plus the total of the whole
+ * filter. Inactive people are always included: this is money really spent.
+ */
+export async function listExpensesPage(
+  db: Db,
+  filter: ExpenseFilter & { page?: number },
+  pageSize = PAGE_SIZE,
+): Promise<ExpensePage> {
+  const { page = 1, ...rest } = filter;
+  const all = await listExpenses(db, rest);
+  return { ...paginate(all, page, pageSize), totalBaseMinor: all.reduce((sum, r) => sum + r.baseAmountMinor, 0) };
 }
 
 export type ExpenseTotals = {

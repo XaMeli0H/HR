@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
 import { CANDIDATE_STATUSES, EXPENSE_CATEGORIES, type CandidateStatus, type ExpenseCategory } from '@/db/enums';
 import {
@@ -33,6 +33,9 @@ function byName<K extends string>(a: { name: string } & Record<K, number>, b: { 
 }
 
 export type DateRange = { from?: string; to?: string };
+
+/** Per-person / per-employer reports: `onlyActive` leaves out inactive candidates / archived employers. */
+export type ActiveOption = { onlyActive?: boolean };
 
 /** Accrual rows of the commission period: accrued counts every row, received only the received ones. */
 const receivedSum = sql<number>`coalesce(sum(case when ${commissionAccruals.status} = 'received' then ${commissionAccruals.baseAmountMinor} else 0 end), 0)`;
@@ -166,8 +169,12 @@ export type PaybackRow = {
 export type PaybackTotals = Omit<PaybackRow, 'candidateId' | 'name'>;
 export type PaybackReport = { rows: PaybackRow[]; totals: PaybackTotals };
 
-/** One row per candidate with any expense, reimbursement or accrual; balance = received + reimbursed - expenses. */
-export async function paybackReport(db: Db): Promise<PaybackReport> {
+/**
+ * One row per candidate with any expense, reimbursement or accrual; balance =
+ * received + reimbursed - expenses. With `onlyActive` only active candidates;
+ * the totals always describe exactly the rows returned.
+ */
+export async function paybackReport(db: Db, { onlyActive = false }: ActiveOption = {}): Promise<PaybackReport> {
   const spent = sumMap(
     await db
       .select({ key: expenses.candidateId, total: sql<number>`sum(${expenses.baseAmountMinor})` })
@@ -191,7 +198,8 @@ export async function paybackReport(db: Db): Promise<PaybackReport> {
   const involved = new Set([...spent.keys(), ...returned.keys(), ...accruedBy.keys()]);
   const people = await db
     .select({ id: candidates.id, firstName: candidates.firstName, lastName: candidates.lastName })
-    .from(candidates);
+    .from(candidates)
+    .where(onlyActive ? eq(candidates.status, 'active') : undefined);
   const rows = people
     .filter((p) => involved.has(p.id))
     .map((p): PaybackRow => {
@@ -243,8 +251,12 @@ export type EmployersReport = {
   totals: Omit<EmployerReportRow, 'employerId' | 'name'>;
 };
 
-export async function employersReport(db: Db): Promise<EmployersReport> {
-  const list = await db.select({ id: employers.id, name: employers.name }).from(employers);
+/** One row per employer; with `onlyActive` archived employers are left out of rows and totals. */
+export async function employersReport(db: Db, { onlyActive = false }: ActiveOption = {}): Promise<EmployersReport> {
+  const list = await db
+    .select({ id: employers.id, name: employers.name })
+    .from(employers)
+    .where(onlyActive ? isNull(employers.archivedAt) : undefined);
   const open = sumMap(
     await db
       .select({ key: vacancies.employerId, total: sql<number>`count(*)` })

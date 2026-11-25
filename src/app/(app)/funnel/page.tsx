@@ -29,6 +29,14 @@ export default async function FunnelPage() {
               <h2 className="text-sm font-semibold">{t(`stages.${stage}`)}</h2>
               <span className="text-muted text-xs">{total}</span>
             </header>
+            {total > items.length && (
+              <Link
+                href={`/candidates?stage=${stage}`}
+                className="text-accent border-b px-3 py-1.5 text-xs hover:underline"
+              >
+                {t('candidates.funnel.showAll', { shown: items.length, count: total })}
+              </Link>
+            )}
             <ul className="flex flex-col gap-2 p-2">
               {items.length === 0 && <li className="text-muted px-1 py-2 text-sm">{t('candidates.funnel.empty')}</li>}
               {items.map((c) => (

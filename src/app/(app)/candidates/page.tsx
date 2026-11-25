@@ -1,7 +1,7 @@
 import { Plus, Users } from 'lucide-react';
 import Link from 'next/link';
 import { getLocale, getNow, getTranslations } from 'next-intl/server';
-import { buttonClass, Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
+import { buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { CandidateFilters } from '@/features/candidates/CandidateFilters';
 import { countryName } from '@/features/candidates/countries';
@@ -18,13 +18,15 @@ export async function generateMetadata() {
 
 export default async function CandidatesPage({ searchParams }: PageProps<'/candidates'>) {
   await requireUser();
-  const filter = candidateFilterSchema.parse(await searchParams);
-  const [t, locale, list] = await Promise.all([getTranslations(), getLocale(), listCandidatesPage(db, filter)]);
+  const { page, ...filter } = candidateFilterSchema.parse(await searchParams);
+  const [t, locale, list] = await Promise.all([
+    getTranslations(),
+    getLocale(),
+    listCandidatesPage(db, { ...filter, page }),
+  ]);
   const candidates = list.rows;
   const filtered = list.hidden > 0 || Object.values(filter).some(Boolean);
   const now = (await getNow()).getTime();
-  const showAll = new URLSearchParams();
-  for (const [key, value] of Object.entries({ ...filter, status: 'all' })) if (value) showAll.set(key, String(value));
 
   return (
     <>
@@ -38,7 +40,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
           </Link>
         }
       />
-      <CandidateFilters filter={filter} hidden={list.hidden} showAllHref={`/candidates?${showAll}`} />
+      <CandidateFilters filter={filter} hidden={list.hidden} showAllHref={pageHref('/candidates', { ...filter, status: 'all' }, 1)} />
       <Card>
         {candidates.length === 0 ? (
           <EmptyState
@@ -77,6 +79,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
             </tbody>
           </Table>
         )}
+        <Pagination page={list.page} pageCount={list.pageCount} total={list.total} pathname="/candidates" params={filter} />
       </Card>
     </>
   );

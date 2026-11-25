@@ -3,7 +3,7 @@
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Button, Dialog, Field, FormError, Input, Select, Textarea, useActionForm } from '@/components/ui';
+import { Button, Dialog, Field, FormError, Input, SearchSelect, Select, Textarea, useActionForm } from '@/components/ui';
 import { createDeadlineAction } from './actions';
 
 type Props = {
@@ -48,14 +48,8 @@ function DeadlineForm({ today, candidateId, candidates, users, onDone }: Props &
             error={fieldError('candidateId')}
             className="sm:col-span-2"
           >
-            <Select id="deadline-candidate" name="candidateId" defaultValue="">
-              <option value="">{t('noCandidate')}</option>
-              {candidates.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
+            {/* Active candidates only; more than 200 get a search box instead of one huge list. */}
+            <SearchSelect id="deadline-candidate" name="candidateId" options={candidates} emptyLabel={t('noCandidate')} />
           </Field>
         )}
         <Field label={t('fields.notes')} htmlFor="deadline-notes" className="sm:col-span-2">

@@ -4,6 +4,7 @@ import type { VacancyStatus } from '@/db/enums';
 import { employers, placements, vacancies } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { isAmountInRange, type Currency } from '@/lib/money';
+import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
 
 export type Vacancy = typeof vacancies.$inferSelect;
 /** A vacancy plus the name of its employer and whether that employer is archived. */
@@ -118,20 +119,18 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
     .filter((item) => !q || matches(item, q));
 }
 
-export type VacancyPageFilter = VacancyFilter & { includeArchived?: boolean };
-export type VacancyPage = {
-  rows: VacancyListItem[];
-  total: number;
+export type VacancyPageFilter = VacancyFilter & { includeArchived?: boolean; page?: number };
+export type VacancyPage = Paginated<VacancyListItem> & {
   /** Vacancies of archived employers matching the other filters but hidden because the switch is off. */
   hidden: number;
 };
 
 /** The vacancies list page: vacancies of archived employers only when `includeArchived`. */
-export async function listVacanciesPage(db: Db, filter: VacancyPageFilter): Promise<VacancyPage> {
-  const { includeArchived, ...rest } = filter;
+export async function listVacanciesPage(db: Db, filter: VacancyPageFilter, pageSize = PAGE_SIZE): Promise<VacancyPage> {
+  const { includeArchived, page = 1, ...rest } = filter;
   const all = await listVacancies(db, rest);
   const rows = includeArchived ? all : all.filter((v) => !v.employerArchived);
-  return { rows, total: rows.length, hidden: all.length - rows.length };
+  return { ...paginate(rows, page, pageSize), hidden: all.length - rows.length };
 }
 
 /** Vacancies offered in the placement form: open ones of non-archived employers. */

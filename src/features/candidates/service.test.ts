@@ -297,6 +297,35 @@ describe('archived candidates', () => {
   });
 });
 
+describe('pages', () => {
+  it('returns the requested slice of 50 and the total over all matching rows', async () => {
+    for (let i = 0; i < 120; i++) await createCandidate(db, { ...base, firstName: `P${i}` }, userId);
+    const first = await listCandidatesPage(db, { page: 1 });
+    expect(first).toMatchObject({ total: 120, page: 1, pageCount: 3, hidden: 0 });
+    expect(first.rows).toHaveLength(50);
+    const last = await listCandidatesPage(db, { page: 3 });
+    expect(last.rows.map((r) => r.firstName)).toEqual(Array.from({ length: 20 }, (_, i) => `P${19 - i}`));
+    expect((await listCandidatesPage(db, { page: 99 })).page).toBe(3);
+  });
+
+  it('the funnel shows at most 50 cards per column, longest on the stage first, with the full count', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (let i = 0; i < 60; i++) {
+        vi.setSystemTime(1_000_000 + i);
+        await createCandidate(db, { ...base, firstName: `P${i}` }, userId);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    const [search, selection] = await listFunnelColumns(db);
+    expect(search.total).toBe(60);
+    expect(search.items).toHaveLength(50);
+    expect(search.items[0].firstName).toBe('P0');
+    expect(selection).toMatchObject({ total: 0, items: [] });
+  });
+});
+
 describe('stageSince', () => {
   afterEach(() => {
     vi.useRealTimers();

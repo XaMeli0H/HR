@@ -1,8 +1,16 @@
 import { Download } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
-import { buttonClass, PageHeader } from '@/components/ui';
+import { buttonClass, PageHeader, Pagination } from '@/components/ui';
 import { db } from '@/db';
-import { PERIOD_REPORTS, isReportId, parseRange, reportQuery, type ReportId } from '@/features/reports/filter';
+import {
+  PERIOD_REPORTS,
+  isReportId,
+  parseReportOptions,
+  reportQuery,
+  type ReportId,
+  type ReportOptions,
+} from '@/features/reports/filter';
+import { InactiveSwitch } from '@/features/reports/InactiveSwitch';
 import { PeriodFilter } from '@/features/reports/PeriodFilter';
 import { ReportNav } from '@/features/reports/ReportNav';
 import {
@@ -21,6 +29,7 @@ import {
 } from '@/features/reports/service';
 import { getBaseCurrency } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
+import { paginate } from '@/lib/paginate';
 
 export async function generateMetadata() {
   const t = await getTranslations('reports');
@@ -31,7 +40,9 @@ export default async function ReportsPage({ searchParams }: PageProps<'/reports'
   await requireUser();
   const params = await searchParams;
   const tab = typeof params.tab === 'string' && isReportId(params.tab) ? params.tab : 'funnel';
-  const range = parseRange(params);
+  const range = parseReportOptions(params);
+  const pageParam = Array.isArray(params.page) ? params.page[0] : params.page;
+  const page = Number(pageParam) || 1;
   const [t, baseCurrency] = await Promise.all([getTranslations('reports'), getBaseCurrency(db)]);
 
   return (
@@ -47,30 +58,60 @@ export default async function ReportsPage({ searchParams }: PageProps<'/reports'
       />
       <ReportNav current={tab} range={range} />
       {PERIOD_REPORTS.includes(tab) && <PeriodFilter report={tab} from={range.from} to={range.to} />}
-      <Report tab={tab} range={range} baseCurrency={baseCurrency} />
+      {(tab === 'payback' || tab === 'employers') && (
+        <InactiveSwitch report={tab} includeInactive={range.includeInactive ?? false} />
+      )}
+      <Report tab={tab} range={range} page={page} baseCurrency={baseCurrency} />
     </>
   );
 }
 
+/**
+ * Tables that grow with the number of people show one page; their totals rows
+ * stay over all rows of the current choice. The CSV is never paginated.
+ */
 async function Report({
   tab,
   range,
+  page,
   baseCurrency,
 }: {
   tab: ReportId;
-  range: { from?: string; to?: string };
+  range: ReportOptions;
+  page: number;
   baseCurrency: Awaited<ReturnType<typeof getBaseCurrency>>;
 }) {
+  const onlyActive = !range.includeInactive;
+  const pager = (view: { page: number; pageCount: number; total: number }) => (
+    <Pagination
+      page={view.page}
+      pageCount={view.pageCount}
+      total={view.total}
+      pathname="/reports"
+      params={Object.fromEntries(new URLSearchParams(reportQuery(tab, range, true)))}
+    />
+  );
   switch (tab) {
     case 'funnel':
       return <FunnelTable report={await funnelReport(db)} />;
-    case 'expenses':
-      return <ExpensesTables report={await expensesReport(db, range)} baseCurrency={baseCurrency} />;
+    case 'expenses': {
+      const report = await expensesReport(db, range);
+      const view = paginate(report.byCandidate, page);
+      return (
+        <ExpensesTables report={{ ...report, byCandidate: view.rows }} baseCurrency={baseCurrency} pager={pager(view)} />
+      );
+    }
     case 'commission':
       return <CommissionTable report={await commissionReport(db, range)} baseCurrency={baseCurrency} />;
-    case 'payback':
-      return <PaybackTable report={await paybackReport(db)} baseCurrency={baseCurrency} />;
-    case 'employers':
-      return <EmployersTable report={await employersReport(db)} baseCurrency={baseCurrency} />;
+    case 'payback': {
+      const report = await paybackReport(db, { onlyActive });
+      const view = paginate(report.rows, page);
+      return <PaybackTable report={{ ...report, rows: view.rows }} baseCurrency={baseCurrency} pager={pager(view)} />;
+    }
+    case 'employers': {
+      const report = await employersReport(db, { onlyActive });
+      const view = paginate(report.rows, page);
+      return <EmployersTable report={{ ...report, rows: view.rows }} baseCurrency={baseCurrency} pager={pager(view)} />;
+    }
   }
 }

@@ -1,11 +1,11 @@
 import { Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
+import { Card, EmptyState, PageHeader, Pagination, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { ExpenseFilters } from '@/features/expenses/ExpenseFilters';
 import { expenseFilterSchema } from '@/features/expenses/schema';
-import { listExpenses } from '@/features/expenses/service';
+import { listExpensesPage } from '@/features/expenses/service';
 import { getBaseCurrency } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { formatDate } from '@/lib/dates';
@@ -18,21 +18,23 @@ export async function generateMetadata() {
 
 export default async function ExpensesPage({ searchParams }: PageProps<'/expenses'>) {
   await requireUser();
-  const filter = expenseFilterSchema.parse(await searchParams);
-  const [t, locale, rows, baseCurrency] = await Promise.all([
+  const { page, ...filter } = expenseFilterSchema.parse(await searchParams);
+  const [t, locale, list, baseCurrency] = await Promise.all([
     getTranslations(),
     getLocale(),
-    listExpenses(db, filter),
+    listExpensesPage(db, { ...filter, page }),
     getBaseCurrency(db),
   ]);
-  const total = rows.reduce((sum, r) => sum + r.baseAmountMinor, 0);
+  // Every person, active or not: money by period stays complete. The total covers all pages.
+  const rows = list.rows;
+  const total = list.totalBaseMinor;
   const filtered = Object.values(filter).some(Boolean);
 
   return (
     <>
       <PageHeader
         title={t('expenses.title')}
-        description={t('expenses.summary', { count: rows.length, total: formatMoney(total, baseCurrency, locale) })}
+        description={t('expenses.summary', { count: list.total, total: formatMoney(total, baseCurrency, locale) })}
       />
       <ExpenseFilters filter={filter} />
       <Card>
@@ -78,6 +80,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<'/expense
             </tbody>
           </Table>
         )}
+        <Pagination page={list.page} pageCount={list.pageCount} total={list.total} pathname="/expenses" params={filter} />
       </Card>
     </>
   );

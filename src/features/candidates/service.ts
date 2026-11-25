@@ -14,6 +14,7 @@ import {
 import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { AppError } from '@/lib/action';
 import { today } from '@/lib/dates';
+import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
 import { STAGES, type Stage } from '@/lib/stages';
 
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
@@ -130,12 +131,11 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
 export type CandidatePageFilter = Omit<CandidateFilter, 'status'> & {
   /** Default `active`: inactive people are hidden unless asked for. */
   status?: CandidateStatusFilter;
+  /** 1-based; clamped to the valid range. */
+  page?: number;
 };
 
-export type CandidatePage = {
-  rows: CandidateListItem[];
-  /** Rows matching the whole filter. */
-  total: number;
+export type CandidatePage = Paginated<CandidateListItem> & {
   /** Rows that match every other filter but are hidden by the status choice. */
   hidden: number;
 };
@@ -145,21 +145,31 @@ export type CandidatePage = {
  * `active`, plus how many people the status choice hides. One query; the
  * status is applied in JS after the text search so both numbers come from it.
  */
-export async function listCandidatesPage(db: Db, filter: CandidatePageFilter): Promise<CandidatePage> {
-  const { status = 'active', ...rest } = filter;
+export async function listCandidatesPage(
+  db: Db,
+  filter: CandidatePageFilter,
+  pageSize = PAGE_SIZE,
+): Promise<CandidatePage> {
+  const { status = 'active', page = 1, ...rest } = filter;
   const all = await listCandidates(db, rest);
   const rows = status === 'all' ? all : all.filter((c) => c.status === status);
-  return { rows, total: rows.length, hidden: all.length - rows.length };
+  return { ...paginate(rows, page, pageSize), hidden: all.length - rows.length };
 }
 
 export type FunnelColumn = { stage: Stage; total: number; items: CandidateListItem[] };
 
-/** The funnel board: active candidates only, one column per stage, longest on the stage first. */
-export async function listFunnelColumns(db: Db): Promise<FunnelColumn[]> {
+/** Cards per funnel column; a fuller column links to the candidates list of that stage. */
+export const FUNNEL_COLUMN_LIMIT = 50;
+
+/**
+ * The funnel board: active candidates only, one column per stage, longest on
+ * the stage first, at most `limit` cards per column; `total` is the full count.
+ */
+export async function listFunnelColumns(db: Db, limit = FUNNEL_COLUMN_LIMIT): Promise<FunnelColumn[]> {
   const active = await listCandidates(db, { status: 'active' });
   return STAGES.map((stage) => {
     const items = active.filter((c) => c.stage === stage).sort((a, b) => a.stageSince - b.stageSince || a.id - b.id);
-    return { stage, total: items.length, items };
+    return { stage, total: items.length, items: items.slice(0, limit) };
   });
 }
 

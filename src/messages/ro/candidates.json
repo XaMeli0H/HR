@@ -93,7 +93,8 @@
   "funnel": {
     "title": "Pâlnie",
     "description": "Candidații în lucru pe etape",
-    "empty": "Gol"
+    "empty": "Gol",
+    "showAll": "Se afișează {shown, number} din {count, number} — deschide toți"
   },
   "errors": {
     "notFound": "Candidatul nu a fost găsit",

@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { changeStage, createCandidate, setStatus } from '@/features/candidates/service';
 import { generateAllAccruals, listAccruals, markReceived } from '@/features/commission/service';
-import { createEmployer } from '@/features/employers/service';
+import { commissionForPeriod, expensesForMonth } from '@/features/dashboard/service';
+import { archiveEmployer, createEmployer } from '@/features/employers/service';
 import { addExpense } from '@/features/expenses/service';
 import { addReimbursement } from '@/features/expenses/reimbursements';
-import { createPlacement } from '@/features/placements/service';
+import { createPlacement, endPlacement, listPlacements } from '@/features/placements/service';
 import { createUser, setRate } from '@/features/settings/service';
 import { createVacancy } from '@/features/vacancies/service';
 import { createTestDb } from '@/test/db';
@@ -234,5 +235,52 @@ describe('employersReport', () => {
     ]);
     // 1 + 2 + 0 open, 1 + 1 + 0 working, 300000 + 100000 accrued, 100000 + 50000 received
     expect(report.totals).toEqual({ openVacancies: 3, workingPlacements: 2, accruedBaseMinor: 400_000, receivedBaseMinor: 150_000 });
+  });
+});
+
+describe('the "include inactive" switch of the per-person and per-employer reports', () => {
+  it('payback: without inactive people the rows and the totals leave out the rejected candidate C', async () => {
+    const report = await paybackReport(db, { onlyActive: true });
+    expect(report.rows.map((r) => r.candidateId)).toEqual([id.B, id.A]);
+    // A + B only: 3000 + 800 expenses, 40700 reimbursed, 400000 accrued, 150000 received; 150000 + 40700 - 3800
+    expect(report.totals).toEqual({
+      expensesBaseMinor: 3800,
+      reimbursedBaseMinor: 40_700,
+      accruedBaseMinor: 400_000,
+      receivedBaseMinor: 150_000,
+      balanceMinor: 186_900,
+    });
+    expect((await paybackReport(db, { onlyActive: false })).rows).toHaveLength(3);
+    expect((await paybackReport(db)).rows).toHaveLength(3);
+  });
+
+  it('employers: without inactive ones an archived employer is left out of rows and totals', async () => {
+    await archiveEmployer(db, id.gamma);
+    const report = await employersReport(db, { onlyActive: true });
+    expect(report.rows.map((r) => r.employerId)).toEqual([id.acme, id.beta]);
+    expect(report.totals).toEqual({ openVacancies: 3, workingPlacements: 2, accruedBaseMinor: 400_000, receivedBaseMinor: 150_000 });
+    expect((await employersReport(db)).rows).toHaveLength(3);
+  });
+
+  it('money by period does not change when people are archived', async () => {
+    const before = {
+      expenses: await expensesReport(db, { from: '2026-04-01', to: '2026-04-30' }),
+      commission: await commissionReport(db, { from: '2026-03-01', to: '2026-05-31' }),
+      monthExpenses: await expensesForMonth(db, '2026-04'),
+      monthCommission: await commissionForPeriod(db, '2026-05'),
+    };
+    // 2026-04: B 500 + C 1000; 2026-05 commission: A 100000 + B 50000 (B received)
+    expect(before.monthExpenses).toBe(1500);
+    expect(before.monthCommission).toEqual({ accruedBaseMinor: 150_000, receivedBaseMinor: 50_000 });
+
+    await setStatus(db, id.C, 'archived');
+    const [placementB] = await listPlacements(db, { candidateId: id.B });
+    await endPlacement(db, placementB.id, '2026-05-31');
+    await setStatus(db, id.B, 'archived');
+
+    expect(await expensesReport(db, { from: '2026-04-01', to: '2026-04-30' })).toEqual(before.expenses);
+    expect(await commissionReport(db, { from: '2026-03-01', to: '2026-05-31' })).toEqual(before.commission);
+    expect(await expensesForMonth(db, '2026-04')).toBe(before.monthExpenses);
+    expect(await commissionForPeriod(db, '2026-05')).toEqual(before.monthCommission);
   });
 });

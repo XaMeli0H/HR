@@ -45,5 +45,19 @@
     "employer": "Employer",
     "openVacancies": "Open vacancies",
     "workingPlacements": "Working"
+  },
+  "inactive": {
+    "label": "Include inactive",
+    "apply": "Show",
+    "shown": {
+      "payback": {
+        "on": "Showing all candidates, inactive ones included (archived, rejected, withdrew).",
+        "off": "Showing active candidates only. The total covers these rows."
+      },
+      "employers": {
+        "on": "Showing all employers, archived ones included.",
+        "off": "Showing employers not in the archive only. The total covers these rows."
+      }
+    }
   }
 }

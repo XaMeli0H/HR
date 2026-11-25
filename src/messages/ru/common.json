@@ -27,5 +27,17 @@
     "retry": "Попробовать ещё раз",
     "home": "На главную"
   },
-  "tableRegion": "Таблица, прокручивается по горизонтали"
+  "tableRegion": "Таблица, прокручивается по горизонтали",
+  "pagination": {
+    "label": "Страницы",
+    "previous": "Назад",
+    "next": "Вперёд",
+    "pageOf": "Страница {page, number} из {pageCount, number}",
+    "total": "Всего: {count, number}"
+  },
+  "picker": {
+    "searchHint": "Начните вводить имя",
+    "tooMany": "Показаны первые {shown, number} из {count, number} — уточните поиск",
+    "noMatches": "Никого не нашли"
+  }
 }

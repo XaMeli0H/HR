@@ -45,5 +45,7 @@ export const vacancyFilterSchema = z
     employerId: optionalParam(z.coerce.number().int().positive()),
     /** `archived=1`: include vacancies of archived employers. */
     archived: optionalParam(z.literal('1')),
+    /** 1-based page of the list; clamped by the service. */
+    page: optionalParam(z.coerce.number().int().positive()),
   })
   .transform(({ archived, ...rest }) => ({ ...rest, includeArchived: archived === '1' }));

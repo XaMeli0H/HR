@@ -27,5 +27,17 @@
     "retry": "Încearcă din nou",
     "home": "La pagina principală"
   },
-  "tableRegion": "Tabel, se derulează orizontal"
+  "tableRegion": "Tabel, se derulează orizontal",
+  "pagination": {
+    "label": "Pagini",
+    "previous": "Înapoi",
+    "next": "Înainte",
+    "pageOf": "Pagina {page, number} din {pageCount, number}",
+    "total": "Total: {count, number}"
+  },
+  "picker": {
+    "searchHint": "Începeți să tastați numele",
+    "tooMany": "Se afișează primii {shown, number} din {count, number} — precizați căutarea",
+    "noMatches": "Nu s-a găsit nimeni"
+  }
 }

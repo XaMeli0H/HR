@@ -1,4 +1,5 @@
 import { useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { Card, EmptyState, Table, Td, Th } from '@/components/ui';
 import { formatPeriod } from '@/lib/dates';
 import type { Currency } from '@/lib/money';
@@ -12,6 +13,8 @@ import type {
 } from './service';
 
 type MoneyProps = { baseCurrency: Currency };
+/** Pagination under a table whose rows are one page; the totals row covers every row. */
+type PagerProps = { pager?: ReactNode };
 
 function useMoney(baseCurrency: Currency) {
   const locale = useLocale();
@@ -71,7 +74,7 @@ export function FunnelTable({ report }: { report: FunnelReport }) {
   );
 }
 
-export function ExpensesTables({ report, baseCurrency }: { report: ExpensesReport } & MoneyProps) {
+export function ExpensesTables({ report, baseCurrency, pager }: { report: ExpensesReport } & MoneyProps & PagerProps) {
   const t = useTranslations();
   const money = useMoney(baseCurrency);
   if (report.totalBaseMinor === 0 && report.byCategory.length === 0) {
@@ -110,6 +113,7 @@ export function ExpensesTables({ report, baseCurrency }: { report: ExpensesRepor
             </tr>
           </tbody>
         </Table>
+        {pager}
       </Card>
     </div>
   );
@@ -148,7 +152,7 @@ export function CommissionTable({ report, baseCurrency }: { report: CommissionRe
   );
 }
 
-export function PaybackTable({ report, baseCurrency }: { report: PaybackReport } & MoneyProps) {
+export function PaybackTable({ report, baseCurrency, pager }: { report: PaybackReport } & MoneyProps & PagerProps) {
   const t = useTranslations();
   const money = useMoney(baseCurrency);
   if (report.rows.length === 0) return <Card><EmptyState title={t('reports.empty')} /></Card>;
@@ -188,11 +192,12 @@ export function PaybackTable({ report, baseCurrency }: { report: PaybackReport }
           </tr>
         </tbody>
       </Table>
+      {pager}
     </Card>
   );
 }
 
-export function EmployersTable({ report, baseCurrency }: { report: EmployersReport } & MoneyProps) {
+export function EmployersTable({ report, baseCurrency, pager }: { report: EmployersReport } & MoneyProps & PagerProps) {
   const t = useTranslations();
   const money = useMoney(baseCurrency);
   const { rows, totals } = report;
@@ -229,6 +234,7 @@ export function EmployersTable({ report, baseCurrency }: { report: EmployersRepo
           </tr>
         </tbody>
       </Table>
+      {pager}
     </Card>
   );
 }

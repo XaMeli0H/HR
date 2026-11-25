@@ -93,7 +93,8 @@
   "funnel": {
     "title": "Funnel",
     "description": "Active candidates by stage",
-    "empty": "Empty"
+    "empty": "Empty",
+    "showAll": "Showing {shown, number} of {count, number} — open all"
   },
   "errors": {
     "notFound": "Candidate not found",

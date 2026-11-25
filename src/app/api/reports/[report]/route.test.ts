@@ -1,8 +1,8 @@
 import { createTranslator } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '@/db';
-import { createEmployer } from '@/features/employers/service';
-import { createCandidate } from '@/features/candidates/service';
+import { archiveEmployer, createEmployer } from '@/features/employers/service';
+import { createCandidate, listCandidates, setStatus } from '@/features/candidates/service';
 import { addExpense } from '@/features/expenses/service';
 import { createUser } from '@/features/settings/service';
 import { loadMessages } from '@/i18n/messages';
@@ -91,5 +91,21 @@ describe('GET /api/reports/[report]', () => {
     const body = await textOf(await get('employers'));
     expect(body).toContain("\r\n'-5;0;0;\"0,00\";\"0,00\"\r\n");
     expect(body.endsWith('\r\nИтого;0;0;"0,00";"0,00"\r\n')).toBe(true);
+  });
+
+  it('the payback and employers CSV follow the "include inactive" switch, totals included', async () => {
+    const [ravi] = await listCandidates(db, { q: 'ravi' });
+    await setStatus(db, ravi.id, 'archived');
+    const active = await textOf(await get('payback'));
+    expect(active).not.toContain('Ravi Kumar');
+    expect(active.endsWith('\r\nИтого;"8855,00";"0,00";"0,00";"0,00";"-8855,00"\r\n')).toBe(true);
+    const all = await textOf(await get('payback', '?inactive=1'));
+    expect(all).toContain('Ravi Kumar');
+    expect(all.endsWith('\r\nИтого;"20610,00";"0,00";"0,00";"0,00";"-20610,00"\r\n')).toBe(true);
+
+    const old = await createEmployer(db, { name: 'Old SRL' });
+    await archiveEmployer(db, old.id);
+    expect(await textOf(await get('employers'))).not.toContain('Old SRL');
+    expect(await textOf(await get('employers', '?inactive=1'))).toContain('Old SRL');
   });
 });

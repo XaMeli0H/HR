@@ -27,5 +27,17 @@
     "retry": "Try again",
     "home": "Go to the dashboard"
   },
-  "tableRegion": "Table, scrolls horizontally"
+  "tableRegion": "Table, scrolls horizontally",
+  "pagination": {
+    "label": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page, number} of {pageCount, number}",
+    "total": "Total: {count, number}"
+  },
+  "picker": {
+    "searchHint": "Start typing a name",
+    "tooMany": "Showing the first {shown, number} of {count, number} — refine the search",
+    "noMatches": "Nobody found"
+  }
 }

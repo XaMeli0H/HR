@@ -45,5 +45,19 @@
     "employer": "Angajator",
     "openVacancies": "Posturi deschise",
     "workingPlacements": "Lucrează"
+  },
+  "inactive": {
+    "label": "Inclusiv inactivii",
+    "apply": "Afișează",
+    "shown": {
+      "payback": {
+        "on": "Se afișează toți candidații, inclusiv inactivii (în arhivă, refuz, s-a retras).",
+        "off": "Se afișează doar candidații activi. Totalul este pe aceste rânduri."
+      },
+      "employers": {
+        "on": "Se afișează toți angajatorii, inclusiv cei arhivați.",
+        "off": "Se afișează doar angajatorii care nu sunt în arhivă. Totalul este pe aceste rânduri."
+      }
+    }
   }
 }

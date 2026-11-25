@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { db } from '@/db';
 import { reportCsv } from '@/features/reports/export';
-import { isReportId, parseRange } from '@/features/reports/filter';
+import { isReportId, parseReportOptions } from '@/features/reports/filter';
 import { getCurrentUser } from '@/lib/auth';
 import { today } from '@/lib/dates';
 
@@ -14,7 +14,7 @@ export async function GET(request: Request, { params }: RouteContext<'/api/repor
 
   const search = Object.fromEntries(new URL(request.url).searchParams);
   const t = await getTranslations();
-  const body = await reportCsv(db, report, parseRange(search), (key) => t(key));
+  const body = await reportCsv(db, report, parseReportOptions(search), (key) => t(key));
   return new Response(body, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

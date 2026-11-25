@@ -3,6 +3,7 @@ import type { Db } from '@/db';
 import { employers, placements, vacancies } from '@/db/schema';
 import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { AppError } from '@/lib/action';
+import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
 
 export type Employer = typeof employers.$inferSelect;
 /** An employer plus how many vacancies it has. */
@@ -65,19 +66,17 @@ export async function listEmployers(db: Db, filter: { q?: string } = {}): Promis
     .map((row) => ({ ...row.employer, vacancyCount: Number(row.vacancyCount) }));
 }
 
-export type EmployerPageFilter = { q?: string; includeArchived?: boolean };
-export type EmployerPage = {
-  rows: EmployerListItem[];
-  total: number;
+export type EmployerPageFilter = { q?: string; includeArchived?: boolean; page?: number };
+export type EmployerPage = Paginated<EmployerListItem> & {
   /** Archived employers matching the search but hidden because the switch is off. */
   hidden: number;
 };
 
 /** The employers list page: archived employers only when `includeArchived`, plus how many are hidden. */
-export async function listEmployersPage(db: Db, filter: EmployerPageFilter): Promise<EmployerPage> {
+export async function listEmployersPage(db: Db, filter: EmployerPageFilter, pageSize = PAGE_SIZE): Promise<EmployerPage> {
   const all = await listEmployers(db, { q: filter.q });
   const rows = filter.includeArchived ? all : all.filter((e) => e.archivedAt === null);
-  return { rows, total: rows.length, hidden: all.length - rows.length };
+  return { ...paginate(rows, filter.page ?? 1, pageSize), hidden: all.length - rows.length };
 }
 
 export type EmployerOption = { id: number; name: string; archived: boolean };

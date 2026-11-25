@@ -170,3 +170,21 @@ describe('archiveEmployer', () => {
     ]);
   });
 });
+
+describe('listEmployersPage pages', () => {
+  it('returns the requested slice and the total; vacancy counts belong to their own employer', async () => {
+    const ids: number[] = [];
+    for (let i = 0; i < 120; i++) ids.push((await createEmployer(db, { name: `E${i}` })).id);
+    await createVacancy(db, { employerId: ids[0], title: 'x' });
+    await createVacancy(db, { employerId: ids[0], title: 'y' });
+    await createVacancy(db, { employerId: ids[119], title: 'z' });
+    const first = await listEmployersPage(db, { page: 1 });
+    expect(first).toMatchObject({ total: 120, page: 1, pageCount: 3 });
+    expect(first.rows).toHaveLength(50);
+    expect(first.rows[0]).toMatchObject({ id: ids[119], vacancyCount: 1 });
+    const last = await listEmployersPage(db, { page: 3 });
+    expect(last.rows).toHaveLength(20);
+    expect(last.rows.at(-1)).toMatchObject({ id: ids[0], vacancyCount: 2 });
+    expect(last.rows[0]).toMatchObject({ vacancyCount: 0 });
+  });
+});

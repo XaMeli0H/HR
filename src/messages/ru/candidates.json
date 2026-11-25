@@ -93,7 +93,8 @@
   "funnel": {
     "title": "Воронка",
     "description": "Кандидаты в работе по этапам",
-    "empty": "Пусто"
+    "empty": "Пусто",
+    "showAll": "Показаны {shown, number} из {count, number} — открыть всех"
   },
   "errors": {
     "notFound": "Кандидат не найден",
