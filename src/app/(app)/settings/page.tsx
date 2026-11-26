@@ -2,6 +2,8 @@ import { getTranslations } from 'next-intl/server';
 import { Badge, Card, PageHeader, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { AddUserButton } from '@/features/settings/AddUserButton';
+import { BackupCard } from '@/features/settings/BackupCard';
+import { getBackupOverview } from '@/features/settings/backup-status';
 import { BaseCurrencyForm } from '@/features/settings/BaseCurrencyForm';
 import { RateForm } from '@/features/settings/RateForm';
 import { UserRowActions } from '@/features/settings/UserRowActions';
@@ -17,11 +19,12 @@ export async function generateMetadata() {
 
 export default async function SettingsPage() {
   const me = await requireUser();
-  const [t, users, base, rates] = await Promise.all([
+  const [t, users, base, rates, backup] = await Promise.all([
     getTranslations('settings'),
     listUsers(db),
     getBaseCurrency(db),
     getRates(db),
+    getBackupOverview(process.env),
   ]);
 
   return (
@@ -76,6 +79,7 @@ export default async function SettingsPage() {
             </div>
           </div>
         </Card>
+        <BackupCard overview={backup} />
       </div>
     </>
   );

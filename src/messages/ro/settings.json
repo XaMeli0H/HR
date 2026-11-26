@@ -29,6 +29,32 @@
     "rateLabel": "1 {currency} = ? {base}",
     "notSet": "Cursul nu este setat"
   },
+  "backup": {
+    "title": "Copii de rezervă",
+    "none": "Încă nu s-a făcut nicio copie.",
+    "noneHint": "Cum se configurează copiile criptate de noapte este descris în README, secțiunea «Резервные копии».",
+    "lastSuccess": "Ultima copie reușită",
+    "never": "încă nu a fost",
+    "lastRun": "Ultima rulare",
+    "size": "Dimensiune",
+    "encrypted": "Criptare",
+    "uploaded": "Trimitere în alt loc",
+    "yes": "da",
+    "no": "nu",
+    "notConfigured": "neconfigurată",
+    "state": {
+      "ok": "În regulă",
+      "failed": "Eroare",
+      "stale": "Demult",
+      "unencrypted": "Fără criptare",
+      "warning": "Există observații"
+    },
+    "failed": "Ultima rulare a eșuat: de data aceasta copia nu a fost creată sau nu a fost trimisă.",
+    "stale": "Ultima copie reușită are peste 36 de ore. Verificați că rularea de noapte funcționează.",
+    "unencrypted": "Copiile nu sunt criptate: le poate citi oricine are fișierul. Setați HR_BACKUP_GPG_RECIPIENT.",
+    "reason": "Motiv: {text}",
+    "readOnly": "Copiile le face serverul după program (pnpm backup); aici se vede doar starea lor."
+  },
   "errors": {
     "loginTaken": "Acest utilizator este deja folosit",
     "baseRate": "Cursul valutei de bază este întotdeauna 1",

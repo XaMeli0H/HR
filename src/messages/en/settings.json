@@ -29,6 +29,32 @@
     "rateLabel": "1 {currency} = ? {base}",
     "notSet": "Rate not set"
   },
+  "backup": {
+    "title": "Backups",
+    "none": "No backup has been made yet.",
+    "noneHint": "How to set up nightly encrypted backups is described in the README, section «Резервные копии» (Backups).",
+    "lastSuccess": "Last successful backup",
+    "never": "none yet",
+    "lastRun": "Last run",
+    "size": "Size",
+    "encrypted": "Encryption",
+    "uploaded": "Sent off-site",
+    "yes": "yes",
+    "no": "no",
+    "notConfigured": "not set up",
+    "state": {
+      "ok": "OK",
+      "failed": "Failed",
+      "stale": "Overdue",
+      "unencrypted": "Not encrypted",
+      "warning": "Needs attention"
+    },
+    "failed": "The last run failed: this time no backup was made or it was not sent.",
+    "stale": "The last successful backup is more than 36 hours old. Check that the nightly run works.",
+    "unencrypted": "Backups are not encrypted: anyone who has the file can read it. Set HR_BACKUP_GPG_RECIPIENT.",
+    "reason": "Reason: {text}",
+    "readOnly": "Backups are made by the server on a schedule (pnpm backup); this only shows their state."
+  },
   "errors": {
     "loginTaken": "This login is already taken",
     "baseRate": "The base currency rate is always 1",
