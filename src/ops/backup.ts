@@ -10,7 +10,8 @@ import {
   type BackupStatus,
   type EnvLike,
 } from '@/features/settings/backup-status';
-import { checkRecipient, writeArchive, type Tools } from './archive';
+import { validateRecipient } from './age';
+import { writeArchive, type Tools } from './archive';
 import {
   backupFileName,
   isInsideReal,
@@ -38,7 +39,7 @@ export type BackupOptions = {
   uploadDir: string;
   backupDir: string;
   statusFile: string;
-  /** HR_BACKUP_GPG_RECIPIENT; null when unset. */
+  /** HR_BACKUP_AGE_RECIPIENT (`age1…`); null when unset. */
   recipient: string | null;
   /** `--unencrypted`: allowed only on purpose, recorded in the status. */
   unencrypted: boolean;
@@ -50,7 +51,6 @@ export type BackupOptions = {
   /** Test hook, see `writeArchive`. */
   createOutput?: (file: string) => Writable;
   tar?: string;
-  gpg?: string;
   env?: NodeJS.ProcessEnv;
   log?: Log;
 };
@@ -88,7 +88,7 @@ export function backupOptionsFromEnv(
       uploadDir: path.resolve(env.HR_UPLOAD_DIR || 'data/uploads'),
       backupDir: path.resolve(env.HR_BACKUP_DIR || DEFAULT_BACKUP_DIR),
       statusFile: backupStatusPath({ HR_DB_URL: dbUrl, HR_BACKUP_STATUS_FILE: env.HR_BACKUP_STATUS_FILE }),
-      recipient: env.HR_BACKUP_GPG_RECIPIENT?.trim() || null,
+      recipient: env.HR_BACKUP_AGE_RECIPIENT?.trim() || null,
       unencrypted: argv.includes('--unencrypted'),
       keep,
       uploadCommand: env.HR_BACKUP_UPLOAD_CMD?.trim() || null,
@@ -160,7 +160,7 @@ export async function recordRefusal(statusFile: string, error: string, now: numb
 export async function runBackup(options: BackupOptions): Promise<BackupResult> {
   const log = options.log ?? consoleLog;
   const now = options.now ?? Date.now;
-  const tools: Tools = { tar: options.tar ?? 'tar', gpg: options.gpg ?? 'gpg', env: options.env ?? process.env };
+  const tools: Tools = { tar: options.tar ?? 'tar', env: options.env ?? process.env };
   const step = (n: number, text: string) => log.info(`Шаг ${n} из ${STEPS}. ${text}`);
   const detail = (line: string) => log.error(`  подробности: ${line}`);
   const previous = await readBackupStatus(options.statusFile);
@@ -180,7 +180,7 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     // Checks first: a refused run creates nothing but the status.
     if (encrypted && !options.recipient) {
       throw new OpsError(
-        'Не задан HR_BACKUP_GPG_RECIPIENT — открытый ключ, которым шифруются копии. Копия не создана. ' +
+        'Не задан HR_BACKUP_AGE_RECIPIENT — открытый ключ age (age1…), которым шифруются копии. Копия не создана. ' +
           'Настройка описана в README, раздел «Резервные копии». Для опыта без шифрования: --unencrypted.',
       );
     }
@@ -190,7 +190,7 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     if (!dbStat?.isFile()) throw new OpsError(`Файл базы не найден: ${dbFile}`);
     if (await isInsideReal(backupDir, uploadDir)) throw new OpsError('HR_BACKUP_DIR не может быть внутри папки загрузок.');
     if (await isInsideReal(dbFile, backupDir)) throw new OpsError('Файл базы не может лежать в папке копий.');
-    if (encrypted) await checkRecipient(tools, options.recipient!);
+    const recipient = encrypted ? validateRecipient(options.recipient!) : null;
 
     log.info(encrypted ? 'Резервная копия HRmanager (зашифрованная).' : 'Резервная копия HRmanager БЕЗ шифрования (--unencrypted).');
     // The plaintext snapshot never goes to HR_BACKUP_DIR (it may be synced or mounted):
@@ -233,7 +233,7 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
         uploadDir,
         uploads,
         out: partial,
-        recipient: encrypted ? options.recipient : null,
+        recipient,
         tools,
         detail,
         createOutput: options.createOutput,

@@ -1,14 +1,19 @@
+import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, mkdtemp, open, readdir, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@libsql/client';
 import { DEFAULT_DB_FILE, databaseFilePath } from '@/features/settings/backup-status';
+import { Decrypter } from 'age-encryption';
+import { AGE_MAGIC, classifyDecryptError, loadIdentity, MESSAGES, promptHidden, type PassphraseSource } from './age';
 import { checkArchive, extractArchive, type Tools } from './archive';
 import { isInside, resolveReal } from './files';
 import { consoleLog, describeError, OpsError, type Log } from './log';
 import { documentProblems, documentRows, listUploads, parseManifest, sha256File, tableCounts, type Manifest } from './manifest';
-import { capture, lastLine } from './proc';
 
 /**
  * `pnpm backup:verify <file>` and `pnpm backup:restore <file> --to <dir>`.
@@ -26,7 +31,12 @@ export type RestoreResult = { ok: boolean; checks: Check[]; warnings: string[]; 
 
 export type RestoreOptions = {
   file: string;
-  gpg?: string;
+  /** age identity file (`--identity`, HR_BACKUP_IDENTITY_FILE), plain or passphrase-protected. */
+  identityFile?: string;
+  /** Passphrase of a protected identity file; default: asked on the terminal without echo. */
+  passphrase?: PassphraseSource;
+  /** Test hook: called with the size of every decrypted chunk (streaming check). */
+  onDecryptedChunk?: (bytes: number) => void;
   tar?: string;
   env?: NodeJS.ProcessEnv;
   log?: Log;
@@ -49,24 +59,25 @@ const CHECK_TITLES: Record<Check['id'], string> = {
 };
 
 function tools(options: RestoreOptions): Tools {
-  return { tar: options.tar ?? 'tar', gpg: options.gpg ?? 'gpg', env: options.env ?? process.env };
+  return { tar: options.tar ?? 'tar', env: options.env ?? process.env };
 }
 
-async function isGzip(file: string): Promise<boolean> {
+async function readHead(file: string): Promise<Buffer> {
   const handle = await open(file, 'r');
   try {
-    const head = Buffer.alloc(2);
-    await handle.read(head, 0, 2, 0);
-    return head[0] === 0x1f && head[1] === 0x8b;
+    const head = Buffer.alloc(64);
+    const { bytesRead } = await handle.read(head, 0, 64, 0);
+    return head.subarray(0, bytesRead);
   } finally {
     await handle.close();
   }
 }
 
-/** The plain .tar.gz: the file itself when unencrypted, else decrypted into `work`. */
-async function plainArchive(file: string, work: string, t: Tools, log: Log, allowUnencrypted: boolean): Promise<string> {
-  if (await isGzip(file)) {
-    if (!allowUnencrypted) {
+/** The plain .tar.gz: the file itself when unencrypted, else decrypted into `work` (streaming). */
+async function plainArchive(file: string, work: string, options: RestoreOptions, log: Log): Promise<string> {
+  const head = await readHead(file);
+  if (head[0] === 0x1f && head[1] === 0x8b) {
+    if (!options.allowUnencrypted) {
       throw new OpsError(
         'Файл не зашифрован. Настоящие копии всегда зашифрованы; незашифрованный файл мог подложить кто угодно. ' +
           'Если это ваш опыт с --unencrypted, повторите команду с флагом --unencrypted.',
@@ -75,13 +86,41 @@ async function plainArchive(file: string, work: string, t: Tools, log: Log, allo
     log.info('Копия не зашифрована (создана с --unencrypted), принята по флагу --unencrypted.');
     return file;
   }
+  if (!head.toString('latin1').startsWith(AGE_MAGIC + '\n')) {
+    throw new OpsError('Это не копия HRmanager: файл не в формате age и не архив .tar.gz.');
+  }
+  if (!options.identityFile) {
+    throw new OpsError(
+      'Копия зашифрована. Укажите файл ключа, созданный pnpm backup:keygen: --identity <файл> (или HR_BACKUP_IDENTITY_FILE).',
+    );
+  }
+  const identity = await loadIdentity(options.identityFile, options.passphrase ?? (() => promptHidden('Парольная фраза файла ключа: ')));
+  const decrypter = new Decrypter();
+  decrypter.addIdentity(identity);
+  let decrypted: ReadableStream<Uint8Array>;
+  try {
+    // The header (recipients, MAC) is checked before this resolves.
+    decrypted = await decrypter.decrypt(Readable.toWeb(createReadStream(file)) as ReadableStream<Uint8Array>);
+  } catch (error) {
+    throw new OpsError(MESSAGES[classifyDecryptError(error)]);
+  }
   const out = path.join(work, 'archive.tar.gz');
-  // --batch: gpg itself never prompts; the passphrase of the private key is asked by gpg-agent's pinentry.
-  const r = await capture(t.gpg, ['--batch', '--yes', '--quiet', '--output', out, '--decrypt', file], { label: 'gpg', env: t.env });
-  if (r.code !== 0) {
-    const line = lastLine(r.stderr);
-    if (line) log.error(`  подробности: ${line}`);
-    throw new OpsError('Не удалось расшифровать копию: нет закрытого ключа на этом компьютере или файл повреждён.');
+  const count = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      options.onDecryptedChunk?.(chunk.length);
+      callback(null, chunk);
+    },
+  });
+  try {
+    // Every 64 KB chunk is authenticated; a flipped or missing byte fails the chunk.
+    await pipeline(
+      Readable.fromWeb(decrypted as NodeReadableStream<Uint8Array>),
+      count,
+      createWriteStream(out, { flags: 'wx', mode: 0o600 }),
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code && /^E[A-Z]+$/.test((error as NodeJS.ErrnoException).code!)) throw error;
+    throw new OpsError(MESSAGES.damaged);
   }
   log.info('Копия расшифрована.');
   return out;
@@ -174,7 +213,7 @@ async function restoreInto(options: RestoreOptions, target: string, log: Log): P
   try {
     const st = await stat(options.file).catch(() => null);
     if (!st?.isFile()) throw new OpsError(`Файл копии не найден: ${options.file}`);
-    const archive = await plainArchive(options.file, work, t, log, options.allowUnencrypted ?? false);
+    const archive = await plainArchive(options.file, work, options, log);
     await checkArchive(t, archive);
     await extractArchive(t, archive, target);
     await mkdir(path.join(target, 'uploads'), { recursive: true, mode: 0o700 });
@@ -243,7 +282,10 @@ export async function restoreBackup(options: RestoreOptions & { to: string; live
 }
 
 const USAGE =
-  'Использование:\n  pnpm backup:verify <файл копии> [--unencrypted]\n  pnpm backup:restore <файл копии> --to <пустая папка> [--unencrypted]';
+  'Использование:\n' +
+  '  pnpm backup:verify <файл копии> --identity <файл ключа> [--unencrypted]\n' +
+  '  pnpm backup:restore <файл копии> --to <пустая папка> --identity <файл ключа> [--unencrypted]\n' +
+  'Вместо --identity можно задать HR_BACKUP_IDENTITY_FILE.';
 
 /** The live data and uploads folders named by the environment (as the app reads them). */
 function liveDirsFromEnv(env: NodeJS.ProcessEnv): string[] {
@@ -251,17 +293,42 @@ function liveDirsFromEnv(env: NodeJS.ProcessEnv): string[] {
   return [...(dbFile ? [path.dirname(dbFile)] : []), path.resolve(env.HR_UPLOAD_DIR || 'data/uploads')];
 }
 
+/** `--name value` pairs and the remaining positional words; null when malformed. */
+export function parseRestoreArgs(argv: string[]): { file: string; to: string | null; identity: string | null; unencrypted: boolean } | null {
+  let to: string | null = null;
+  let identity: string | null = null;
+  let unencrypted = false;
+  const positional: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--unencrypted') unencrypted = true;
+    else if (a === '--to' || a === '--identity') {
+      const value = argv[++i];
+      if (!value) return null;
+      if (a === '--to') to = value;
+      else identity = value;
+    } else if (a.startsWith('--')) return null;
+    else positional.push(a);
+  }
+  return positional.length === 1 ? { file: positional[0], to, identity, unencrypted } : null;
+}
+
 async function main(): Promise<void> {
-  const [command, ...args] = process.argv.slice(2);
-  const allowUnencrypted = args.includes('--unencrypted');
-  const rest = args.filter((a) => a !== '--unencrypted');
-  const to = rest.indexOf('--to');
-  const file = rest.find((a, i) => !a.startsWith('--') && !(to >= 0 && i === to + 1));
+  const [command, ...argv] = process.argv.slice(2);
+  const args = parseRestoreArgs(argv);
+  const env = process.env;
+  const fromEnv = env.HR_BACKUP_IDENTITY_PASSPHRASE;
+  const common = args && {
+    file: args.file,
+    allowUnencrypted: args.unencrypted,
+    identityFile: args.identity ?? (env.HR_BACKUP_IDENTITY_FILE || undefined),
+    passphrase: fromEnv !== undefined ? async () => fromEnv : undefined,
+  };
   let result: RestoreResult | null = null;
-  if (command === 'verify' && file && rest.length === 1) {
-    result = await verifyBackup({ file, allowUnencrypted });
-  } else if (command === 'restore' && file && to >= 0 && rest[to + 1] && rest.length === 3) {
-    result = await restoreBackup({ file, to: rest[to + 1], allowUnencrypted, liveDirs: liveDirsFromEnv(process.env) });
+  if (command === 'verify' && common && args.to === null) {
+    result = await verifyBackup(common);
+  } else if (command === 'restore' && common && args.to !== null) {
+    result = await restoreBackup({ ...common, to: args.to, liveDirs: liveDirsFromEnv(env) });
   } else {
     console.error(USAGE);
   }

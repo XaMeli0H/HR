@@ -1,21 +1,14 @@
-import { execFile, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, lstat, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createServer } from 'node:net';
-import { promisify } from 'node:util';
 import { createDb, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import { createCandidate } from '@/features/candidates/service';
 import { addDocument, type Document } from '@/features/documents/service';
 import { createUser } from '@/features/settings/service';
-import { lastLine } from '../proc';
-import { buildTestKeyPair, decryptOpenPgp, type TestKeyPair } from './openpgp-key';
+import { generateKeyFile } from '../keygen';
 
-/** TEST ONLY: live data, gpg homes and helpers shared by the backup tests. */
-
-const run = promisify(execFile);
+/** TEST ONLY: live data, age keys and helpers shared by the backup tests. */
 
 export const UNIQUE_NAME = 'Zhanibekovich';
 
@@ -69,100 +62,22 @@ export async function treeHash(dir: string): Promise<Record<string, string>> {
   return out;
 }
 
-export type GpgSetup = {
-  /** Environment for every gpg call of the test (GNUPGHOME of a throwaway home). */
-  env: NodeJS.ProcessEnv;
-  home: string;
-  /** Recipient for `pnpm backup`: gpg's own key when gpg works fully, else the Node-built test key. */
-  recipient: string;
-  key: TestKeyPair;
-  /**
-   * Program to use for decryption in restore/verify: real `gpg` when this machine can do
-   * secret-key operations, otherwise a stand-in that decrypts with the test key in Node
-   * (and passes everything else to the real gpg).
-   */
-  decryptProgram: string;
-  /** Why gpg's own decryption cannot run here; null when it can. */
-  agentProblem: string | null;
-};
+export const TEST_PASSPHRASE = 'correct horse battery staple';
 
-const FULL_UID_EMAIL = 'backup-full@example.invalid';
-const FULL_UID = `HR Backup Full <${FULL_UID_EMAIL}>`;
-
-/** gpg-agent needs a Unix socket in the gpg home; some sandboxes forbid creating one. */
-function socketProblem(home: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const server = createServer();
-    server.once('error', (e: NodeJS.ErrnoException) => resolve(`gpg-agent cannot run here: creating a Unix socket fails with ${e.code}`));
-    server.listen(path.join(home, 'probe.sock'), () => server.close(() => resolve(null)));
-  });
-}
-
-/** Decrypts a backup for content checks: gpg itself when it can, else the Node decryptor. */
-export async function decryptForTest(gpg: GpgSetup, bytes: Buffer): Promise<Buffer> {
-  if (gpg.agentProblem) return decryptOpenPgp(bytes, gpg.key.secret);
-  const r = spawnSync('gpg', ['--batch', '--quiet', '--decrypt'], { env: gpg.env, input: bytes, maxBuffer: 1 << 30 });
-  if (r.status !== 0) throw new Error(`gpg --decrypt failed: ${r.stderr}`);
-  return r.stdout;
-}
+export type TestKey = { identityFile: string; recipient: string; passphrase: string | null };
 
 /**
- * Synchronous version of the socket probe, for test titles: why gpg's own decryption
- * cannot run on this machine, or null.
+ * A real age key pair made by `pnpm backup:keygen`'s own code, in `dir`. Passphrase-
+ * protected by default, with a low scrypt work factor so each open takes milliseconds.
  */
-export function gpgAgentProblemSync(): string | null {
-  const script =
-    "const s=require('net').createServer();const p=require('path').join(require('os').tmpdir(),'hr-sock-'+process.pid);" +
-    "s.on('error',e=>{console.log(e.code);process.exit(0)});s.listen(p,()=>s.close(()=>process.exit(0)))";
-  const r = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8' });
-  const code = r.stdout.trim();
-  return code ? `gpg-agent cannot run here: creating a Unix socket fails with ${code}` : null;
+export async function makeKey(dir: string, name = 'key.age', passphrase: string | null = TEST_PASSPHRASE): Promise<TestKey> {
+  const quiet = { info: () => {}, error: () => {} };
+  const identityFile = path.join(dir, name);
+  const { recipient } = await generateKeyFile({ out: identityFile, passphrase, log: quiet, scryptWorkFactor: 10 });
+  return { identityFile, recipient, passphrase };
 }
 
-export function gpgAvailable(): boolean {
-  return spawnSync('gpg', ['--version'], { stdio: 'ignore' }).status === 0;
-}
-
-/** A throwaway gpg home (short path, for the agent socket) with the test public key imported. */
-export async function setupGpg(): Promise<GpgSetup> {
-  const base = (process.env.TMPDIR ?? os.tmpdir()).length < 40 ? (process.env.TMPDIR ?? os.tmpdir()) : '/tmp';
-  const home = await mkdtemp(path.join(base, 'g-'));
-  await chmod(home, 0o700);
-  const env: NodeJS.ProcessEnv = { ...process.env, GNUPGHOME: home };
-  const key = buildTestKeyPair('HR Backup Test <backup-test@example.invalid>');
-  await writeFile(path.join(home, 'test.pub'), key.publicKey);
-  // Exit status is not trusted here: without an agent gpg reports an error after importing.
-  await run('gpg', ['--batch', '--no-autostart', '--import', path.join(home, 'test.pub')], { env }).catch(() => {});
-  await run('gpg', ['--batch', '--list-keys', key.fingerprint], { env });
-
-  let agentProblem = await socketProblem(home);
-  let recipient = key.fingerprint;
-  if (!agentProblem) {
-    const probe = spawnSync(
-      'gpg',
-      ['--batch', '--pinentry-mode', 'loopback', '--passphrase', '', '--quick-generate-key', FULL_UID, 'default', 'default', 'never'],
-      { env, encoding: 'utf8', timeout: 60_000 },
-    );
-    if (probe.status === 0) recipient = FULL_UID_EMAIL;
-    else agentProblem = `gpg could not generate a key: ${lastLine(probe.stderr ?? '')}`;
-  }
-
-  let decryptProgram = 'gpg';
-  if (agentProblem) {
-    await writeFile(path.join(home, 'secret.json'), JSON.stringify(key.secret), { mode: 0o600 });
-    decryptProgram = path.join(home, 'fake-gpg.sh');
-    const script = path.join(import.meta.dirname, 'fake-gpg.ts');
-    await writeFile(
-      decryptProgram,
-      `#!/bin/sh\nexec '${process.execPath}' --import tsx '${script}' "$@"\n`,
-      { mode: 0o700 },
-    );
-    env.FAKE_GPG_SECRET = path.join(home, 'secret.json');
-  }
-  return { env, home, recipient, key, decryptProgram, agentProblem };
-}
-
-export async function teardownGpg(gpg: GpgSetup | null): Promise<void> {
-  if (!gpg) return;
-  await run('gpgconf', ['--homedir', gpg.home, '--kill', 'gpg-agent'], { env: gpg.env }).catch(() => {});
+/** Options for verify/restore with this key. */
+export function keyOptions(key: TestKey): { identityFile: string; passphrase: () => Promise<string> } {
+  return { identityFile: key.identityFile, passphrase: async () => key.passphrase ?? '' };
 }

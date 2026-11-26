@@ -1,12 +1,14 @@
 import { createWriteStream } from 'node:fs';
 import { chmod, lstat, open, readdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Writable } from 'node:stream';
+import { Readable, type Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { isSafeSegment } from './files';
 import { OpsError } from './log';
 import type { UploadFile } from './manifest';
-import { capture, killChild, lastLine, start, type Exit } from './proc';
+import { encryptStream } from './age';
+import { capture, killChild, lastLine, start } from './proc';
 
 /**
  * Archive layout: `hr.db`, `manifest.json`, `uploads/<candidate>/<file>`.
@@ -18,63 +20,20 @@ import { capture, killChild, lastLine, start, type Exit } from './proc';
 
 export type Tools = {
   tar: string;
-  gpg: string;
-  /** Environment for tar and gpg (GNUPGHOME etc.). */
+  /** Environment for tar. */
   env: NodeJS.ProcessEnv;
 };
-
-/** Never ask questions, never fetch keys from the network, never compress twice. */
-export function gpgEncryptArgs(recipient: string): string[] {
-  return [
-    '--batch',
-    '--yes',
-    '--no-tty',
-    '--quiet',
-    '--trust-model',
-    'always',
-    '--auto-key-locate',
-    'local',
-    '--no-auto-key-retrieve',
-    '--compress-algo',
-    'none',
-    '--encrypt',
-    '--recipient',
-    recipient,
-  ];
-}
 
 function tarEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   // macOS bsdtar would otherwise add "._name" AppleDouble entries; ignored elsewhere.
   return { ...env, COPYFILE_DISABLE: '1' };
 }
 
-/** A public key for `recipient` exists in the keyring (checked before any work is done). */
-export async function checkRecipient(tools: Tools, recipient: string): Promise<void> {
-  const r = await capture(tools.gpg, ['--batch', '--no-tty', '--with-colons', '--list-keys', '--', recipient], {
-    label: 'gpg',
-    env: tools.env,
-  });
-  if (r.code !== 0 || !/^pub:/m.test(r.stdout)) {
-    throw new OpsError(
-      'Открытый ключ получателя из HR_BACKUP_GPG_RECIPIENT не найден в связке ключей gpg на этом компьютере. ' +
-        'Импортируйте его (gpg --import <файл ключа>) и повторите.',
-    );
-  }
-}
-
-function gpgEncryptError(exit: Exit): OpsError {
-  if (/no public key/i.test(exit.stderr)) {
-    return new OpsError('Открытый ключ получателя из HR_BACKUP_GPG_RECIPIENT не найден в связке ключей gpg.');
-  }
-  if (/unusable public key|expired|revoked/i.test(exit.stderr)) {
-    return new OpsError('Ключ получателя непригоден для шифрования: просрочен, отозван или не умеет шифровать.');
-  }
-  return new OpsError(`gpg не смог зашифровать копию (код ${exit.code ?? exit.signal}).`);
-}
-
 /**
- * Streams tar → gzip → (gpg) into `out`, created first with mode 0600 and `wx` (never
+ * Streams tar → gzip → (age) into `out`, created first with mode 0600 and `wx` (never
  * an existing file), then fsync'ed. `tempDir` must hold `hr.db` and `manifest.json`.
+ * Encryption runs in-process on web streams (64 KB chunks) with back-pressure all the way:
+ * nothing is buffered beyond a few chunks, whatever the size of the archive.
  * Returns the size of the written file. On any failure throws; the caller removes `out`.
  */
 export async function writeArchive(input: {
@@ -82,6 +41,7 @@ export async function writeArchive(input: {
   uploadDir: string;
   uploads: UploadFile[];
   out: string;
+  /** age recipient (`age1…`); null = unencrypted experiment. */
   recipient: string | null;
   tools: Tools;
   /** Console-only details of a failing tool. */
@@ -107,13 +67,9 @@ export async function writeArchive(input: {
     stdout: 'pipe',
     env: tarEnv(input.tools.env),
   });
-  const gpg = input.recipient
-    ? start(input.tools.gpg, gpgEncryptArgs(input.recipient), { label: 'gpg', stdin: 'pipe', stdout: 'pipe', env: input.tools.env })
-    : null;
-  const children = gpg ? [tar.child, gpg.child] : [tar.child];
-  // The first failure anywhere stops everything: a child left waiting on a full pipe would
+  // The first failure anywhere stops tar: a child left waiting on a full pipe would
   // otherwise hang the run forever (no error, no status, plaintext left behind).
-  const stopAll = () => children.forEach(killChild);
+  const stopAll = () => killChild(tar.child);
   const watch = <T,>(p: Promise<T>, failed: (v: T) => boolean = () => false): Promise<T> =>
     p.then(
       (v) => {
@@ -127,35 +83,32 @@ export async function writeArchive(input: {
     );
 
   const file = input.createOutput ? input.createOutput(input.out) : createWriteStream(input.out, { flags: 'r+' });
-  const streams: Promise<void>[] = gpg
-    ? [watch(pipeline(tar.child.stdout!, gpg.child.stdin!)), watch(pipeline(gpg.child.stdout!, file))]
-    : [watch(pipeline(tar.child.stdout!, file))];
-  const exited = (e: Exit | null) => e !== null && e.code !== 0;
+  const source = tar.child.stdout!;
+  const written = input.recipient
+    ? watch(
+        (async () => {
+          const encrypted = await encryptStream(input.recipient!, Readable.toWeb(source) as ReadableStream<Uint8Array>);
+          // pipeline tears the whole chain down on an error on either side: destroying the
+          // web stream cancels the encryption and the source, which closes tar's pipe.
+          await pipeline(Readable.fromWeb(encrypted as NodeReadableStream<Uint8Array>), file);
+        })(),
+      )
+    : watch(pipeline(source, file));
 
-  const [tarExit, gpgExit, ...written] = await Promise.allSettled([
-    watch(tar.done, exited),
-    watch(gpg?.done ?? Promise.resolve(null), exited),
-    ...streams,
-  ]);
-  // Report the cause, not its echo: a child's own failure first, then a write error such
-  // as a full disk (which also breaks the pipes), then broken pipes between the children.
-  if (gpgExit.status === 'rejected') throw gpgExit.reason;
+  const [tarExit, write] = await Promise.allSettled([watch(tar.done, (e) => e.code !== 0), written]);
+  // Report the cause, not its echo: tar not starting; then a write error such as a full
+  // disk (which also kills tar); then tar's own failure; then anything else.
   if (tarExit.status === 'rejected') throw tarExit.reason;
-  const fileWrite = written[written.length - 1];
-  if (fileWrite.status === 'rejected' && ['ENOSPC', 'EDQUOT', 'EIO', 'EACCES'].includes((fileWrite.reason as NodeJS.ErrnoException).code ?? '')) {
-    throw fileWrite.reason;
-  }
-  if (gpgExit.value && gpgExit.value.code !== 0 && gpgExit.value.signal !== 'SIGKILL') {
-    if (lastLine(gpgExit.value.stderr)) input.detail(`gpg: ${lastLine(gpgExit.value.stderr)}`);
-    throw gpgEncryptError(gpgExit.value);
+  if (write.status === 'rejected' && ['ENOSPC', 'EDQUOT', 'EIO', 'EACCES'].includes((write.reason as NodeJS.ErrnoException).code ?? '')) {
+    throw write.reason;
   }
   if (tarExit.value.code !== 0 && tarExit.value.signal !== 'SIGKILL') {
     if (lastLine(tarExit.value.stderr)) input.detail(`tar: ${lastLine(tarExit.value.stderr)}`);
     if (/no space/i.test(tarExit.value.stderr)) throw new OpsError('Недостаточно места на диске.');
     throw new OpsError(`tar не смог упаковать данные (код ${tarExit.value.code ?? tarExit.value.signal}). Возможно, файл исчез во время копирования; повторите.`);
   }
-  for (const w of written) if (w.status === 'rejected') throw w.reason;
-  if (gpgExit.value?.signal || tarExit.value.signal) throw new OpsError('Упаковка остановлена.');
+  if (write.status === 'rejected') throw write.reason;
+  if (tarExit.value.signal) throw new OpsError('Упаковка остановлена.');
 
   const handle = await open(input.out, 'r+');
   try {

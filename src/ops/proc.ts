@@ -41,7 +41,7 @@ export function collectTail(stream: Readable | null | undefined, limit = 4096): 
 
 /**
  * Starts `program`. A program that cannot be started (missing, not executable) rejects
- * `done` with an OpsError naming `label`, e.g. "gpg". With `timeoutMs` the child is
+ * `done` with an OpsError naming `label`, e.g. "tar". With `timeoutMs` the child is
  * killed when the time is up and `timedOut` is set.
  */
 export function start(
@@ -51,14 +51,12 @@ export function start(
     label: string;
     stdin?: 'ignore' | 'pipe' | 'inherit';
     stdout?: 'ignore' | 'pipe';
-    /** Extra pipes after stderr (fd 3, 4, …), e.g. for `gpg --status-fd 3`. */
-    extraPipes?: number;
     env?: NodeJS.ProcessEnv;
     cwd?: string;
     timeoutMs?: number;
   },
 ): Spawned {
-  const stdio: StdioOptions = [opts.stdin ?? 'ignore', opts.stdout ?? 'ignore', 'pipe', ...Array(opts.extraPipes ?? 0).fill('pipe')];
+  const stdio: StdioOptions = [opts.stdin ?? 'ignore', opts.stdout ?? 'ignore', 'pipe'];
   const child = spawn(program, args, { stdio, env: opts.env, cwd: opts.cwd, shell: false });
   active.add(child);
   const stderr = collectTail(child.stderr);

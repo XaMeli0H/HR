@@ -21,13 +21,13 @@ function status(patch: Partial<BackupStatus> = {}): BackupStatus {
     lastRunAt: NOW - HOUR,
     lastSuccessAt: NOW - HOUR,
     ok: true,
-    file: 'hr-backup-20261126-110000.tar.gz.gpg',
+    file: 'hr-backup-20261126-110000.tar.gz.age',
     sizeBytes: 12_345,
     encrypted: true,
     uploaded: null,
     error: null,
     warning: null,
-    lastSuccess: { at: NOW - HOUR, file: 'hr-backup-20261126-110000.tar.gz.gpg', sizeBytes: 12_345, encrypted: true, uploaded: null },
+    lastSuccess: { at: NOW - HOUR, file: 'hr-backup-20261126-110000.tar.gz.age', sizeBytes: 12_345, encrypted: true, uploaded: null },
     ...patch,
   };
 }

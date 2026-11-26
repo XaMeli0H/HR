@@ -10,11 +10,10 @@ import { candidates } from '@/db/schema';
 import { runBackup, type BackupOptions } from './backup';
 import type { Log } from './log';
 import { restoreBackup, verifyBackup } from './restore';
-import { closeDb, gpgAvailable, makeLive, setupGpg, teardownGpg, treeHash, type GpgSetup, type Live } from './test-support/fixture';
+import { closeDb, keyOptions, makeKey, makeLive, treeHash, type Live, type TestKey } from './test-support/fixture';
 import { buildTarGz } from './test-support/tar-builder';
 
 const run = promisify(execFile);
-const HAS_GPG = gpgAvailable();
 const T0 = Date.UTC(2026, 10, 26, 2, 0, 0);
 
 const quiet = (): Log & { lines: string[] } => {
@@ -22,14 +21,13 @@ const quiet = (): Log & { lines: string[] } => {
   return { lines, info: (l) => lines.push(l), error: (l) => lines.push(`ERR ${l}`) };
 };
 
-let gpg: GpgSetup | null = null;
+let keys: string;
+let key: TestKey;
 beforeAll(async () => {
-  if (HAS_GPG) gpg = await setupGpg();
-}, 120_000);
-afterAll(async () => {
-  await teardownGpg(gpg);
-  if (gpg) await rm(gpg.home, { recursive: true, force: true });
+  keys = await mkdtemp(path.join(os.tmpdir(), 'hr-restore-keys-'));
+  key = await makeKey(keys);
 });
+afterAll(() => rm(keys, { recursive: true, force: true }));
 
 let root: string;
 let live: Live;
@@ -71,13 +69,13 @@ async function repack(dir: string, out: string): Promise<void> {
 describe('restore', () => {
   it('restores a copy that the app can open: same candidates, same document bytes; live data untouched', async () => {
     const backup = await runBackup(
-      HAS_GPG ? backupOptions({ unencrypted: false, recipient: gpg!.recipient, env: gpg!.env }) : backupOptions(),
+      backupOptions({ unencrypted: false, recipient: key.recipient }),
     );
     expect(backup.ok).toBe(true);
     const before = await treeHash(live.dir);
     const to = path.join(root, 'restored here');
     const log = quiet();
-    const result = await restoreBackup({ file: backup.file!, to, gpg: gpg?.decryptProgram, env: gpg?.env, log });
+    const result = await restoreBackup({ file: backup.file!, to, ...keyOptions(key), log });
     expect(result.error).toBeNull();
     expect(result.ok).toBe(true);
     expect(log.lines).toContain(`  HR_DB_URL=file:${path.join(to, 'hr.db')}`);
@@ -187,11 +185,11 @@ describe('restore', () => {
     }
   });
 
-  it('refuses a file that is neither gzip nor decryptable', async () => {
-    const file = path.join(root, 'junk.gpg');
+  it('refuses a file that is neither gzip nor age', async () => {
+    const file = path.join(root, 'junk.age');
     await writeFile(file, 'not a backup at all');
-    const result = await verifyBackup({ file, gpg: gpg?.decryptProgram, env: gpg?.env, log: quiet() });
+    const result = await verifyBackup({ file, ...keyOptions(key), log: quiet() });
     expect(result.ok).toBe(false);
-    expect(result.error).toMatch(/расшифровать|gpg/);
+    expect(result.error).toMatch(/не копия HRmanager/);
   });
 });

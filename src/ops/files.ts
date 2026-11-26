@@ -1,8 +1,8 @@
 import { lstat, readdir, realpath, rm, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
-/** `hr-backup-YYYYMMDD-HHmmss.tar.gz.gpg` (or `.tar.gz` for an unencrypted copy), UTC. */
-export const BACKUP_FILE_PATTERN = /^hr-backup-\d{8}-\d{6}\.tar\.gz(\.gpg)?$/;
+/** `hr-backup-YYYYMMDD-HHmmss.tar.gz.age` (or `.tar.gz` for an unencrypted copy), UTC. */
+export const BACKUP_FILE_PATTERN = /^hr-backup-\d{8}-\d{6}\.tar\.gz(\.age)?$/;
 
 export const TEMP_PREFIX = '.hr-backup-tmp-';
 export const PARTIAL_SUFFIX = '.partial';
@@ -10,7 +10,7 @@ export const PARTIAL_SUFFIX = '.partial';
 export function backupFileName(now: number, encrypted: boolean): string {
   const iso = new Date(now).toISOString(); // 2026-11-26T02:00:00.000Z
   const stamp = `${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}-${iso.slice(11, 13)}${iso.slice(14, 16)}${iso.slice(17, 19)}`;
-  return `hr-backup-${stamp}.tar.gz${encrypted ? '.gpg' : ''}`;
+  return `hr-backup-${stamp}.tar.gz${encrypted ? '.age' : ''}`;
 }
 
 /**

@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
+import { randomBytes } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { Decrypter } from 'age-encryption';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,16 +14,10 @@ import { backupOptionsFromEnv, runBackup, type BackupOptions } from './backup';
 import { BACKUP_FILE_PATTERN } from './files';
 import type { Log } from './log';
 import { verifyBackup } from './restore';
-import { decryptForTest, gpgAgentProblemSync, gpgAvailable, makeLive, setupGpg, teardownGpg, treeHash, UNIQUE_NAME, type GpgSetup, type Live } from './test-support/fixture';
+import { loadIdentity, MESSAGES } from './age';
+import { keyOptions, makeKey, makeLive, treeHash, UNIQUE_NAME, type Live, type TestKey } from './test-support/fixture';
 
 const run = promisify(execFile);
-const HAS_GPG = gpgAvailable();
-const AGENT_PROBLEM = HAS_GPG ? gpgAgentProblemSync() : null;
-const GPG_TITLE = !HAS_GPG
-  ? 'backup with gpg (skipped: gpg is not installed)'
-  : AGENT_PROBLEM
-    ? `backup with gpg (real gpg encrypts; decryption by a Node stand-in because ${AGENT_PROBLEM})`
-    : 'backup with gpg (real gpg encrypts and decrypts)';
 const T0 = Date.UTC(2026, 10, 26, 2, 0, 0);
 
 function memoryLog(): Log & { lines: string[] } {
@@ -28,13 +25,17 @@ function memoryLog(): Log & { lines: string[] } {
   return { lines, info: (l) => lines.push(l), error: (l) => lines.push(`ERR ${l}`) };
 }
 
-let gpg: GpgSetup | null = null;
+// One real key pair (passphrase-protected) and one other key for the whole file.
+let keys: string;
+let key: TestKey;
+let otherKey: TestKey;
 beforeAll(async () => {
-  if (HAS_GPG) gpg = await setupGpg();
-}, 120_000);
+  keys = await mkdtemp(path.join(os.tmpdir(), 'hr-keys-'));
+  key = await makeKey(keys, 'owner.age');
+  otherKey = await makeKey(keys, 'other.txt', null);
+});
 afterAll(async () => {
-  await teardownGpg(gpg);
-  if (gpg) await rm(gpg.home, { recursive: true, force: true });
+  await rm(keys, { recursive: true, force: true });
 });
 
 let root: string;
@@ -51,12 +52,11 @@ function options(patch: Partial<BackupOptions> = {}): BackupOptions {
     uploadDir: live.uploadDir,
     backupDir: path.join(root, 'backups dir'),
     statusFile: path.join(live.dir, 'backup-status.json'),
-    recipient: gpg?.recipient ?? null,
+    recipient: key.recipient,
     unencrypted: false,
     keep: 14,
     uploadCommand: null,
     now: () => T0,
-    env: gpg?.env ?? process.env,
     log: memoryLog(),
     ...patch,
   };
@@ -68,7 +68,7 @@ async function backupFiles(dir: string): Promise<string[]> {
 
 describe('backupOptionsFromEnv', () => {
   it('reads defaults', () => {
-    const r = backupOptionsFromEnv({ HR_BACKUP_GPG_RECIPIENT: ' ABC ' }, []);
+    const r = backupOptionsFromEnv({ HR_BACKUP_AGE_RECIPIENT: ' ABC ' }, []);
     expect(r).toMatchObject({
       ok: true,
       options: {
@@ -118,7 +118,7 @@ describe('backup without encryption', () => {
     expect(await backupFiles(path.join(root, 'backups dir'))).toEqual([]);
     const status = await readBackupStatus(path.join(live.dir, 'backup-status.json'));
     expect(status).toMatchObject({ ok: false, lastSuccessAt: null, file: null });
-    expect(status?.error).toContain('HR_BACKUP_GPG_RECIPIENT');
+    expect(status?.error).toContain('HR_BACKUP_AGE_RECIPIENT');
     const { 'backup-status.json': _s, ...after } = await treeHash(live.dir);
     void _s;
     expect(after).toEqual(before);
@@ -241,28 +241,23 @@ describe('backup without encryption', () => {
   });
 });
 
-describe.skipIf(!HAS_GPG)(GPG_TITLE, () => {
-  it.skipIf(!!AGENT_PROBLEM)(`gpg --decrypt with gpg's own key${AGENT_PROBLEM ? ` (skipped: ${AGENT_PROBLEM})` : ''}`, () => {
-    expect(gpg!.decryptProgram).toBe('gpg');
-  });
-
-  it('round trip: the file is OpenPGP, hides the data, decrypts to the archive and verifies', async () => {
+describe('backup with age (real encryption and decryption)', () => {
+  it('round trip: the file is age, hides the data, decrypts to the archive and verifies', async () => {
     const before = await treeHash(live.dir);
     const result = await runBackup(options());
     expect(result.ok).toBe(true);
     expect(path.basename(result.file!)).toMatch(BACKUP_FILE_PATTERN);
-    expect(result.file).toMatch(/\.tar\.gz\.gpg$/);
+    expect(result.file).toMatch(/\.tar\.gz\.age$/);
     expect((await stat(result.file!)).mode & 0o777).toBe(0o600);
 
     const bytes = await readFile(result.file!);
-    // OpenPGP packet header: high bit set; first packet is a public-key encrypted session key (tag 1).
-    expect(bytes[0] & 0x80).toBe(0x80);
-    expect(bytes[0] & 0x40 ? bytes[0] & 0x3f : (bytes[0] >> 2) & 0x0f).toBe(1);
+    expect(bytes.subarray(0, 22).toString('latin1')).toBe('age-encryption.org/v1\n');
     expect(bytes.includes(Buffer.from(UNIQUE_NAME))).toBe(false);
-    expect(bytes.subarray(0, 2).equals(Buffer.from([0x1f, 0x8b]))).toBe(false);
 
-    // The content is a gzip'd tar with exactly our layout.
-    const archive = await decryptForTest(gpg!, bytes);
+    // Decrypts with the generated identity to a gzip'd tar with exactly our layout.
+    const decrypter = new Decrypter();
+    decrypter.addIdentity(await loadIdentity(key.identityFile, async () => key.passphrase!));
+    const archive = Buffer.from(await decrypter.decrypt(new Uint8Array(bytes)));
     expect(gunzipSync(archive).includes(Buffer.from(UNIQUE_NAME))).toBe(true);
     const plain = path.join(root, 'plain.tar.gz');
     await writeFile(plain, archive);
@@ -273,9 +268,9 @@ describe.skipIf(!HAS_GPG)(GPG_TITLE, () => {
 
     const status = await readBackupStatus(path.join(live.dir, 'backup-status.json'));
     expect(status).toMatchObject({ ok: true, encrypted: true, file: path.basename(result.file!), sizeBytes: bytes.length });
-    expect(JSON.stringify(status)).not.toContain(gpg!.recipient);
+    expect(JSON.stringify(status)).not.toContain(key.recipient);
 
-    const verified = await verifyBackup({ file: result.file!, gpg: gpg!.decryptProgram, env: gpg!.env, log: memoryLog() });
+    const verified = await verifyBackup({ file: result.file!, ...keyOptions(key), log: memoryLog() });
     expect(verified.checks.filter((c) => !c.ok)).toEqual([]);
     expect(verified.checks.map((c) => c.id)).toEqual(['sha256', 'integrity', 'foreignKeys', 'rowCounts', 'documents', 'uploads']);
     expect(verified.ok).toBe(true);
@@ -285,26 +280,100 @@ describe.skipIf(!HAS_GPG)(GPG_TITLE, () => {
     expect(after).toEqual(before);
   });
 
-  it('flipping one byte of the encrypted file makes verify fail', async () => {
+  it('flipping one byte (payload or header) or cutting the file makes verify fail as "damaged"', async () => {
     const result = await runBackup(options());
-    const bytes = await readFile(result.file!);
-    bytes[bytes.length - 200] ^= 0x01;
-    await writeFile(result.file!, bytes);
+    const original = await readFile(result.file!);
     const temps = path.join(root, 'temps');
     await mkdir(temps);
-    const verified = await verifyBackup({ file: result.file!, gpg: gpg!.decryptProgram, env: gpg!.env, log: memoryLog(), tempRoot: temps });
-    expect(verified.ok).toBe(false);
-    expect(verified.error).toMatch(/расшифровать/);
-    // The partly decrypted plaintext and the restore folder are gone, also on failure.
-    expect(await readdir(temps)).toEqual([]);
+    const damaged = path.join(root, 'damaged.tar.gz.age');
+    const headerEnd = original.indexOf('\n---') + 1;
+    const variants: Record<string, Buffer> = {
+      'payload byte': Buffer.from(original).fill(original[original.length - 200] ^ 1, original.length - 200, original.length - 199),
+      'header MAC byte': Buffer.from(original).fill(original[headerEnd + 6] === 0x41 ? 0x42 : 0x41, headerEnd + 6, headerEnd + 7),
+      'cut off': original.subarray(0, original.length - 100),
+      'cut at the header': original.subarray(0, 40),
+    };
+    for (const [label, bytes] of Object.entries(variants)) {
+      await writeFile(damaged, bytes);
+      const verified = await verifyBackup({ file: damaged, ...keyOptions(key), log: memoryLog(), tempRoot: temps });
+      expect(verified.ok, label).toBe(false);
+      expect(verified.error, label).toBe(MESSAGES.damaged);
+      // The partly decrypted plaintext and the restore folder are gone, also on failure.
+      expect(await readdir(temps)).toEqual([]);
+    }
   });
 
-  it('an unknown recipient: clear error, no copy, no partial file', async () => {
-    const result = await runBackup(options({ recipient: 'nobody@example.invalid' }));
-    expect(result.ok).toBe(false);
-    expect(result.status.error).toMatch(/ключ/i);
-    expect(await backupFiles(path.join(root, 'backups dir'))).toEqual([]);
+  it('a copy for one key cannot be opened with another: clear message', async () => {
+    const result = await runBackup(options());
+    const verified = await verifyBackup({ file: result.file!, ...keyOptions(otherKey), log: memoryLog() });
+    expect(verified.ok).toBe(false);
+    expect(verified.error).toBe(MESSAGES.wrongKey);
   });
+
+  it('a protected key file with the wrong passphrase: clear message', async () => {
+    const result = await runBackup(options());
+    const verified = await verifyBackup({ file: result.file!, identityFile: key.identityFile, passphrase: async () => 'not the passphrase', log: memoryLog() });
+    expect(verified.ok).toBe(false);
+    expect(verified.error).toBe(MESSAGES.wrongPassphrase);
+  });
+
+  it('a plain (unprotected) key file works too', async () => {
+    const plainKey = await makeKey(root, 'plain.txt', null);
+    const result = await runBackup(options({ recipient: plainKey.recipient }));
+    expect((await verifyBackup({ file: result.file!, identityFile: plainKey.identityFile, log: memoryLog() })).ok).toBe(true);
+  });
+
+  it('verify of an encrypted copy without a key file explains what is needed', async () => {
+    const result = await runBackup(options());
+    const verified = await verifyBackup({ file: result.file!, log: memoryLog() });
+    expect(verified.ok).toBe(false);
+    expect(verified.error).toMatch(/--identity/);
+  });
+
+  it('a malformed recipient is refused before any work', async () => {
+    for (const recipient of ['nobody@example.invalid', 'age1short', key.recipient.slice(0, -1) + (key.recipient.endsWith('q') ? 'p' : 'q')]) {
+      const result = await runBackup(options({ recipient }));
+      expect(result.ok).toBe(false);
+      expect(result.status.error).toMatch(/HR_BACKUP_AGE_RECIPIENT/);
+      expect(await backupFiles(path.join(root, 'backups dir'))).toEqual([]);
+    }
+  });
+
+  it('a multi-megabyte archive streams in small chunks both ways', async () => {
+    const big = path.join(live.uploadDir, '77');
+    await mkdir(big, { recursive: true });
+    for (let i = 0; i < 4; i++) await writeFile(path.join(big, `scan-${i}.bin`), randomBytes(3 * 1024 * 1024));
+    let maxWrite = 0;
+    let total = 0;
+    const createOutput = (file: string) => {
+      const out = createWriteStream(file, { flags: 'r+' });
+      const write = out.write.bind(out);
+      out.write = ((chunk: Buffer, ...rest: unknown[]) => {
+        maxWrite = Math.max(maxWrite, chunk.length);
+        total += chunk.length;
+        return (write as (...a: unknown[]) => boolean)(chunk, ...rest);
+      }) as typeof out.write;
+      return out;
+    };
+    const result = await runBackup(options({ createOutput }));
+    expect(result.ok).toBe(true);
+    expect(total).toBeGreaterThan(12 * 1024 * 1024);
+    expect(maxWrite).toBeLessThanOrEqual(256 * 1024);
+    let maxRead = 0;
+    let read = 0;
+    const verified = await verifyBackup({
+      file: result.file!,
+      ...keyOptions(key),
+      log: memoryLog(),
+      onDecryptedChunk: (n) => {
+        maxRead = Math.max(maxRead, n);
+        read += n;
+      },
+    });
+    expect(verified.ok).toBe(true);
+    expect(read).toBeGreaterThan(12 * 1024 * 1024);
+    expect(maxRead).toBeLessThanOrEqual(256 * 1024);
+  }, 60_000);
 
   it('upload command gets the file path as one argument (with a space)', async () => {
     const received = path.join(root, 'received.json');
@@ -326,13 +395,6 @@ describe.skipIf(!HAS_GPG)(GPG_TITLE, () => {
     expect(result.ok).toBe(false);
     expect(result.status).toMatchObject({ ok: false, uploaded: false, lastSuccessAt: null });
     expect(result.status.error).not.toContain(process.execPath);
-    expect(await backupFiles(path.join(root, 'backups dir'))).toEqual(['hr-backup-20261126-020000.tar.gz.gpg']);
-  });
-
-  it('gpg missing: clear error', async () => {
-    const result = await runBackup(options({ gpg: path.join(root, 'no-such-gpg') }));
-    expect(result.ok).toBe(false);
-    expect(result.status.error).toMatch(/gpg/);
-    expect(result.status.error).not.toContain(root);
+    expect(await backupFiles(path.join(root, 'backups dir'))).toEqual(['hr-backup-20261126-020000.tar.gz.age']);
   });
 });

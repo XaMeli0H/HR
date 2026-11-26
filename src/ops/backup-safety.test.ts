@@ -5,7 +5,7 @@ import path from 'node:path';
 import { Writable } from 'node:stream';
 import { asc } from 'drizzle-orm';
 import { createClient, type Transaction } from '@libsql/client';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb } from '@/db';
 import { candidates } from '@/db/schema';
 import { readBackupStatus } from '@/features/settings/backup-status';
@@ -14,12 +14,12 @@ import { isInside, isInsideReal, removeStaleTempDirs } from './files';
 import type { Log } from './log';
 import { activeChildCount } from './proc';
 import { restoreBackup, verifyBackup } from './restore';
-import { closeDb, makeLive, treeHash, type Live } from './test-support/fixture';
+import { closeDb, makeKey, makeLive, treeHash, type Live, type TestKey } from './test-support/fixture';
 
 /**
  * Failure paths that must end quickly and cleanly, plus the rules added in fix round 1.
- * gpg and tar are replaced by tiny shell scripts where a failure must be forced, so these
- * tests need neither a gpg key nor a working gpg-agent.
+ * tar is replaced by a tiny shell script where a failure must be forced; encryption is
+ * always the real age implementation.
  */
 
 const T0 = Date.UTC(2026, 10, 26, 2, 0, 0);
@@ -27,6 +27,14 @@ const quiet = (): Log & { lines: string[] } => {
   const lines: string[] = [];
   return { lines, info: (l) => lines.push(l), error: (l) => lines.push(`ERR ${l}`) };
 };
+
+let keys: string;
+let key: TestKey;
+beforeAll(async () => {
+  keys = await mkdtemp(path.join(os.tmpdir(), 'hr-safety-keys-'));
+  key = await makeKey(keys);
+});
+afterAll(() => rm(keys, { recursive: true, force: true }));
 
 let root: string;
 let live: Live;
@@ -42,7 +50,7 @@ function options(patch: Partial<BackupOptions> = {}): BackupOptions {
     uploadDir: live.uploadDir,
     backupDir: path.join(root, 'backups'),
     statusFile: path.join(live.dir, 'backup-status.json'),
-    recipient: 'TEST-RECIPIENT',
+    recipient: key.recipient,
     unencrypted: false,
     keep: 14,
     uploadCommand: null,
@@ -58,12 +66,6 @@ async function script(name: string, body: string): Promise<string> {
   return file;
 }
 
-/** A "gpg" that knows the recipient, then behaves as `onEncrypt` says. */
-const fakeGpg = (onEncrypt: string) =>
-  script(
-    'fake-gpg',
-    `for a in "$@"; do if [ "$a" = "--list-keys" ]; then echo "pub:u:2048:1:ABCDEF:"; exit 0; fi; done\n${onEncrypt}`,
-  );
 
 /** Several MB of incompressible uploads, far more than an OS pipe buffer (~64 KB). */
 async function bigUploads(): Promise<void> {
@@ -79,22 +81,10 @@ async function leftovers(): Promise<string[]> {
 }
 
 describe('failures end quickly and leave nothing behind', () => {
-  it('gpg exiting at once while tar has megabytes to send: fails, no hang', async () => {
-    await bigUploads();
-    const started = Date.now();
-    const result = await runBackup(options({ gpg: await fakeGpg('exit 2') }));
-    expect(Date.now() - started).toBeLessThan(10_000);
-    expect(result.ok).toBe(false);
-    expect(result.status.error).toMatch(/gpg/);
-    expect(await leftovers()).toEqual([]);
-    expect(activeChildCount()).toBe(0);
-    expect(await readBackupStatus(path.join(live.dir, 'backup-status.json'))).toMatchObject({ ok: false });
-  }, 20_000);
-
   it('tar dying mid-stream: fails, no hang', async () => {
     await bigUploads();
     const tar = await script('fake-tar', 'head -c 3000000 /dev/urandom\necho "tar: boom" >&2\nexit 1');
-    const result = await runBackup(options({ gpg: await fakeGpg('exec cat'), tar }));
+    const result = await runBackup(options({ tar }));
     expect(result.ok).toBe(false);
     expect(result.status.error).toMatch(/tar/);
     expect(await leftovers()).toEqual([]);
@@ -115,7 +105,7 @@ describe('failures end quickly and leave nothing behind', () => {
     for (const encrypted of [true, false]) {
       written = 0;
       const result = await runBackup(
-        options({ gpg: await fakeGpg('exec cat'), createOutput, unencrypted: !encrypted, recipient: encrypted ? 'TEST-RECIPIENT' : null }),
+        options({ createOutput, unencrypted: !encrypted, recipient: encrypted ? key.recipient : null }),
       );
       expect(result.ok).toBe(false);
       expect(result.status.error).toBe('Недостаточно места на диске.');
@@ -126,9 +116,9 @@ describe('failures end quickly and leave nothing behind', () => {
 
   it('a signal during the run: children stopped, plaintext temp folder and own partial removed, status records it', async () => {
     const tar = await script('slow-tar', 'exec sleep 30');
-    const running = runBackup(options({ gpg: await fakeGpg('exec cat'), tar }));
+    const running = runBackup(options({ tar }));
     // Wait until the archive is being written.
-    for (let i = 0; i < 200 && (await leftovers()).length < 2; i++) await new Promise((r) => setTimeout(r, 25));
+    for (let i = 0; i < 600 && (await leftovers()).length < 2; i++) await new Promise((r) => setTimeout(r, 25));
     expect((await leftovers()).length).toBe(2); // temp folder in the data dir + partial in backups
     expect(abortActiveRun('Запуск прерван сигналом SIGTERM.')).toBe(true);
     expect(await leftovers()).toEqual([]);
@@ -179,7 +169,7 @@ describe('rules added in fix round 1', () => {
 
   it('an upload that runs too long is stopped and counts as failed', async () => {
     const result = await runBackup(
-      options({ gpg: await fakeGpg('exec cat'), uploadCommand: `"${process.execPath}" -e "setTimeout(() => {}, 60000)" {file}`, uploadTimeoutMs: 300 }),
+      options({ uploadCommand: `"${process.execPath}" -e "setTimeout(() => {}, 60000)" {file}`, uploadTimeoutMs: 300 }),
     );
     expect(result.ok).toBe(false);
     expect(result.status).toMatchObject({ uploaded: false });
@@ -254,7 +244,7 @@ describe('rules added in fix round 1', () => {
 describe('verify and restore refusals', () => {
   it('a plain gzip is refused without --unencrypted', async () => {
     const backup = await runBackup(options({ recipient: null, unencrypted: true }));
-    for (const name of ['as-is.tar.gz', 'renamed.tar.gz.gpg']) {
+    for (const name of ['as-is.tar.gz', 'renamed.tar.gz.age']) {
       const file = path.join(root, name);
       await writeFile(file, await readFile(backup.file!));
       const result = await verifyBackup({ file, log: quiet() });

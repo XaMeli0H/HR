@@ -51,7 +51,7 @@
     },
     "failed": "Ultima rulare a eșuat: de data aceasta copia nu a fost creată sau nu a fost trimisă.",
     "stale": "Ultima copie reușită are peste 36 de ore. Verificați că rularea de noapte funcționează.",
-    "unencrypted": "Copiile nu sunt criptate: le poate citi oricine are fișierul. Setați HR_BACKUP_GPG_RECIPIENT.",
+    "unencrypted": "Copiile nu sunt criptate: le poate citi oricine are fișierul. Setați HR_BACKUP_AGE_RECIPIENT.",
     "reason": "Motiv: {text}",
     "readOnly": "Copiile le face serverul după program (pnpm backup); aici se vede doar starea lor."
   },
