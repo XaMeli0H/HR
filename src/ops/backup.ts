@@ -247,7 +247,7 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     // The plaintext snapshot never goes to HR_BACKUP_DIR (it may be synced or mounted):
     // its private temp folder lives beside the database file. Only the finished
     // (encrypted) archive is written to HR_BACKUP_DIR.
-    await removeStaleTempDirs(dataDir, Date.now());
+    await removeStaleTempDirs(dataDir, Date.now(), { warn: (l) => log.error(l) });
     run.tempDir = await mkdtemp(path.join(dataDir, TEMP_PREFIX)); // mode 0700
     const tempDir = run.tempDir;
     await mkdir(backupDir, { recursive: true, mode: 0o700 });

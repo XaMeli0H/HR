@@ -1,4 +1,5 @@
-import { lstat, readdir, realpath, rm, unlink } from 'node:fs/promises';
+import { lstat, mkdir, readdir, realpath, rm, unlink } from 'node:fs/promises';
+import { OpsError } from './log';
 import path from 'node:path';
 
 /** `hr-backup-YYYYMMDD-HHmmss.tar.gz.age` (or `.tar.gz` for an unencrypted copy), UTC. */
@@ -78,22 +79,73 @@ export async function pruneBackups(dir: string, keep: number): Promise<string[]>
 /** Names of our private temp folders (`mkdtemp` adds six characters). */
 export const TEMP_DIR_PATTERN = /^\.hr-backup-tmp-[A-Za-z0-9]{6}$/;
 
+export type SweepOptions = {
+  olderThanMs?: number;
+  pattern?: RegExp;
+  /** The current user's uid (injectable for tests); undefined = platform without uids. */
+  uid?: () => number | undefined;
+  /** One line about an entry that was skipped because it could not be removed. */
+  warn?: (line: string) => void;
+};
+
+export const currentUid = (): number | undefined => process.getuid?.();
+
 /**
- * Removes temp folders of earlier killed runs in the data directory: they may hold a
- * PLAINTEXT database snapshot. Only names matching the pattern, older than `olderThanMs`.
+ * Removes temp folders of earlier killed runs: they may hold a PLAINTEXT database snapshot
+ * or decrypted archive. Only entries whose name matches the pattern, that are real
+ * directories (never a symlink: `lstat`, nothing is followed), owned by the current user,
+ * older than `olderThanMs`. An entry that cannot be removed is skipped with a warning; the
+ * sweep itself never fails the run.
  */
-export async function removeStaleTempDirs(dir: string, now: number, olderThanMs = 3_600_000, pattern: RegExp = TEMP_DIR_PATTERN): Promise<string[]> {
+export async function removeStaleTempDirs(dir: string, now: number, options: SweepOptions = {}): Promise<string[]> {
+  const { olderThanMs = 3_600_000, pattern = TEMP_DIR_PATTERN, uid = currentUid, warn = () => {} } = options;
   const removed: string[] = [];
-  for (const name of await readdir(dir)) {
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return removed;
+  }
+  const me = uid();
+  for (const name of names) {
     if (!pattern.test(name)) continue;
     const full = path.join(dir, name);
     // Another run may remove its own folder between readdir and lstat: gone is fine.
     const st = await lstat(full).catch(() => null);
     if (!st?.isDirectory() || now - st.mtimeMs <= olderThanMs) continue;
-    await removeTempDir(full);
-    removed.push(name);
+    if (me !== undefined && st.uid !== me) continue;
+    try {
+      await removeTempDir(full);
+      removed.push(name);
+    } catch (error) {
+      warn(`Внимание: старую временную папку ${full} удалить не удалось (${(error as NodeJS.ErrnoException).code ?? 'ошибка'}); она пропущена.`);
+    }
   }
   return removed;
+}
+
+/**
+ * A private per-user folder inside a shared temp folder (`<base>/hr-backup-<uid>`, 0700):
+ * work folders and stale sweeps stay inside it, so nothing another user planted in the
+ * shared folder is ever touched. An existing entry is used only if it is a real directory
+ * (not a symlink) owned by the current user with no group/other permissions.
+ */
+export async function privateUserDir(base: string, uid: () => number | undefined = currentUid): Promise<string> {
+  const me = uid();
+  const dir = path.join(base, `hr-backup-${me ?? 'user'}`);
+  try {
+    await mkdir(dir, { mode: 0o700 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+  const st = await lstat(dir);
+  if (!st.isDirectory() || (me !== undefined && st.uid !== me) || (st.mode & 0o077) !== 0) {
+    throw new OpsError(
+      `Личная временная папка ${dir} существует, но это не папка текущего пользователя с правами 0700 (ссылка, файл, чужая или открытая другим). ` +
+        'Ничего не сделано. Удалите её или укажите другую папку через --work-dir.',
+    );
+  }
+  return dir;
 }
 
 /** Our temp folder holds a link to the live uploads: drop the link itself first (unlink never follows it). */

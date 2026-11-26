@@ -11,7 +11,7 @@ import { DEFAULT_DB_FILE, databaseFilePath } from '@/features/settings/backup-st
 import { Decrypter } from 'age-encryption';
 import { AGE_MAGIC, classifyDecryptError, loadIdentity, MESSAGES, promptHidden, type PassphraseSource } from './age';
 import { checkArchive, extractArchive, type Tools } from './archive';
-import { isInside, removeStaleTempDirs, resolveReal } from './files';
+import { isInside, privateUserDir, removeStaleTempDirs, resolveReal } from './files';
 import { CancelledError, consoleLog, describeError, OpsError, type Log } from './log';
 import { killActiveChildren } from './proc';
 import { documentProblems, documentRows, listUploads, parseManifest, sha256File, tableCounts, type Manifest } from './manifest';
@@ -294,9 +294,9 @@ async function restoreInto(options: RestoreOptions, target: string, spool: strin
 }
 
 /** A private work folder (0700) in `parent`, after removing stale ones of interrupted runs. */
-async function workFolder(parent: string, prefix: string): Promise<string> {
+async function workFolder(parent: string, prefix: string, log: Log): Promise<string> {
   await mkdir(parent, { recursive: true });
-  await removeStaleTempDirs(parent, Date.now(), 3_600_000, RESTORE_TEMP_PATTERN);
+  await removeStaleTempDirs(parent, Date.now(), { pattern: RESTORE_TEMP_PATTERN, warn: (l) => log.error(l) });
   return mkdtemp(path.join(parent, prefix));
 }
 
@@ -318,7 +318,10 @@ export async function verifyBackup(options: RestoreOptions): Promise<RestoreResu
   const run: ActiveRestore = { work: null, target: null, createdTarget: false, controller: new AbortController() };
   activeRestore = run;
   try {
-    run.work = await workFolder(path.resolve(options.workDir ?? os.tmpdir()), '.hr-verify-tmp-');
+    // The shared system temp folder is never scanned: work folders live in a private
+    // per-user folder inside it. A folder chosen with --work-dir is the user's own.
+    const parent = options.workDir ? path.resolve(options.workDir) : await privateUserDir(os.tmpdir());
+    run.work = await workFolder(parent, '.hr-verify-tmp-', log);
     const spool = path.join(run.work, 'spool');
     const target = path.join(run.work, 'copy');
     await mkdir(spool, { mode: 0o700 });
@@ -365,7 +368,7 @@ export async function restoreBackup(options: RestoreOptions & { to: string; live
     run.createdTarget = !existing;
     await mkdir(target, { recursive: true, mode: 0o700 });
     run.target = target;
-    run.work = await workFolder(path.dirname(target), '.hr-restore-tmp-');
+    run.work = await workFolder(path.dirname(target), '.hr-restore-tmp-', log);
     log.info(`Восстановление копии ${options.file} в ${target}`);
     result = await restoreInto(options, target, run.work, log, run.controller.signal);
   } catch (e) {
