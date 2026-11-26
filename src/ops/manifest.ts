@@ -63,7 +63,10 @@ export async function listUploads(root: string): Promise<UploadFile[]> {
       }
       const s = await lstat(path.join(root, r));
       if (s.isDirectory()) await walk(r);
-      else if (s.isFile()) out.push({ rel: r, bytes: s.size });
+      else if (s.isFile() && s.nlink > 1) {
+        // tar would store the second name as a hard-link entry, which restore refuses.
+        throw new OpsError(`В папке загрузок есть файл с несколькими жёсткими ссылками: ${r}. Сделайте из него обычную копию и повторите.`);
+      } else if (s.isFile()) out.push({ rel: r, bytes: s.size });
       else throw new OpsError(`В папке загрузок есть ссылка или особый файл: ${r}. Уберите его и повторите.`);
     }
   }

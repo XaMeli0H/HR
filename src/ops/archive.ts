@@ -1,11 +1,12 @@
 import { createWriteStream } from 'node:fs';
 import { chmod, lstat, open, readdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { isSafeSegment } from './files';
 import { OpsError } from './log';
 import type { UploadFile } from './manifest';
-import { capture, lastLine, start, type Exit } from './proc';
+import { capture, killChild, lastLine, start, type Exit } from './proc';
 
 /**
  * Archive layout: `hr.db`, `manifest.json`, `uploads/<candidate>/<file>`.
@@ -85,6 +86,8 @@ export async function writeArchive(input: {
   tools: Tools;
   /** Console-only details of a failing tool. */
   detail: (line: string) => void;
+  /** Test hook: the stream the archive is written to (default: the partial file). */
+  createOutput?: (file: string) => Writable;
 }): Promise<number> {
   // Created first, exclusively (`wx`): an existing file (another run's) fails here, untouched.
   await (await open(input.out, 'wx', 0o600)).close();
@@ -107,32 +110,52 @@ export async function writeArchive(input: {
   const gpg = input.recipient
     ? start(input.tools.gpg, gpgEncryptArgs(input.recipient), { label: 'gpg', stdin: 'pipe', stdout: 'pipe', env: input.tools.env })
     : null;
-  const file = createWriteStream(input.out, { flags: 'r+' });
+  const children = gpg ? [tar.child, gpg.child] : [tar.child];
+  // The first failure anywhere stops everything: a child left waiting on a full pipe would
+  // otherwise hang the run forever (no error, no status, plaintext left behind).
+  const stopAll = () => children.forEach(killChild);
+  const watch = <T,>(p: Promise<T>, failed: (v: T) => boolean = () => false): Promise<T> =>
+    p.then(
+      (v) => {
+        if (failed(v)) stopAll();
+        return v;
+      },
+      (e) => {
+        stopAll();
+        throw e;
+      },
+    );
 
-  let piped: Promise<void>;
-  if (gpg) {
-    // If gpg stops early, tar sees a broken pipe; the gpg error is the one reported.
-    gpg.child.stdin!.on('error', () => {});
-    tar.child.stdout!.pipe(gpg.child.stdin!);
-    piped = pipeline(gpg.child.stdout!, file);
-  } else {
-    piped = pipeline(tar.child.stdout!, file);
-  }
+  const file = input.createOutput ? input.createOutput(input.out) : createWriteStream(input.out, { flags: 'r+' });
+  const streams: Promise<void>[] = gpg
+    ? [watch(pipeline(tar.child.stdout!, gpg.child.stdin!)), watch(pipeline(gpg.child.stdout!, file))]
+    : [watch(pipeline(tar.child.stdout!, file))];
+  const exited = (e: Exit | null) => e !== null && e.code !== 0;
 
-  const [tarExit, gpgExit, written] = await Promise.allSettled([tar.done, gpg?.done ?? Promise.resolve(null), piped]);
-  // A write error (disk full) first: it also makes gpg or tar fail with a broken pipe.
-  if (written.status === 'rejected') throw written.reason;
+  const [tarExit, gpgExit, ...written] = await Promise.allSettled([
+    watch(tar.done, exited),
+    watch(gpg?.done ?? Promise.resolve(null), exited),
+    ...streams,
+  ]);
+  // Report the cause, not its echo: a child's own failure first, then a write error such
+  // as a full disk (which also breaks the pipes), then broken pipes between the children.
   if (gpgExit.status === 'rejected') throw gpgExit.reason;
-  if (gpgExit.value && gpgExit.value.code !== 0) {
-    input.detail(`gpg: ${lastLine(gpgExit.value.stderr)}`);
+  if (tarExit.status === 'rejected') throw tarExit.reason;
+  const fileWrite = written[written.length - 1];
+  if (fileWrite.status === 'rejected' && ['ENOSPC', 'EDQUOT', 'EIO', 'EACCES'].includes((fileWrite.reason as NodeJS.ErrnoException).code ?? '')) {
+    throw fileWrite.reason;
+  }
+  if (gpgExit.value && gpgExit.value.code !== 0 && gpgExit.value.signal !== 'SIGKILL') {
+    if (lastLine(gpgExit.value.stderr)) input.detail(`gpg: ${lastLine(gpgExit.value.stderr)}`);
     throw gpgEncryptError(gpgExit.value);
   }
-  if (tarExit.status === 'rejected') throw tarExit.reason;
-  if (tarExit.value.code !== 0) {
-    input.detail(`tar: ${lastLine(tarExit.value.stderr)}`);
+  if (tarExit.value.code !== 0 && tarExit.value.signal !== 'SIGKILL') {
+    if (lastLine(tarExit.value.stderr)) input.detail(`tar: ${lastLine(tarExit.value.stderr)}`);
     if (/no space/i.test(tarExit.value.stderr)) throw new OpsError('Недостаточно места на диске.');
     throw new OpsError(`tar не смог упаковать данные (код ${tarExit.value.code ?? tarExit.value.signal}). Возможно, файл исчез во время копирования; повторите.`);
   }
+  for (const w of written) if (w.status === 'rejected') throw w.reason;
+  if (gpgExit.value?.signal || tarExit.value.signal) throw new OpsError('Упаковка остановлена.');
 
   const handle = await open(input.out, 'r+');
   try {

@@ -31,15 +31,21 @@ export async function BackupCard({ overview }: { overview: BackupOverview }) {
     health.kind === 'failed' ? t('failed') : health.kind === 'stale' ? t('stale') : health.kind === 'unencrypted' ? t('unencrypted') : null;
   const reason = health.kind === 'failed' ? status.error : status.warning;
 
+  // Details of the last GOOD copy, also after a failed run (older status files: this run's fields).
+  const good =
+    status.lastSuccess ??
+    (status.ok && status.file !== null && status.sizeBytes !== null && status.lastSuccessAt !== null
+      ? { at: status.lastSuccessAt, file: status.file, sizeBytes: status.sizeBytes, encrypted: status.encrypted ?? false, uploaded: status.uploaded }
+      : null);
   const rows: [string, string][] = [
-    [t('lastSuccess'), status.lastSuccessAt === null ? t('never') : formatDateTime(status.lastSuccessAt)],
-    [t('lastRun'), formatDateTime(status.lastRunAt)],
+    [t('lastSuccess'), good ? formatDateTime(good.at) : status.lastSuccessAt !== null ? formatDateTime(status.lastSuccessAt) : t('never')],
   ];
-  if (status.file !== null) {
-    if (status.sizeBytes !== null) rows.push([t('size'), size(status.sizeBytes)]);
-    rows.push([t('encrypted'), yesNo(status.encrypted, t('no'))]);
+  if (good) {
+    rows.push([t('size'), size(good.sizeBytes)]);
+    rows.push([t('encrypted'), yesNo(good.encrypted, t('no'))]);
+    rows.push([t('uploaded'), yesNo(good.uploaded, t('notConfigured'))]);
   }
-  rows.push([t('uploaded'), yesNo(status.uploaded, t('notConfigured'))]);
+  rows.push([t('lastRun'), formatDateTime(status.lastRunAt)]);
 
   return (
     <Card title={t('title')} actions={<Badge tone={health.tone}>{t(`state.${health.kind === 'none' ? 'ok' : health.kind}`)}</Badge>}>

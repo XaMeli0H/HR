@@ -110,7 +110,7 @@ describe('restore', () => {
     const to = path.join(root, 'occupied');
     await mkdir(to);
     await writeFile(path.join(to, 'precious.txt'), 'do not touch');
-    const result = await restoreBackup({ file: backup.file!, to, log: quiet() });
+    const result = await restoreBackup({ file: backup.file!, to, log: quiet(), allowUnencrypted: true });
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/не пуста/);
     expect(await readdir(to)).toEqual(['precious.txt']);
@@ -121,7 +121,7 @@ describe('restore', () => {
     const before = await treeHash(live.dir);
     const temps = path.join(root, 'temps');
     await mkdir(temps);
-    const result = await verifyBackup({ file: backup.file!, log: quiet(), tempRoot: temps });
+    const result = await verifyBackup({ file: backup.file!, log: quiet(), tempRoot: temps, allowUnencrypted: true });
     expect(result.ok).toBe(true);
     expect(await treeHash(live.dir)).toEqual(before);
     expect(await readdir(temps)).toEqual([]);
@@ -135,7 +135,7 @@ describe('restore', () => {
     await writeFile(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
     const forged = path.join(root, 'forged.tar.gz');
     await repack(dir, forged);
-    const result = await verifyBackup({ file: forged, log: quiet() });
+    const result = await verifyBackup({ file: forged, log: quiet(), allowUnencrypted: true });
     expect(result.ok).toBe(false);
     expect(result.checks.filter((c) => !c.ok).map((c) => c.id)).toEqual(['rowCounts']);
     expect(result.checks.find((c) => c.id === 'rowCounts')?.detail).toContain('candidates');
@@ -150,7 +150,7 @@ describe('restore', () => {
     await writeFile(path.join(dir, 'hr.db'), db);
     const forged = path.join(root, 'forged.tar.gz');
     await repack(dir, forged);
-    const result = await verifyBackup({ file: forged, log: quiet() });
+    const result = await verifyBackup({ file: forged, log: quiet(), allowUnencrypted: true });
     expect(result.ok).toBe(false);
     const failed = result.checks.filter((c) => !c.ok).map((c) => c.id);
     expect(failed).toEqual(expect.arrayContaining(['sha256', 'documents', 'uploads']));
@@ -177,11 +177,11 @@ describe('restore', () => {
         await writeFile(file, buildTarGz(entries));
         const parent = path.join(root, 'restore-parent');
         const to = path.join(parent, 'target');
-        const result = await restoreBackup({ file, to, log: quiet() });
+        const result = await restoreBackup({ file, to, log: quiet(), allowUnencrypted: true });
         expect(result.ok).toBe(false);
         expect(result.error).toMatch(/отклонён/);
-        expect(await readdir(to)).toEqual([]);
-        expect(await readdir(parent)).toEqual(['target']);
+        // The target this run created is removed again; nothing else appeared.
+        expect(await readdir(parent)).toEqual([]);
         expect(await readdir(root)).not.toContain('evil');
       });
     }

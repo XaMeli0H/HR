@@ -20,9 +20,13 @@ export type BackupStatus = {
   uploaded: boolean | null;
   /** Short Russian sentence, no secrets and no command lines. */
   error: string | null;
-  /** The copy was made, but something in the live data deserves attention. */
+  /** The copy was made, but something deserves attention. */
   warning: string | null;
+  /** The last fully successful copy, kept across failed runs so the page can still show it. */
+  lastSuccess: LastSuccess | null;
 };
+
+export type LastSuccess = { at: number; file: string; sizeBytes: number; encrypted: boolean; uploaded: boolean | null };
 
 export const BACKUP_STATUS_FILE_NAME = 'backup-status.json';
 export const DEFAULT_DB_FILE = 'data/hr.db';
@@ -38,9 +42,9 @@ export function databaseFilePath(dbUrl: string): string | null {
   return path.resolve(/*turbopackIgnore: true*/ rest);
 }
 
-/** Where the status file lives: HR_BACKUP_STATUS_FILE, else beside the database file. */
 export type EnvLike = Readonly<Record<string, string | undefined>>;
 
+/** Where the status file lives: HR_BACKUP_STATUS_FILE, else beside the database file. */
 export function backupStatusPath(env: EnvLike): string {
   if (env.HR_BACKUP_STATUS_FILE) return path.resolve(/*turbopackIgnore: true*/ env.HR_BACKUP_STATUS_FILE);
   const dbFile = databaseFilePath(env.HR_DB_URL || `file:${DEFAULT_DB_FILE}`) ?? path.resolve(DEFAULT_DB_FILE);
@@ -63,6 +67,8 @@ export function parseBackupStatus(text: string): BackupStatus | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const s = raw as Record<string, unknown>;
   const warning = s.warning === undefined ? null : s.warning;
+  const lastSuccess = s.lastSuccess === undefined ? null : parseLastSuccess(s.lastSuccess);
+  if (lastSuccess === undefined) return null;
   if (
     !isMs(s.lastRunAt) ||
     !orNull(s.lastSuccessAt, isMs) ||
@@ -86,7 +92,17 @@ export function parseBackupStatus(text: string): BackupStatus | null {
     uploaded: s.uploaded,
     error: s.error,
     warning,
+    lastSuccess,
   };
+}
+
+/** undefined: present but malformed. */
+function parseLastSuccess(v: unknown): LastSuccess | null | undefined {
+  if (v === null) return null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  if (!isMs(o.at) || !isText(o.file) || !isMs(o.sizeBytes) || !isBool(o.encrypted) || !orNull(o.uploaded, isBool)) return undefined;
+  return { at: o.at, file: o.file, sizeBytes: o.sizeBytes, encrypted: o.encrypted, uploaded: o.uploaded };
 }
 
 /** Missing, unreadable or malformed file: null ("no copy yet"), never an exception. */

@@ -27,6 +27,7 @@ function status(patch: Partial<BackupStatus> = {}): BackupStatus {
     uploaded: null,
     error: null,
     warning: null,
+    lastSuccess: { at: NOW - HOUR, file: 'hr-backup-20261126-110000.tar.gz.gpg', sizeBytes: 12_345, encrypted: true, uploaded: null },
     ...patch,
   };
 }
@@ -86,10 +87,15 @@ describe('parseBackupStatus / readBackupStatus', () => {
     expect(parseBackupStatus(JSON.stringify({ ...status(), sizeBytes: -1 }))).toBeNull();
   });
 
-  it('accepts a status without the optional warning', () => {
-    const { warning, ...rest } = status();
+  it('accepts a status without the optional warning and lastSuccess (older files)', () => {
+    const { warning, lastSuccess, ...rest } = status();
     void warning;
-    expect(parseBackupStatus(JSON.stringify(rest))).toEqual({ ...rest, warning: null });
+    void lastSuccess;
+    expect(parseBackupStatus(JSON.stringify(rest))).toEqual({ ...rest, warning: null, lastSuccess: null });
+  });
+
+  it('refuses a malformed lastSuccess', () => {
+    expect(parseBackupStatus(JSON.stringify({ ...status(), lastSuccess: { at: 1 } }))).toBeNull();
   });
 });
 

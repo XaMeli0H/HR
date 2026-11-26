@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, unlink, writeFile } from '
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { createClient } from '@libsql/client';
+import { createClient, type Transaction } from '@libsql/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { readBackupStatus } from '@/features/settings/backup-status';
 import { backupOptionsFromEnv, runBackup, type BackupOptions } from './backup';
@@ -130,7 +130,7 @@ describe('backup without encryption', () => {
     expect(result.file).toMatch(/hr-backup-20261126-020000\.tar\.gz$/);
     const status = await readBackupStatus(path.join(live.dir, 'backup-status.json'));
     expect(status).toMatchObject({ ok: true, encrypted: false, uploaded: null, error: null, lastSuccessAt: T0, lastRunAt: T0 });
-    const verified = await verifyBackup({ file: result.file!, log: memoryLog() });
+    const verified = await verifyBackup({ file: result.file!, log: memoryLog(), allowUnencrypted: true });
     expect(verified.checks.filter((c) => !c.ok)).toEqual([]);
     expect(verified.ok).toBe(true);
   });
@@ -138,7 +138,7 @@ describe('backup without encryption', () => {
   it('works when the uploads folder does not exist yet', async () => {
     const result = await runBackup(options({ recipient: null, unencrypted: true, uploadDir: path.join(root, 'no-uploads') }));
     expect(result.ok).toBe(true);
-    const verified = await verifyBackup({ file: result.file!, log: memoryLog() });
+    const verified = await verifyBackup({ file: result.file!, log: memoryLog(), allowUnencrypted: true });
     // The database still lists two documents whose files are not in this (empty) uploads folder.
     expect(verified.ok).toBe(true);
     expect(verified.warnings.length).toBeGreaterThan(0);
@@ -151,7 +151,7 @@ describe('backup without encryption', () => {
     expect(result.ok).toBe(true);
     expect(result.status.warning).toContain('1');
     expect(log.lines.join('\n')).toContain(live.documents[0].storedPath);
-    const verified = await verifyBackup({ file: result.file!, log: memoryLog() });
+    const verified = await verifyBackup({ file: result.file!, log: memoryLog(), allowUnencrypted: true });
     expect(verified.ok).toBe(true);
     expect(verified.warnings.join('\n')).toContain(String(live.documents[0].id));
   });
@@ -205,29 +205,6 @@ describe('backup without encryption', () => {
     expect(await readFile(other, 'utf8')).toBe('being written by another run');
   });
 
-  it('upload command gets the file path as one argument (with a space)', async () => {
-    const received = path.join(root, 'received.json');
-    const script = path.join(root, 'upload.mjs');
-    await writeFile(script, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(received)}, JSON.stringify(process.argv.slice(2)));`);
-    const result = await runBackup(
-      options({ recipient: null, unencrypted: true, uploadCommand: `"${process.execPath}" "${script}" {file} remote:bucket` }),
-    );
-    expect(result.ok).toBe(true);
-    expect(JSON.parse(await readFile(received, 'utf8'))).toEqual([result.file, 'remote:bucket']);
-    expect(result.file).toContain('backups dir');
-    expect(result.status).toMatchObject({ ok: true, uploaded: true });
-  });
-
-  it('a failing upload fails the run, keeps the local copy, records uploaded: false', async () => {
-    const result = await runBackup(
-      options({ recipient: null, unencrypted: true, uploadCommand: `"${process.execPath}" -e "process.exit(3)" {file}` }),
-    );
-    expect(result.ok).toBe(false);
-    expect(result.status).toMatchObject({ ok: false, uploaded: false, lastSuccessAt: null });
-    expect(result.status.error).not.toContain(process.execPath);
-    expect(await backupFiles(path.join(root, 'backups dir'))).toEqual(['hr-backup-20261126-020000.tar.gz']);
-  });
-
   it('a failure after a success keeps lastSuccessAt', async () => {
     expect((await runBackup(options({ recipient: null, unencrypted: true }))).ok).toBe(true);
     const failed = await runBackup(options({ recipient: null, now: () => T0 + 86_400_000 }));
@@ -241,16 +218,18 @@ describe('backup without encryption', () => {
 
   it('a snapshot taken while a write transaction is open is consistent', async () => {
     const writer = createClient({ url: live.dbUrl });
+    let tx: Transaction | undefined;
     try {
-      await writer.execute('BEGIN IMMEDIATE');
-      await writer.execute("INSERT INTO candidates (firstName, lastName, country, stage, status, createdAt, updatedAt) VALUES ('Un', 'Committed', 'MD', 'search', 'active', 1, 1)");
+      // A real open write transaction (a bare BEGIN through client.execute is not held by libsql).
+      tx = await writer.transaction('write');
+      await tx.execute("INSERT INTO candidates (firstName, lastName, country, stage, status, createdAt, updatedAt) VALUES ('Un', 'Committed', 'MD', 'search', 'active', 1, 1)");
       const result = await runBackup(options({ recipient: null, unencrypted: true }));
       expect(result.ok).toBe(true);
-      const verified = await verifyBackup({ file: result.file!, log: memoryLog() });
+      const verified = await verifyBackup({ file: result.file!, log: memoryLog(), allowUnencrypted: true });
       expect(verified.ok).toBe(true);
       expect(verified.checks.map((c) => c.id)).toEqual(expect.arrayContaining(['integrity', 'foreignKeys', 'rowCounts']));
     } finally {
-      await writer.execute('ROLLBACK').catch(() => {});
+      await tx?.rollback().catch(() => {});
       writer.close();
     }
   });
@@ -325,6 +304,29 @@ describe.skipIf(!HAS_GPG)(GPG_TITLE, () => {
     expect(result.ok).toBe(false);
     expect(result.status.error).toMatch(/ключ/i);
     expect(await backupFiles(path.join(root, 'backups dir'))).toEqual([]);
+  });
+
+  it('upload command gets the file path as one argument (with a space)', async () => {
+    const received = path.join(root, 'received.json');
+    const script = path.join(root, 'upload.mjs');
+    await writeFile(script, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(received)}, JSON.stringify(process.argv.slice(2)));`);
+    const result = await runBackup(
+      options({ uploadCommand: `"${process.execPath}" "${script}" {file} remote:bucket` }),
+    );
+    expect(result.ok).toBe(true);
+    expect(JSON.parse(await readFile(received, 'utf8'))).toEqual([result.file, 'remote:bucket']);
+    expect(result.file).toContain('backups dir');
+    expect(result.status).toMatchObject({ ok: true, uploaded: true });
+  });
+
+  it('a failing upload fails the run, keeps the local copy, records uploaded: false', async () => {
+    const result = await runBackup(
+      options({ uploadCommand: `"${process.execPath}" -e "process.exit(3)" {file}` }),
+    );
+    expect(result.ok).toBe(false);
+    expect(result.status).toMatchObject({ ok: false, uploaded: false, lastSuccessAt: null });
+    expect(result.status.error).not.toContain(process.execPath);
+    expect(await backupFiles(path.join(root, 'backups dir'))).toEqual(['hr-backup-20261126-020000.tar.gz.gpg']);
   });
 
   it('gpg missing: clear error', async () => {

@@ -1,4 +1,4 @@
-import { lstat, readdir, rm, unlink } from 'node:fs/promises';
+import { lstat, readdir, realpath, rm, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
 /** `hr-backup-YYYYMMDD-HHmmss.tar.gz.gpg` (or `.tar.gz` for an unencrypted copy), UTC. */
@@ -22,10 +22,34 @@ export function isSafeSegment(segment: string): boolean {
   return /^[A-Za-z0-9._-]{1,255}$/.test(segment) && segment !== '.' && segment !== '..';
 }
 
-/** True when `child` is `parent` or lies inside it (both absolute). */
+/** True when `child` is `parent` or lies inside it (both absolute, compared as given). */
 export function isInside(child: string, parent: string): boolean {
   const rel = path.relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+/**
+ * The real path of `p` even when it does not exist yet: the nearest existing ancestor is
+ * resolved through symlinks, the missing rest is appended.
+ */
+export async function resolveReal(p: string): Promise<string> {
+  let current = path.resolve(p);
+  const rest: string[] = [];
+  for (;;) {
+    try {
+      return path.join(await realpath(current), ...rest.reverse());
+    } catch {
+      const parent = path.dirname(current);
+      if (parent === current) return path.join(current, ...rest.reverse());
+      rest.push(path.basename(current));
+      current = parent;
+    }
+  }
+}
+
+/** `isInside` on real paths: links cannot hide that one folder is inside another. */
+export async function isInsideReal(child: string, parent: string): Promise<boolean> {
+  return isInside(await resolveReal(child), await resolveReal(parent));
 }
 
 /**
@@ -45,16 +69,38 @@ export async function pruneBackups(dir: string, keep: number): Promise<string[]>
   return removed;
 }
 
+/** Names of our private temp folders (`mkdtemp` adds six characters). */
+export const TEMP_DIR_PATTERN = /^\.hr-backup-tmp-[A-Za-z0-9]{6}$/;
+
 /**
- * Removes what a killed run left behind (its temp folder may hold a PLAINTEXT database
- * snapshot): our temp folders and partial files older than `olderThanMs`.
+ * Removes temp folders of earlier killed runs in the data directory: they may hold a
+ * PLAINTEXT database snapshot. Only names matching the pattern, older than `olderThanMs`.
  */
-export async function removeStaleLeftovers(dir: string, now: number, olderThanMs = 6 * 3_600_000): Promise<void> {
+export async function removeStaleTempDirs(dir: string, now: number, olderThanMs = 3_600_000): Promise<string[]> {
+  const removed: string[] = [];
   for (const name of await readdir(dir)) {
-    const ours = name.startsWith(TEMP_PREFIX) || (BACKUP_FILE_PATTERN.test(name.slice(0, -PARTIAL_SUFFIX.length)) && name.endsWith(PARTIAL_SUFFIX));
-    if (!ours) continue;
+    if (!TEMP_DIR_PATTERN.test(name)) continue;
     const full = path.join(dir, name);
     const st = await lstat(full);
-    if (now - st.mtimeMs > olderThanMs) await rm(full, { recursive: true, force: true });
+    if (!st.isDirectory() || now - st.mtimeMs <= olderThanMs) continue;
+    await removeTempDir(full);
+    removed.push(name);
+  }
+  return removed;
+}
+
+/** Our temp folder holds a link to the live uploads: drop the link itself first (unlink never follows it). */
+export async function removeTempDir(dir: string): Promise<void> {
+  await unlink(path.join(dir, 'uploads')).catch(() => {});
+  await rm(dir, { recursive: true, force: true });
+}
+
+/** Partial copies of earlier killed runs in the backup folder (already encrypted, or an --unencrypted experiment). */
+export async function removeStalePartials(dir: string, now: number, olderThanMs = 6 * 3_600_000): Promise<void> {
+  for (const name of await readdir(dir)) {
+    if (!name.endsWith(PARTIAL_SUFFIX) || !BACKUP_FILE_PATTERN.test(name.slice(0, -PARTIAL_SUFFIX.length))) continue;
+    const full = path.join(dir, name);
+    const st = await lstat(full);
+    if (st.isFile() && now - st.mtimeMs > olderThanMs) await unlink(full);
   }
 }

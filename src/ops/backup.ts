@@ -1,5 +1,7 @@
-import { link, mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
+import { renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { link, lstat, mkdir, mkdtemp, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import {
   backupStatusPath,
@@ -9,9 +11,19 @@ import {
   type EnvLike,
 } from '@/features/settings/backup-status';
 import { checkRecipient, writeArchive, type Tools } from './archive';
-import { backupFileName, isInside, PARTIAL_SUFFIX, pruneBackups, removeStaleLeftovers, TEMP_PREFIX } from './files';
+import {
+  backupFileName,
+  isInsideReal,
+  PARTIAL_SUFFIX,
+  pruneBackups,
+  removeStalePartials,
+  removeStaleTempDirs,
+  removeTempDir,
+  TEMP_PREFIX,
+} from './files';
 import { consoleLog, describeError, formatBytes, OpsError, type Log } from './log';
 import { buildManifest, listUploads, snapshotDatabase } from './manifest';
+import { killActiveChildren } from './proc';
 import { writeBackupStatus } from './status';
 import { runUpload } from './upload';
 
@@ -32,7 +44,11 @@ export type BackupOptions = {
   unencrypted: boolean;
   keep: number;
   uploadCommand: string | null;
+  /** Upload command time limit; default 30 minutes. */
+  uploadTimeoutMs?: number;
   now?: () => number;
+  /** Test hook, see `writeArchive`. */
+  createOutput?: (file: string) => Writable;
   tar?: string;
   gpg?: string;
   env?: NodeJS.ProcessEnv;
@@ -43,6 +59,7 @@ export type BackupResult = { ok: boolean; file: string | null; status: BackupSta
 
 export const DEFAULT_BACKUP_DIR = 'data/backups';
 export const DEFAULT_KEEP = 14;
+export const DEFAULT_UPLOAD_TIMEOUT_MIN = 30;
 
 /** Reads the environment and arguments once, at the entry point. */
 export function backupOptionsFromEnv(
@@ -57,6 +74,12 @@ export function backupOptionsFromEnv(
     if (!Number.isInteger(n) || n < 1) return { ok: false, error: 'HR_BACKUP_KEEP должно быть целым числом не меньше 1.' };
     keep = n;
   }
+  let uploadTimeoutMs = DEFAULT_UPLOAD_TIMEOUT_MIN * 60_000;
+  if (env.HR_BACKUP_UPLOAD_TIMEOUT_MIN?.trim()) {
+    const n = Number(env.HR_BACKUP_UPLOAD_TIMEOUT_MIN);
+    if (!Number.isFinite(n) || n <= 0) return { ok: false, error: 'HR_BACKUP_UPLOAD_TIMEOUT_MIN должно быть числом минут больше 0.' };
+    uploadTimeoutMs = Math.round(n * 60_000);
+  }
   const dbUrl = env.HR_DB_URL || 'file:./data/hr.db';
   return {
     ok: true,
@@ -69,11 +92,70 @@ export function backupOptionsFromEnv(
       unencrypted: argv.includes('--unencrypted'),
       keep,
       uploadCommand: env.HR_BACKUP_UPLOAD_CMD?.trim() || null,
+      uploadTimeoutMs,
     },
   };
 }
 
 const STEPS = 6;
+
+/** What a signal handler must undo for the run in progress (one run per process). */
+type ActiveRun = { tempDir: string | null; partial: string | null; statusFile: string; previous: BackupStatus | null; now: () => number };
+let activeRun: ActiveRun | null = null;
+
+function writeStatusSync(file: string, status: BackupStatus): void {
+  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(temp, JSON.stringify(status, null, 2) + '\n', { mode: 0o644, flag: 'wx' });
+  renameSync(temp, file);
+}
+
+function failedStatus(previous: BackupStatus | null, at: number, error: string): BackupStatus {
+  return {
+    lastRunAt: at,
+    lastSuccessAt: previous?.lastSuccessAt ?? null,
+    ok: false,
+    file: null,
+    sizeBytes: null,
+    encrypted: null,
+    uploaded: null,
+    error,
+    warning: null,
+    lastSuccess: previous?.lastSuccess ?? null,
+  };
+}
+
+/**
+ * For SIGINT/SIGTERM: stops the children, removes the run's temp folder (plaintext
+ * snapshot) and its own partial file, records the interruption. Synchronous, so it
+ * completes before the process exits. Returns false when no run was in progress.
+ */
+export function abortActiveRun(reason: string): boolean {
+  const run = activeRun;
+  if (!run) return false;
+  activeRun = null;
+  killActiveChildren();
+  if (run.tempDir) {
+    try {
+      unlinkSync(path.join(run.tempDir, 'uploads'));
+    } catch {}
+    rmSync(run.tempDir, { recursive: true, force: true });
+  }
+  if (run.partial) {
+    try {
+      unlinkSync(run.partial);
+    } catch {}
+  }
+  try {
+    writeStatusSync(run.statusFile, failedStatus(run.previous, run.now(), reason));
+  } catch {}
+  return true;
+}
+
+/** A run refused before it started (bad settings): still recorded, so the page shows it. */
+export async function recordRefusal(statusFile: string, error: string, now: number = Date.now()): Promise<void> {
+  const previous = await readBackupStatus(statusFile);
+  await writeBackupStatus(statusFile, failedStatus(previous, now, error));
+}
 
 export async function runBackup(options: BackupOptions): Promise<BackupResult> {
   const log = options.log ?? consoleLog;
@@ -82,12 +164,13 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
   const step = (n: number, text: string) => log.info(`Шаг ${n} из ${STEPS}. ${text}`);
   const detail = (line: string) => log.error(`  подробности: ${line}`);
   const previous = await readBackupStatus(options.statusFile);
+  const run: ActiveRun = { tempDir: null, partial: null, statusFile: options.statusFile, previous, now };
+  activeRun = run;
 
-  let tempDir: string | null = null;
   let finalFile: string | null = null;
   let sizeBytes: number | null = null;
   let uploaded: boolean | null = null;
-  let warning: string | null = null;
+  const warnings: string[] = [];
   let error: string | null = null;
   const encrypted = !options.unencrypted;
   const backupDir = path.resolve(options.backupDir);
@@ -103,14 +186,22 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     }
     const dbFile = databaseFilePath(options.dbUrl);
     if (!dbFile) throw new OpsError('Копия возможна только для базы в файле (HR_DB_URL вида file:путь).');
-    if (isInside(backupDir, uploadDir)) throw new OpsError('HR_BACKUP_DIR не может быть внутри папки загрузок.');
-    if (isInside(dbFile, backupDir)) throw new OpsError('Файл базы не может лежать в папке копий.');
+    const dbStat = await lstat(dbFile).catch(() => null);
+    if (!dbStat?.isFile()) throw new OpsError(`Файл базы не найден: ${dbFile}`);
+    if (await isInsideReal(backupDir, uploadDir)) throw new OpsError('HR_BACKUP_DIR не может быть внутри папки загрузок.');
+    if (await isInsideReal(dbFile, backupDir)) throw new OpsError('Файл базы не может лежать в папке копий.');
     if (encrypted) await checkRecipient(tools, options.recipient!);
 
     log.info(encrypted ? 'Резервная копия HRmanager (зашифрованная).' : 'Резервная копия HRmanager БЕЗ шифрования (--unencrypted).');
+    // The plaintext snapshot never goes to HR_BACKUP_DIR (it may be synced or mounted):
+    // its private temp folder lives beside the database file. Only the finished
+    // (encrypted) archive is written to HR_BACKUP_DIR.
+    const dataDir = path.dirname(dbFile);
+    await removeStaleTempDirs(dataDir, Date.now());
+    run.tempDir = await mkdtemp(path.join(dataDir, TEMP_PREFIX)); // mode 0700
+    const tempDir = run.tempDir;
     await mkdir(backupDir, { recursive: true, mode: 0o700 });
-    await removeStaleLeftovers(backupDir, Date.now());
-    tempDir = await mkdtemp(path.join(backupDir, TEMP_PREFIX)); // mode 0700
+    await removeStalePartials(backupDir, Date.now());
 
     const snapshot = path.join(tempDir, 'hr.db');
     await snapshotDatabase(dbFile, snapshot, tempDir);
@@ -122,8 +213,9 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     step(1, `Снимок базы: ${formatBytes(manifest.database.bytes)}, таблиц ${Object.keys(manifest.tables).length}, строк ${rows}.`);
     step(2, `Опись: файлов в загрузках ${manifest.uploads.files} (${formatBytes(manifest.uploads.bytes)}).`);
     if (manifest.documentProblems.length > 0) {
-      warning = `У ${manifest.documentProblems.length} документов в базе нет файла нужного размера в папке загрузок.`;
-      log.error(`Внимание: ${warning}`);
+      const w = `У ${manifest.documentProblems.length} документов в базе нет файла нужного размера в папке загрузок.`;
+      warnings.push(w);
+      log.error(`Внимание: ${w}`);
       for (const p of manifest.documentProblems) {
         log.error(`  документ ${p.id}: ${p.storedPath} — ${p.problem === 'missing' ? 'файла нет' : 'другой размер'}`);
       }
@@ -134,6 +226,7 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     const partial = target + PARTIAL_SUFFIX;
     // Only our own partial file is ever removed: another run's (same second) is left alone.
     let ownPartial = true;
+    run.partial = partial;
     try {
       sizeBytes = await writeArchive({
         tempDir,
@@ -143,6 +236,7 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
         recipient: encrypted ? options.recipient : null,
         tools,
         detail,
+        createOutput: options.createOutput,
       });
       // link() fails if the name exists: an existing copy is never overwritten.
       await link(partial, target).catch((e: NodeJS.ErrnoException) => {
@@ -152,18 +246,26 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'EEXIST') {
         ownPartial = false;
+        run.partial = null;
         throw new OpsError(`Другой запуск копии уже пишет ${name}${PARTIAL_SUFFIX}; этот запуск остановлен.`);
       }
       throw e;
     } finally {
       if (ownPartial) await unlink(partial).catch(() => {});
+      run.partial = null;
     }
     finalFile = target;
     step(3, `Архив ${encrypted ? 'зашифрован и ' : ''}записан: ${target} (${formatBytes(sizeBytes)}).`);
 
-    if (options.uploadCommand) {
+    if (options.uploadCommand && !encrypted) {
+      // An experiment must never send plaintext passports to a third party.
       uploaded = false;
-      await runUpload(options.uploadCommand, target, tools.env, detail);
+      const w = 'Незашифрованная копия не отправляется (HR_BACKUP_UPLOAD_CMD пропущена).';
+      warnings.push(w);
+      step(4, w);
+    } else if (options.uploadCommand) {
+      uploaded = false;
+      await runUpload(options.uploadCommand, target, tools.env, detail, options.uploadTimeoutMs ?? DEFAULT_UPLOAD_TIMEOUT_MIN * 60_000);
       uploaded = true;
       step(4, 'Копия отправлена командой из HR_BACKUP_UPLOAD_CMD.');
     } else {
@@ -176,13 +278,14 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     error = describeError(e);
     log.error(`Ошибка: ${error}`);
   } finally {
-    if (tempDir) {
-      // The temp folder holds a link to the live uploads folder: drop the link itself first
-      // (unlink never follows it), so the recursive removal can only see our own files.
-      await unlink(path.join(tempDir, 'uploads')).catch(() => {});
-      await rm(tempDir, { recursive: true, force: true });
-    }
+    if (run.tempDir) await removeTempDir(run.tempDir);
+    run.tempDir = null;
   }
+  if (activeRun !== run) {
+    // A signal handler already cleaned up and recorded the interruption.
+    return { ok: false, file: null, status: failedStatus(previous, now(), 'Запуск прерван.') };
+  }
+  activeRun = null;
 
   const finishedAt = now();
   const ok = error === null;
@@ -195,7 +298,11 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     encrypted: finalFile ? encrypted : null,
     uploaded,
     error,
-    warning,
+    warning: warnings.length > 0 ? warnings.join(' ') : null,
+    lastSuccess:
+      ok && finalFile && sizeBytes !== null
+        ? { at: finishedAt, file: path.basename(finalFile), sizeBytes, encrypted, uploaded }
+        : (previous?.lastSuccess ?? null),
   };
   try {
     await writeBackupStatus(options.statusFile, status);
@@ -211,9 +318,17 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
 async function main(): Promise<void> {
   const parsed = backupOptionsFromEnv(process.env, process.argv.slice(2));
   if (!parsed.ok) {
-    console.error(parsed.error);
+    console.error(`Ошибка: ${parsed.error} Копия не создана.`);
+    await recordRefusal(backupStatusPath(process.env), parsed.error).catch(() => {});
     process.exitCode = 1;
     return;
+  }
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]] as const) {
+    process.once(signal, () => {
+      abortActiveRun(`Запуск прерван сигналом ${signal}.`);
+      console.error(`Прервано (${signal}): временные файлы удалены, копия не создана.`);
+      process.exit(code);
+    });
   }
   const result = await runBackup(parsed.options);
   process.exitCode = result.ok ? 0 : 1;

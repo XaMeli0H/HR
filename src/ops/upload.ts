@@ -45,15 +45,25 @@ export function commandFor(template: string, file: string): { program: string; a
  * program name and exit code are recorded (the command line may hold a token), and the
  * last line of its error output goes to the console via `detail`.
  */
-export async function runUpload(template: string, file: string, env: NodeJS.ProcessEnv, detail: (line: string) => void): Promise<void> {
+export async function runUpload(
+  template: string,
+  file: string,
+  env: NodeJS.ProcessEnv,
+  detail: (line: string) => void,
+  timeoutMs: number,
+): Promise<void> {
   const { program, args } = commandFor(template, file);
   const name = program.split('/').pop() ?? program;
   let exit;
   try {
-    exit = await start(program, args, { label: name, env }).done;
+    exit = await start(program, args, { label: name, env, timeoutMs }).done;
   } catch (error) {
     if (error instanceof OpsError) throw new OpsError(`Отправка не удалась: ${error.message}`);
     throw error;
+  }
+  if (exit.timedOut) {
+    const minutes = Math.round((timeoutMs / 60_000) * 10) / 10;
+    throw new OpsError(`Отправка не удалась: команда ${name} не закончилась за ${minutes} мин и остановлена. Локальная копия сохранена.`);
   }
   if (exit.code !== 0) {
     const line = lastLine(exit.stderr);
