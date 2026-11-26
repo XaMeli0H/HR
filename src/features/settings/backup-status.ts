@@ -107,15 +107,26 @@ function parseLastSuccess(v: unknown): LastSuccess | null | undefined {
 
 /** Missing, unreadable or malformed file: null ("no copy yet"), never an exception. */
 export async function readBackupStatus(file: string): Promise<BackupStatus | null> {
+  const r = await readBackupStatusFile(file);
+  return r.state === 'ok' ? r.status : null;
+}
+
+/** Missing file, unreadable or malformed file, or a status: three different things for the page. */
+export async function readBackupStatusFile(
+  file: string,
+): Promise<{ state: 'missing' } | { state: 'unreadable' } | { state: 'ok'; status: BackupStatus }> {
+  let text: string;
   try {
-    return parseBackupStatus(await readFile(/*turbopackIgnore: true*/ file, 'utf8'));
-  } catch {
-    return null;
+    text = await readFile(/*turbopackIgnore: true*/ file, 'utf8');
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { state: 'missing' } : { state: 'unreadable' };
   }
+  const status = parseBackupStatus(text);
+  return status ? { state: 'ok', status } : { state: 'unreadable' };
 }
 
 export type BackupHealth = {
-  kind: 'none' | 'ok' | 'failed' | 'stale' | 'unencrypted' | 'warning';
+  kind: 'none' | 'unreadable' | 'ok' | 'failed' | 'stale' | 'unencrypted' | 'warning' | 'noUpload';
   tone: 'neutral' | 'success' | 'danger' | 'warning';
 };
 
@@ -125,16 +136,17 @@ export function backupHealth(status: BackupStatus | null, now: number): BackupHe
   if (status.lastSuccessAt === null || now - status.lastSuccessAt > STALE_AFTER_MS) return { kind: 'stale', tone: 'danger' };
   if (status.encrypted === false) return { kind: 'unencrypted', tone: 'warning' };
   if (status.warning) return { kind: 'warning', tone: 'warning' };
+  // Copies only on the same disk as the data: one failure loses both.
+  if ((status.lastSuccess?.uploaded ?? status.uploaded) === null) return { kind: 'noUpload', tone: 'warning' };
   return { kind: 'ok', tone: 'success' };
 }
 
 export type BackupOverview = { status: BackupStatus | null; health: BackupHealth };
 
 /** For the settings page: the status file named by the environment, judged at `now`. */
-export async function getBackupOverview(
-  env: EnvLike,
-  now: number = Date.now(),
-): Promise<BackupOverview> {
-  const status = await readBackupStatus(backupStatusPath(env));
+export async function getBackupOverview(env: EnvLike, now: number = Date.now()): Promise<BackupOverview> {
+  const r = await readBackupStatusFile(backupStatusPath(env));
+  if (r.state === 'unreadable') return { status: null, health: { kind: 'unreadable', tone: 'warning' } };
+  const status = r.state === 'ok' ? r.status : null;
   return { status, health: backupHealth(status, now) };
 }

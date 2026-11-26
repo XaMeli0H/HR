@@ -14,6 +14,14 @@ export class OpsError extends Error {
   }
 }
 
+/** The user stopped a prompt (Ctrl+C, Ctrl+D): the command ends with code 130. */
+export class CancelledError extends OpsError {
+  constructor() {
+    super('Отменено: парольная фраза не введена. Ничего не изменено.');
+    this.name = 'CancelledError';
+  }
+}
+
 /** `1,2 МБ`-style size for the scripts' Russian output. */
 export function formatBytes(bytes: number): string {
   const units = ['Б', 'КБ', 'МБ', 'ГБ'];

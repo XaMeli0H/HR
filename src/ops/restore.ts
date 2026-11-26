@@ -1,4 +1,4 @@
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream, readdirSync, rmSync } from 'node:fs';
 import { mkdir, mkdtemp, open, readdir, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,13 +6,14 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { pathToFileURL } from 'node:url';
-import { createClient } from '@libsql/client';
+import { createClient, type Client } from '@libsql/client';
 import { DEFAULT_DB_FILE, databaseFilePath } from '@/features/settings/backup-status';
 import { Decrypter } from 'age-encryption';
 import { AGE_MAGIC, classifyDecryptError, loadIdentity, MESSAGES, promptHidden, type PassphraseSource } from './age';
 import { checkArchive, extractArchive, type Tools } from './archive';
-import { isInside, resolveReal } from './files';
-import { consoleLog, describeError, OpsError, type Log } from './log';
+import { isInside, removeStaleTempDirs, resolveReal } from './files';
+import { CancelledError, consoleLog, describeError, OpsError, type Log } from './log';
+import { killActiveChildren } from './proc';
 import { documentProblems, documentRows, listUploads, parseManifest, sha256File, tableCounts, type Manifest } from './manifest';
 
 /**
@@ -27,7 +28,7 @@ export type Check = {
   detail: string;
 };
 
-export type RestoreResult = { ok: boolean; checks: Check[]; warnings: string[]; error: string | null };
+export type RestoreResult = { ok: boolean; checks: Check[]; warnings: string[]; error: string | null; cancelled?: boolean };
 
 export type RestoreOptions = {
   file: string;
@@ -40,8 +41,8 @@ export type RestoreOptions = {
   tar?: string;
   env?: NodeJS.ProcessEnv;
   log?: Log;
-  /** Where private temp folders are made (default: the system temp folder). */
-  tempRoot?: string;
+  /** verify only: where its private work folder is made (`--work-dir`, default: the system temp folder). */
+  workDir?: string;
   /**
    * `--unencrypted`: accept a plain .tar.gz. Off by default: copies are not signed, so a
    * plain archive in the storage could be a forgery made without any key.
@@ -126,6 +127,41 @@ async function plainArchive(file: string, work: string, options: RestoreOptions,
   return out;
 }
 
+/** Every documents row has its file with the recorded size (problems known at backup time excepted). */
+async function documentsCheck(
+  client: Client,
+  uploads: { rel: string; bytes: number }[],
+  manifest: Manifest,
+  warnings: string[],
+): Promise<Check> {
+  let rows: Awaited<ReturnType<typeof documentRows>>;
+  try {
+    rows = await documentRows(client, manifest.tables.documents !== undefined);
+  } catch (e) {
+    // A query error is a failed check, never "no documents".
+    return { id: 'documents', ok: false, detail: `таблица документов не читается: ${describeError(e)}` };
+  }
+  const found = documentProblems(rows, new Map(uploads.map((f) => [f.rel, f.bytes])));
+  const key = (p: { id: number; problem: string }) => `${p.id}:${p.problem}`;
+  const expected = new Set(manifest.documentProblems.map(key));
+  const unexpected = found.filter((p) => !expected.has(key(p)));
+  const vanished = manifest.documentProblems.filter((p) => !found.some((f) => key(f) === key(p)));
+  for (const p of found.filter((x) => expected.has(key(x)))) {
+    warnings.push(`документ ${p.id} (${p.storedPath}): ${p.problem === 'missing' ? 'файла не было' : 'размер отличался'} уже при создании копии`);
+  }
+  const ok = unexpected.length === 0 && vanished.length === 0;
+  return {
+    id: 'documents',
+    ok,
+    detail: ok
+      ? `документов ${rows.length}${found.length ? `, из них без файла с самого начала ${found.length}` : ''}`
+      : unexpected
+          .map((p) => `документ ${p.id}: ${p.problem === 'missing' ? 'нет файла' : 'другой размер'}`)
+          .concat(vanished.map((p) => `документ ${p.id}: опись не сходится`))
+          .join('; '),
+  };
+}
+
 async function runChecks(dir: string, manifest: Manifest): Promise<{ checks: Check[]; warnings: string[] }> {
   const checks: Check[] = [];
   const warnings: string[] = [];
@@ -170,28 +206,7 @@ async function runChecks(dir: string, manifest: Manifest): Promise<{ checks: Che
       detail: diff.length === 0 ? `таблиц ${names.length}` : diff.map((n) => `${n}: в копии ${counts[n] ?? 'нет'}, в описи ${manifest.tables[n] ?? 'нет'}`).join('; '),
     });
 
-    let rows: Awaited<ReturnType<typeof documentRows>> = [];
-    try {
-      rows = await documentRows(client);
-    } catch {
-      rows = [];
-    }
-    const found = documentProblems(rows, new Map(uploads.map((f) => [f.rel, f.bytes])));
-    const key = (p: { id: number; problem: string }) => `${p.id}:${p.problem}`;
-    const expected = new Set(manifest.documentProblems.map(key));
-    const unexpected = found.filter((p) => !expected.has(key(p)));
-    const vanished = manifest.documentProblems.filter((p) => !found.some((f) => key(f) === key(p)));
-    for (const p of found.filter((x) => expected.has(key(x)))) {
-      warnings.push(`документ ${p.id} (${p.storedPath}): ${p.problem === 'missing' ? 'файла не было' : 'размер отличался'} уже при создании копии`);
-    }
-    const docOk = unexpected.length === 0 && vanished.length === 0;
-    checks.push({
-      id: 'documents',
-      ok: docOk,
-      detail: docOk
-        ? `документов ${rows.length}${found.length ? `, из них без файла с самого начала ${found.length}` : ''}`
-        : unexpected.map((p) => `документ ${p.id}: ${p.problem === 'missing' ? 'нет файла' : 'другой размер'}`).concat(vanished.map((p) => `документ ${p.id}: опись не сходится`)).join('; '),
-    });
+    checks.push(await documentsCheck(client, uploads, manifest, warnings));
   } finally {
     client.close();
   }
@@ -206,14 +221,54 @@ async function runChecks(dir: string, manifest: Manifest): Promise<{ checks: Che
   return { checks, warnings };
 }
 
-/** Decrypts, checks and unpacks `file` into the empty folder `target`, then checks the result. */
-async function restoreInto(options: RestoreOptions, target: string, log: Log): Promise<RestoreResult> {
-  const t = tools(options);
-  const work = await mkdtemp(path.join(options.tempRoot ?? os.tmpdir(), 'hr-restore-'));
+/**
+ * What a signal handler must undo for the verify/restore in progress: the private work
+ * folder (decrypted archive, and for verify the unpacked copy) and, for restore, what this
+ * run put into the target.
+ */
+type ActiveRestore = { work: string | null; target: string | null; createdTarget: boolean; controller: AbortController };
+let activeRestore: ActiveRestore | null = null;
+
+const quietly = (f: () => void) => {
+  try {
+    f();
+  } catch {
+    // Best effort while the process is being stopped.
+  }
+};
+
+function emptyDirSync(dir: string): void {
+  for (const name of readdirSync(dir)) rmSync(path.join(dir, name), { recursive: true, force: true });
+}
+
+/** For SIGINT/SIGTERM/SIGHUP: no plaintext is left behind. Synchronous. */
+export function abortActiveRestore(): boolean {
+  const run = activeRestore;
+  if (!run) return false;
+  activeRestore = null;
+  run.controller.abort();
+  killActiveChildren();
+  if (run.work) {
+    const work = run.work;
+    quietly(() => rmSync(work, { recursive: true, force: true }));
+  }
+  if (run.target) {
+    const target = run.target;
+    quietly(() => (run.createdTarget ? rmSync(target, { recursive: true, force: true }) : emptyDirSync(target)));
+  }
+  return true;
+}
+
+/** Temp folders of interrupted verify/restore runs (hidden names, see `removeStaleTempDirs`). */
+export const RESTORE_TEMP_PATTERN = /^\.hr-(verify|restore)-tmp-[A-Za-z0-9]{6}$/;
+
+/** Decrypts into `spool`, checks and unpacks into the empty folder `target`, then checks the result. */
+async function restoreInto(options: RestoreOptions, target: string, spool: string, log: Log, signal: AbortSignal): Promise<RestoreResult> {
+  const t = { ...tools(options), signal };
   try {
     const st = await stat(options.file).catch(() => null);
     if (!st?.isFile()) throw new OpsError(`Файл копии не найден: ${options.file}`);
-    const archive = await plainArchive(options.file, work, options, log);
+    const archive = await plainArchive(options.file, spool, options, log);
     await checkArchive(t, archive);
     await extractArchive(t, archive, target);
     await mkdir(path.join(target, 'uploads'), { recursive: true, mode: 0o700 });
@@ -225,65 +280,122 @@ async function restoreInto(options: RestoreOptions, target: string, log: Log): P
     for (const w of warnings) log.error(`  [внимание] ${w}`);
     return { ok: checks.every((c) => c.ok), checks, warnings, error: null };
   } catch (e) {
+    if (e instanceof CancelledError) {
+      log.error(e.message);
+      return { ok: false, checks: [], warnings: [], error: e.message, cancelled: true };
+    }
     const error = describeError(e);
     log.error(`Ошибка: ${error}`);
+    if ((e as NodeJS.ErrnoException).code === 'ENOSPC') {
+      log.error(`  Для проверки нужно свободное место примерно вдвое больше копии: в ${path.dirname(spool)} (расшифрованный архив) и в ${target}.`);
+    }
     return { ok: false, checks: [], warnings: [], error };
-  } finally {
-    await rm(work, { recursive: true, force: true });
   }
 }
 
+/** A private work folder (0700) in `parent`, after removing stale ones of interrupted runs. */
+async function workFolder(parent: string, prefix: string): Promise<string> {
+  await mkdir(parent, { recursive: true });
+  await removeStaleTempDirs(parent, Date.now(), 3_600_000, RESTORE_TEMP_PATTERN);
+  return mkdtemp(path.join(parent, prefix));
+}
+
+const failure = (log: Log, e: unknown): RestoreResult => {
+  const error = describeError(e);
+  log.error(`Ошибка: ${error}`);
+  return { ok: false, checks: [], warnings: [], error };
+};
+
+/**
+ * Restores into a private folder under `workDir` (default: the system temp folder),
+ * checks, prints the report and removes everything. Needs free space of about twice the
+ * copy's size there.
+ */
 export async function verifyBackup(options: RestoreOptions): Promise<RestoreResult> {
   const log = options.log ?? consoleLog;
+  options = { ...options, file: path.resolve(options.file) };
   log.info(`Проверка копии ${options.file}`);
-  const target = await mkdtemp(path.join(options.tempRoot ?? os.tmpdir(), 'hr-verify-'));
+  const run: ActiveRestore = { work: null, target: null, createdTarget: false, controller: new AbortController() };
+  activeRestore = run;
   try {
-    const result = await restoreInto(options, target, log);
-    log.info(result.ok ? 'Итог: копия восстанавливается, все проверки пройдены.' : 'Итог: КОПИЯ НЕ ПРОШЛА ПРОВЕРКУ.');
+    run.work = await workFolder(path.resolve(options.workDir ?? os.tmpdir()), '.hr-verify-tmp-');
+    const spool = path.join(run.work, 'spool');
+    const target = path.join(run.work, 'copy');
+    await mkdir(spool, { mode: 0o700 });
+    await mkdir(target, { mode: 0o700 });
+    const result = await restoreInto(options, target, spool, log, run.controller.signal);
+    if (!result.cancelled) log.info(result.ok ? 'Итог: копия восстанавливается, все проверки пройдены.' : 'Итог: КОПИЯ НЕ ПРОШЛА ПРОВЕРКУ.');
     return result;
+  } catch (e) {
+    return failure(log, e);
   } finally {
-    await rm(target, { recursive: true, force: true });
+    if (run.work) await rm(run.work, { recursive: true, force: true }).catch(() => {});
+    if (activeRestore === run) activeRestore = null;
   }
 }
 
+/**
+ * Restores into `to` (new or empty). The decrypted archive is spooled in a private folder
+ * beside `to` (same filesystem, not /tmp); free space of about twice the copy's size is
+ * needed there. On failure or interruption everything this run put into `to` is removed.
+ */
 export async function restoreBackup(options: RestoreOptions & { to: string; liveDirs?: string[] }): Promise<RestoreResult> {
   const log = options.log ?? consoleLog;
+  options = { ...options, file: path.resolve(options.file) };
   const target = path.resolve(options.to);
   const refuse = (error: string): RestoreResult => {
     log.error(`Ошибка: ${error}`);
     return { ok: false, checks: [], warnings: [], error };
   };
-  const realTarget = await resolveReal(target);
-  for (const live of options.liveDirs ?? []) {
-    const realLive = await resolveReal(live);
-    if (isInside(realTarget, realLive) || isInside(realLive, realTarget)) {
-      return refuse(`Папка ${target} — это рабочие данные (${live}) или пересекается с ними. Восстанавливайте в отдельную папку; ничего не изменено.`);
+  const run: ActiveRestore = { work: null, target: null, createdTarget: false, controller: new AbortController() };
+  activeRestore = run;
+  let result: RestoreResult;
+  try {
+    const realTarget = await resolveReal(target);
+    for (const live of options.liveDirs ?? []) {
+      const realLive = await resolveReal(live);
+      if (isInside(realTarget, realLive) || isInside(realLive, realTarget)) {
+        return refuse(`Папка ${target} — это рабочие данные (${live}) или пересекается с ними. Восстанавливайте в отдельную папку; ничего не изменено.`);
+      }
     }
+    const existing = await stat(target).catch(() => null);
+    if (existing && (!existing.isDirectory() || (await readdir(target)).length > 0)) {
+      return refuse(`Папка ${target} уже существует и не пуста. Восстановление пишет только в пустую или новую папку; ничего не изменено.`);
+    }
+    run.createdTarget = !existing;
+    await mkdir(target, { recursive: true, mode: 0o700 });
+    run.target = target;
+    run.work = await workFolder(path.dirname(target), '.hr-restore-tmp-');
+    log.info(`Восстановление копии ${options.file} в ${target}`);
+    result = await restoreInto(options, target, run.work, log, run.controller.signal);
+  } catch (e) {
+    result = failure(log, e);
+  } finally {
+    if (run.work) await rm(run.work, { recursive: true, force: true }).catch(() => {});
+    run.work = null;
   }
-  const existing = await stat(target).catch(() => null);
-  if (existing && (!existing.isDirectory() || (await readdir(target)).length > 0)) {
-    return refuse(`Папка ${target} уже существует и не пуста. Восстановление пишет только в пустую или новую папку; ничего не изменено.`);
-  }
-  const created = !existing;
-  await mkdir(target, { recursive: true, mode: 0o700 });
-  log.info(`Восстановление копии ${options.file} в ${target}`);
-  const result = await restoreInto(options, target, log);
-  if (result.ok) {
-    log.info('Итог: копия восстановлена, все проверки пройдены. Чтобы запустить приложение на ней, задайте:');
-    log.info(`  HR_DB_URL=file:${path.join(target, 'hr.db')}`);
-    log.info(`  HR_UPLOAD_DIR=${path.join(target, 'uploads')}`);
+  try {
+    if (result.ok) {
+      log.info('Итог: копия восстановлена, все проверки пройдены. Чтобы запустить приложение на ней, задайте:');
+      log.info(`  HR_DB_URL=file:${path.join(target, 'hr.db')}`);
+      log.info(`  HR_UPLOAD_DIR=${path.join(target, 'uploads')}`);
+      return result;
+    }
+    // Undo what this run put there (the folder was new or empty), so a re-run is not blocked.
+    if (run.target) {
+      if (run.createdTarget) await rm(target, { recursive: true, force: true });
+      else for (const name of await readdir(target)) await rm(path.join(target, name), { recursive: true, force: true });
+      if (!result.cancelled) log.error(`Итог: КОПИЯ НЕ ВОССТАНОВЛЕНА. Всё распакованное этим запуском удалено из ${target}.`);
+    }
     return result;
+  } finally {
+    if (activeRestore === run) activeRestore = null;
   }
-  // Undo what this run put there (the folder was new or empty), so a re-run is not blocked.
-  if (created) await rm(target, { recursive: true, force: true });
-  else for (const name of await readdir(target)) await rm(path.join(target, name), { recursive: true, force: true });
-  log.error(`Итог: КОПИЯ НЕ ВОССТАНОВЛЕНА. Всё распакованное этим запуском удалено из ${target}.`);
-  return result;
 }
 
 const USAGE =
   'Использование:\n' +
-  '  pnpm backup:verify <файл копии> --identity <файл ключа> [--unencrypted]\n' +
+  '  pnpm backup:verify <файл копии> --identity <файл ключа> [--work-dir <папка>] [--unencrypted]\n' +
   '  pnpm backup:restore <файл копии> --to <пустая папка> --identity <файл ключа> [--unencrypted]\n' +
   'Вместо --identity можно задать HR_BACKUP_IDENTITY_FILE.';
 
@@ -293,24 +405,27 @@ function liveDirsFromEnv(env: NodeJS.ProcessEnv): string[] {
   return [...(dbFile ? [path.dirname(dbFile)] : []), path.resolve(env.HR_UPLOAD_DIR || 'data/uploads')];
 }
 
+export type RestoreArgs = { file: string; to: string | null; identity: string | null; workDir: string | null; unencrypted: boolean };
+
 /** `--name value` pairs and the remaining positional words; null when malformed. */
-export function parseRestoreArgs(argv: string[]): { file: string; to: string | null; identity: string | null; unencrypted: boolean } | null {
-  let to: string | null = null;
-  let identity: string | null = null;
-  let unencrypted = false;
+export function parseRestoreArgs(argv: string[]): RestoreArgs | null {
+  const out: RestoreArgs = { file: '', to: null, identity: null, workDir: null, unencrypted: false };
   const positional: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--unencrypted') unencrypted = true;
-    else if (a === '--to' || a === '--identity') {
+    if (a === '--unencrypted') out.unencrypted = true;
+    else if (a === '--to' || a === '--identity' || a === '--work-dir') {
       const value = argv[++i];
       if (!value) return null;
-      if (a === '--to') to = value;
-      else identity = value;
+      if (a === '--to') out.to = value;
+      else if (a === '--identity') out.identity = value;
+      else out.workDir = value;
     } else if (a.startsWith('--')) return null;
     else positional.push(a);
   }
-  return positional.length === 1 ? { file: positional[0], to, identity, unencrypted } : null;
+  if (positional.length !== 1) return null;
+  out.file = positional[0];
+  return out;
 }
 
 async function main(): Promise<void> {
@@ -318,6 +433,12 @@ async function main(): Promise<void> {
   const args = parseRestoreArgs(argv);
   const env = process.env;
   const fromEnv = env.HR_BACKUP_IDENTITY_PASSPHRASE;
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]] as const) {
+    process.once(signal, () => {
+      if (abortActiveRestore()) console.error(`Прервано (${signal}): расшифрованные и распакованные файлы этого запуска удалены.`);
+      process.exit(code);
+    });
+  }
   const common = args && {
     file: args.file,
     allowUnencrypted: args.unencrypted,
@@ -326,13 +447,13 @@ async function main(): Promise<void> {
   };
   let result: RestoreResult | null = null;
   if (command === 'verify' && common && args.to === null) {
-    result = await verifyBackup(common);
-  } else if (command === 'restore' && common && args.to !== null) {
+    result = await verifyBackup({ ...common, workDir: args.workDir ?? undefined });
+  } else if (command === 'restore' && common && args.to !== null && args.workDir === null) {
     result = await restoreBackup({ ...common, to: args.to, liveDirs: liveDirsFromEnv(env) });
   } else {
     console.error(USAGE);
   }
-  process.exitCode = result?.ok ? 0 : 1;
+  process.exitCode = result?.cancelled ? 130 : result?.ok ? 0 : 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

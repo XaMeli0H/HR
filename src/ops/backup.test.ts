@@ -295,7 +295,7 @@ describe('backup with age (real encryption and decryption)', () => {
     };
     for (const [label, bytes] of Object.entries(variants)) {
       await writeFile(damaged, bytes);
-      const verified = await verifyBackup({ file: damaged, ...keyOptions(key), log: memoryLog(), tempRoot: temps });
+      const verified = await verifyBackup({ file: damaged, ...keyOptions(key), log: memoryLog(), workDir: temps });
       expect(verified.ok, label).toBe(false);
       expect(verified.error, label).toBe(MESSAGES.damaged);
       // The partly decrypted plaintext and the restore folder are gone, also on failure.

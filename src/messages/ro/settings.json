@@ -47,13 +47,17 @@
       "failed": "Eroare",
       "stale": "Demult",
       "unencrypted": "Fără criptare",
-      "warning": "Există observații"
+      "warning": "Există observații",
+      "unreadable": "Fără informații",
+      "noUpload": "Doar pe acest disc"
     },
     "failed": "Ultima rulare a eșuat: de data aceasta copia nu a fost creată sau nu a fost trimisă.",
     "stale": "Ultima copie reușită are peste 36 de ore. Verificați că rularea de noapte funcționează.",
     "unencrypted": "Copiile nu sunt criptate: le poate citi oricine are fișierul. Setați HR_BACKUP_AGE_RECIPIENT.",
     "reason": "Motiv: {text}",
-    "readOnly": "Copiile le face serverul după program (pnpm backup); aici se vede doar starea lor."
+    "readOnly": "Copiile le face serverul după program (pnpm backup); aici se vede doar starea lor.",
+    "unreadable": "Informațiile despre copii nu au putut fi citite: fișierul de stare este deteriorat sau inaccesibil. Verificați ultima rulare pnpm backup.",
+    "noUpload": "Copiile sunt doar pe același disc cu datele: dacă se pierde discul sau calculatorul, se pierd și copiile. Configurați HR_BACKUP_UPLOAD_CMD."
   },
   "errors": {
     "loginTaken": "Acest utilizator este deja folosit",

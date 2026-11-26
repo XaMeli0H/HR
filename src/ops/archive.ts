@@ -20,8 +20,10 @@ import { capture, killChild, lastLine, start } from './proc';
 
 export type Tools = {
   tar: string;
-  /** Environment for tar. */
+  /** Environment for tar (identity variables are always removed, see `childEnv`). */
   env: NodeJS.ProcessEnv;
+  /** Aborted by a signal handler: nothing new starts, running children are killed. */
+  signal?: AbortSignal;
 };
 
 function tarEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -66,6 +68,7 @@ export async function writeArchive(input: {
     label: 'tar',
     stdout: 'pipe',
     env: tarEnv(input.tools.env),
+    signal: input.tools.signal,
   });
   // The first failure anywhere stops tar: a child left waiting on a full pipe would
   // otherwise hang the run forever (no error, no status, plaintext left behind).
@@ -134,8 +137,10 @@ export function isAllowedEntry(name: string): boolean {
  * (same order, same count; the same in GNU tar and bsdtar).
  */
 export async function checkArchive(tools: Tools, archive: string): Promise<void> {
-  const names = await capture(tools.tar, ['-t', '-z', '-f', archive], { label: 'tar', env: tarEnv(tools.env) });
-  const long = await capture(tools.tar, ['-t', '-v', '-z', '-f', archive], { label: 'tar', env: tarEnv(tools.env) });
+  // Absolute: GNU tar reads a name with ':' as a remote archive (host:path).
+  archive = path.resolve(archive);
+  const names = await capture(tools.tar, ['-t', '-z', '-f', archive], { label: 'tar', env: tarEnv(tools.env), signal: tools.signal });
+  const long = await capture(tools.tar, ['-t', '-v', '-z', '-f', archive], { label: 'tar', env: tarEnv(tools.env), signal: tools.signal });
   if (names.code !== 0 || long.code !== 0) throw new OpsError('Архив внутри копии повреждён: tar не смог его прочитать.');
   const entries = names.stdout.split('\n').filter((l) => l !== '');
   const lines = long.stdout.split('\n').filter((l) => l !== '');
@@ -157,9 +162,12 @@ export async function checkArchive(tools: Tools, archive: string): Promise<void>
 
 /** Extracts a checked archive into an empty folder, then re-checks what landed there. */
 export async function extractArchive(tools: Tools, archive: string, target: string): Promise<void> {
+  archive = path.resolve(archive);
+  target = path.resolve(target);
   const r = await capture(tools.tar, ['--no-same-owner', '-x', '-z', '-f', archive, '-C', target], {
     label: 'tar',
     env: tarEnv(tools.env),
+    signal: tools.signal,
   });
   if (r.code !== 0) throw new OpsError(`tar не смог распаковать копию (код ${r.code ?? r.signal}).`);
   await secureTree(target);

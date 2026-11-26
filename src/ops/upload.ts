@@ -51,19 +51,21 @@ export async function runUpload(
   env: NodeJS.ProcessEnv,
   detail: (line: string) => void,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<void> {
   const { program, args } = commandFor(template, file);
   const name = program.split('/').pop() ?? program;
   let exit;
   try {
-    exit = await start(program, args, { label: name, env, timeoutMs }).done;
+    // Own process group: on timeout or abort everything a wrapper script started dies too.
+    exit = await start(program, args, { label: name, env, timeoutMs, detached: true, signal }).done;
   } catch (error) {
     if (error instanceof OpsError) throw new OpsError(`Отправка не удалась: ${error.message}`);
     throw error;
   }
   if (exit.timedOut) {
-    const minutes = Math.round((timeoutMs / 60_000) * 10) / 10;
-    throw new OpsError(`Отправка не удалась: команда ${name} не закончилась за ${minutes} мин и остановлена. Локальная копия сохранена.`);
+    const limit = timeoutMs < 60_000 ? `${Math.round(timeoutMs / 1000)} с` : `${Math.round((timeoutMs / 60_000) * 10) / 10} мин`;
+    throw new OpsError(`Отправка не удалась: команда ${name} не закончилась за ${limit} и остановлена. Локальная копия сохранена.`);
   }
   if (exit.code !== 0) {
     const line = lastLine(exit.stderr);

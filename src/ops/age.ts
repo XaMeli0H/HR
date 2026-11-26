@@ -1,8 +1,8 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { Writable } from 'node:stream';
 import readline from 'node:readline';
 import { armor, Decrypter, Encrypter, generateX25519Identity, identityToRecipient } from 'age-encryption';
-import { OpsError } from './log';
+import { CancelledError, OpsError } from './log';
 
 /**
  * Encryption in the age format (https://age-encryption.org/v1) with the `age-encryption`
@@ -57,7 +57,8 @@ export function classifyDecryptError(error: unknown): DecryptFailure {
 export const MESSAGES = {
   wrongKey:
     'Копия зашифрована для другого ключа: этот файл ключа к ней не подходит. ' +
-    'Возьмите ключ, открытый ключ которого (age1…) был задан в HR_BACKUP_AGE_RECIPIENT, когда делалась копия.',
+    'Возьмите ключ, открытый ключ которого (age1…) был задан в HR_BACKUP_AGE_RECIPIENT, когда делалась копия. ' +
+    'Так же выглядит повреждённое начало файла копии: если ключ точно тот, файл испорчен.',
   damaged: 'Файл копии повреждён или обрезан: расшифровка остановилась на проверке целостности.',
   wrongPassphrase: 'Неверная парольная фраза файла ключа.',
 } as const;
@@ -70,12 +71,18 @@ export function looksLikeAge(head: Buffer): boolean {
 
 export type PassphraseSource = () => Promise<string>;
 
+export const MAX_IDENTITY_BYTES = 64 * 1024;
+
 /**
  * Reads an identity file as written by `pnpm backup:keygen` (or `age-keygen`): either
  * plain text with an `AGE-SECRET-KEY-1…` line, or that text encrypted with a passphrase in
  * the age format (binary or armored), as the age tool also accepts.
  */
 export async function loadIdentity(file: string, passphrase: PassphraseSource): Promise<string> {
+  const st = await stat(file).catch(() => null);
+  if (!st?.isFile()) throw new OpsError(`Файл ключа не найден или не читается: ${file}`);
+  // A key file is a few hundred bytes; never read a large file (a copy given by mistake) into memory.
+  if (st.size > MAX_IDENTITY_BYTES) throw new OpsError(`${file} — это не файл ключа (слишком большой). Укажите файл, созданный pnpm backup:keygen.`);
   let bytes: Buffer;
   try {
     bytes = await readFile(file);
@@ -130,12 +137,18 @@ export async function newIdentityFile(
   return { recipient, content: armor.encode(await e.encrypt(text)) };
 }
 
+export type PromptIo = { input: NodeJS.ReadableStream; isTTY: boolean; output: NodeJS.WritableStream };
+
 /**
  * Asks for a passphrase on the terminal without echo. Never waits on a non-terminal:
- * without a TTY it fails with a clear message instead of hanging.
+ * without a TTY it fails with a clear message instead of hanging. Ctrl+C or Ctrl+D end
+ * it with a `CancelledError` (the command then exits with code 130).
  */
-export async function promptHidden(question: string): Promise<string> {
-  if (!process.stdin.isTTY) {
+export async function promptHidden(
+  question: string,
+  io: PromptIo = { input: process.stdin, isTTY: Boolean(process.stdin.isTTY), output: process.stderr },
+): Promise<string> {
+  if (!io.isTTY) {
     throw new OpsError(
       'Нужна парольная фраза файла ключа, но команда запущена не из терминала. ' +
         'Запустите её в терминале или задайте HR_BACKUP_IDENTITY_PASSPHRASE.',
@@ -144,18 +157,26 @@ export async function promptHidden(question: string): Promise<string> {
   let muted = false;
   const output = new Writable({
     write(chunk, _encoding, callback) {
-      if (!muted) process.stderr.write(chunk);
+      if (!muted) io.output.write(chunk);
       callback();
     },
   });
-  const rl = readline.createInterface({ input: process.stdin, output, terminal: true });
+  const rl = readline.createInterface({ input: io.input, output, terminal: true });
   try {
-    return await new Promise<string>((resolve) => {
-      rl.question(question, (answer) => resolve(answer));
+    return await new Promise<string>((resolve, reject) => {
+      let answered = false;
+      rl.on('SIGINT', () => reject(new CancelledError()));
+      rl.on('close', () => {
+        if (!answered) reject(new CancelledError());
+      });
+      rl.question(question, (answer) => {
+        answered = true;
+        resolve(answer);
+      });
       muted = true;
     });
   } finally {
     rl.close();
-    process.stderr.write('\n');
+    io.output.write('\n');
   }
 }

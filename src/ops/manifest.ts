@@ -76,9 +76,12 @@ export async function listUploads(root: string): Promise<UploadFile[]> {
 
 export type DocumentRow = { id: number; storedPath: string; sizeBytes: number };
 
-export async function documentRows(client: Client): Promise<DocumentRow[]> {
-  const exists = await client.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'documents'");
-  if (exists.rows.length === 0) return [];
+/** `required`: the table must exist (a missing table is an error, not "no documents"). */
+export async function documentRows(client: Client, required = false): Promise<DocumentRow[]> {
+  if (!required) {
+    const exists = await client.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'documents'");
+    if (exists.rows.length === 0) return [];
+  }
   const rs = await client.execute('SELECT id, storedPath, sizeBytes FROM documents ORDER BY id');
   return rs.rows.map((r) => ({ id: Number(r.id), storedPath: String(r.storedPath), sizeBytes: Number(r.sizeBytes) }));
 }
@@ -179,7 +182,9 @@ export function parseManifest(text: string): Manifest | null {
       typeof m.tables !== 'object' ||
       !Number.isSafeInteger(m.uploads?.files) ||
       !Number.isSafeInteger(m.uploads?.bytes) ||
-      !Array.isArray(m.documentProblems)
+      !Array.isArray(m.documentProblems) ||
+      !Array.isArray(m.migrations) ||
+      !m.migrations.every((x: unknown) => typeof (x as { hash?: unknown })?.hash === 'string' && Number.isSafeInteger((x as { createdAt?: unknown }).createdAt))
     ) {
       return null;
     }

@@ -53,19 +53,25 @@ export async function isInsideReal(child: string, parent: string): Promise<boole
 }
 
 /**
- * Deletes all but the newest `keep` regular files whose names match the backup pattern.
- * Names sort chronologically (UTC stamp). Anything else in the folder is never touched.
+ * Deletes all but the newest `keep` regular files whose names match the backup pattern,
+ * in two separate pools: encrypted copies (`.tar.gz.age`) and unencrypted experiments
+ * (`.tar.gz`), `keep` each, so experiments never push real copies out. Names sort
+ * chronologically (UTC stamp). Anything else in the folder is never touched.
  */
 export async function pruneBackups(dir: string, keep: number): Promise<string[]> {
   const names = (await readdir(dir)).filter((n) => BACKUP_FILE_PATTERN.test(n));
-  const files: string[] = [];
+  const pools: Record<'age' | 'plain', string[]> = { age: [], plain: [] };
   for (const name of names) {
-    if ((await lstat(path.join(dir, name))).isFile()) files.push(name);
+    if ((await lstat(path.join(dir, name))).isFile()) pools[name.endsWith('.age') ? 'age' : 'plain'].push(name);
   }
-  // Same stamp: the encrypted and unencrypted variants sort by suffix, both are kept or dropped by age.
-  files.sort().reverse();
-  const removed = files.slice(Math.max(1, keep));
-  for (const name of removed) await unlink(path.join(dir, name));
+  const removed: string[] = [];
+  for (const files of Object.values(pools)) {
+    files.sort().reverse();
+    for (const name of files.slice(Math.max(1, keep))) {
+      await unlink(path.join(dir, name));
+      removed.push(name);
+    }
+  }
   return removed;
 }
 
@@ -76,13 +82,14 @@ export const TEMP_DIR_PATTERN = /^\.hr-backup-tmp-[A-Za-z0-9]{6}$/;
  * Removes temp folders of earlier killed runs in the data directory: they may hold a
  * PLAINTEXT database snapshot. Only names matching the pattern, older than `olderThanMs`.
  */
-export async function removeStaleTempDirs(dir: string, now: number, olderThanMs = 3_600_000): Promise<string[]> {
+export async function removeStaleTempDirs(dir: string, now: number, olderThanMs = 3_600_000, pattern: RegExp = TEMP_DIR_PATTERN): Promise<string[]> {
   const removed: string[] = [];
   for (const name of await readdir(dir)) {
-    if (!TEMP_DIR_PATTERN.test(name)) continue;
+    if (!pattern.test(name)) continue;
     const full = path.join(dir, name);
-    const st = await lstat(full);
-    if (!st.isDirectory() || now - st.mtimeMs <= olderThanMs) continue;
+    // Another run may remove its own folder between readdir and lstat: gone is fine.
+    const st = await lstat(full).catch(() => null);
+    if (!st?.isDirectory() || now - st.mtimeMs <= olderThanMs) continue;
     await removeTempDir(full);
     removed.push(name);
   }
@@ -100,7 +107,7 @@ export async function removeStalePartials(dir: string, now: number, olderThanMs 
   for (const name of await readdir(dir)) {
     if (!name.endsWith(PARTIAL_SUFFIX) || !BACKUP_FILE_PATTERN.test(name.slice(0, -PARTIAL_SUFFIX.length))) continue;
     const full = path.join(dir, name);
-    const st = await lstat(full);
-    if (st.isFile() && now - st.mtimeMs > olderThanMs) await unlink(full);
+    const st = await lstat(full).catch(() => null);
+    if (st?.isFile() && now - st.mtimeMs > olderThanMs) await unlink(full).catch(() => {});
   }
 }

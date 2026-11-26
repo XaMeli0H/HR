@@ -12,7 +12,7 @@ import { readBackupStatus } from '@/features/settings/backup-status';
 import { abortActiveRun, backupOptionsFromEnv, recordRefusal, runBackup, type BackupOptions } from './backup';
 import { isInside, isInsideReal, removeStaleTempDirs } from './files';
 import type { Log } from './log';
-import { activeChildCount } from './proc';
+import { activeChildCount, waitForChildren } from './proc';
 import { restoreBackup, verifyBackup } from './restore';
 import { closeDb, makeKey, makeLive, treeHash, type Live, type TestKey } from './test-support/fixture';
 
@@ -114,19 +114,37 @@ describe('failures end quickly and leave nothing behind', () => {
     }
   }, 30_000);
 
-  it('a signal during the run: children stopped, plaintext temp folder and own partial removed, status records it', async () => {
+  it('a signal while tar runs: children stopped, plaintext temp folder and own partial removed, status records it', async () => {
     const tar = await script('slow-tar', 'exec sleep 30');
     const running = runBackup(options({ tar }));
-    // Wait until the archive is being written.
-    for (let i = 0; i < 600 && (await leftovers()).length < 2; i++) await new Promise((r) => setTimeout(r, 25));
+    // Wait until tar has been started (the partial file exists before that).
+    for (let i = 0; i < 200 && activeChildCount() === 0; i++) await new Promise((r) => setTimeout(r, 25));
+    expect(activeChildCount()).toBe(1);
     expect((await leftovers()).length).toBe(2); // temp folder in the data dir + partial in backups
-    expect(abortActiveRun('Запуск прерван сигналом SIGTERM.')).toBe(true);
+    expect(abortActiveRun('Запуск прерван сигналом SIGTERM.')).toEqual({ copyMade: false });
     expect(await leftovers()).toEqual([]);
+    await waitForChildren();
     expect(activeChildCount()).toBe(0);
     const result = await running;
     expect(result.ok).toBe(false);
+    expect(activeChildCount()).toBe(0);
     expect(await readBackupStatus(path.join(live.dir, 'backup-status.json'))).toMatchObject({ ok: false, error: 'Запуск прерван сигналом SIGTERM.' });
-    expect(abortActiveRun('again')).toBe(false);
+    expect(await stat(path.join(live.dir, '.hr-backup.lock')).catch(() => null)).toBeNull();
+    expect(abortActiveRun('again')).toBeNull();
+  }, 20_000);
+
+  it('a signal before tar is started: nothing is started afterwards', async () => {
+    const marker = path.join(root, 'tar-started');
+    const tar = await script('marking-tar', `touch "${marker}"; exec sleep 30`);
+    const running = runBackup(options({ tar }));
+    // At once, while the run is still in its first awaits.
+    expect(abortActiveRun('Запуск прерван сигналом SIGINT.')).toEqual({ copyMade: false });
+    const result = await running;
+    expect(result.ok).toBe(false);
+    await waitForChildren();
+    expect(activeChildCount()).toBe(0);
+    await expect(stat(marker)).rejects.toThrow();
+    expect(await leftovers()).toEqual([]);
   }, 20_000);
 });
 

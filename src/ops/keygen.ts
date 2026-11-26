@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { newIdentityFile, promptHidden } from './age';
-import { consoleLog, describeError, OpsError, type Log } from './log';
+import { CancelledError, consoleLog, describeError, OpsError, type Log } from './log';
 
 /**
  * `pnpm backup:keygen --out <file> [--no-passphrase]`: a new age key pair for backups,
@@ -78,6 +78,11 @@ async function main(): Promise<void> {
     const passphrase = args.noPassphrase ? null : await askPassphrase(process.env);
     await generateKeyFile({ out: args.out, passphrase });
   } catch (error) {
+    if (error instanceof CancelledError) {
+      console.error(error.message);
+      process.exitCode = 130;
+      return;
+    }
     console.error(`Ошибка: ${describeError(error)}`);
     process.exitCode = 1;
   }

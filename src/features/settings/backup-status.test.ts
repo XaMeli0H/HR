@@ -24,10 +24,10 @@ function status(patch: Partial<BackupStatus> = {}): BackupStatus {
     file: 'hr-backup-20261126-110000.tar.gz.age',
     sizeBytes: 12_345,
     encrypted: true,
-    uploaded: null,
+    uploaded: true,
     error: null,
     warning: null,
-    lastSuccess: { at: NOW - HOUR, file: 'hr-backup-20261126-110000.tar.gz.age', sizeBytes: 12_345, encrypted: true, uploaded: null },
+    lastSuccess: { at: NOW - HOUR, file: 'hr-backup-20261126-110000.tar.gz.age', sizeBytes: 12_345, encrypted: true, uploaded: true },
     ...patch,
   };
 }
@@ -123,6 +123,11 @@ describe('backupHealth', () => {
     expect(backupHealth(status({ encrypted: false }), NOW)).toEqual({ kind: 'unencrypted', tone: 'warning' });
   });
 
+  it('copies that are never sent anywhere are a warning', () => {
+    const local = status({ uploaded: null, lastSuccess: { ...status().lastSuccess!, uploaded: null } });
+    expect(backupHealth(local, NOW)).toEqual({ kind: 'noUpload', tone: 'warning' });
+  });
+
   it('a copy with problems noted is a warning', () => {
     expect(backupHealth(status({ warning: 'x' }), NOW)).toEqual({ kind: 'warning', tone: 'warning' });
   });
@@ -137,6 +142,8 @@ describe('getBackupOverview', () => {
         status: null,
         health: { kind: 'none', tone: 'neutral' },
       });
+      await writeFile(file, '{ not json');
+      expect((await getBackupOverview({ HR_DB_URL: `file:${path.join(dir, 'hr.db')}` }, NOW)).health).toEqual({ kind: 'unreadable', tone: 'warning' });
       await writeFile(file, JSON.stringify(status({ ok: false, error: 'boom' })));
       const overview = await getBackupOverview({ HR_DB_URL: `file:${path.join(dir, 'hr.db')}` }, NOW);
       expect(overview.health).toEqual({ kind: 'failed', tone: 'danger' });

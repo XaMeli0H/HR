@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { asc } from 'drizzle-orm';
+import { createClient } from '@libsql/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb } from '@/db';
 import { candidates } from '@/db/schema';
@@ -119,7 +120,7 @@ describe('restore', () => {
     const before = await treeHash(live.dir);
     const temps = path.join(root, 'temps');
     await mkdir(temps);
-    const result = await verifyBackup({ file: backup.file!, log: quiet(), tempRoot: temps, allowUnencrypted: true });
+    const result = await verifyBackup({ file: backup.file!, log: quiet(), workDir: temps, allowUnencrypted: true });
     expect(result.ok).toBe(true);
     expect(await treeHash(live.dir)).toEqual(before);
     expect(await readdir(temps)).toEqual([]);
@@ -152,6 +153,34 @@ describe('restore', () => {
     expect(result.ok).toBe(false);
     const failed = result.checks.filter((c) => !c.ok).map((c) => c.id);
     expect(failed).toEqual(expect.arrayContaining(['sha256', 'documents', 'uploads']));
+  });
+
+  it('a manifest with malformed migrations is refused', async () => {
+    const backup = await runBackup(backupOptions());
+    const dir = await unpack(backup.file!);
+    const manifest = JSON.parse(await readFile(path.join(dir, 'manifest.json'), 'utf8'));
+    manifest.migrations = [{ hash: 1 }];
+    await writeFile(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+    const forged = path.join(root, 'forged.tar.gz');
+    await repack(dir, forged);
+    const result = await verifyBackup({ file: forged, log: quiet(), allowUnencrypted: true });
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/manifest\.json/);
+  });
+
+  it('an unreadable documents table fails the documents check (not "no documents")', async () => {
+    const backup = await runBackup(backupOptions());
+    const dir = await unpack(backup.file!);
+    const c = createClient({ url: `file:${path.join(dir, 'hr.db')}` });
+    await c.execute('PRAGMA foreign_keys = OFF');
+    await c.execute('ALTER TABLE documents RENAME TO documents_gone');
+    c.close();
+    const forged = path.join(root, 'forged.tar.gz');
+    await repack(dir, forged);
+    const result = await verifyBackup({ file: forged, log: quiet(), allowUnencrypted: true });
+    const documents = result.checks.find((x) => x.id === 'documents');
+    expect(documents).toMatchObject({ ok: false });
+    expect(documents?.detail).toMatch(/не читается/);
   });
 
   describe('archive safety', () => {

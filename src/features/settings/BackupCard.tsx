@@ -10,10 +10,11 @@ export async function BackupCard({ overview }: { overview: BackupOverview }) {
   const { status, health } = overview;
 
   if (!status) {
+    const unreadable = health.kind === 'unreadable';
     return (
-      <Card title={t('title')}>
+      <Card title={t('title')} actions={unreadable ? <Badge tone="warning">{t('state.unreadable')}</Badge> : undefined}>
         <div className="flex flex-col gap-2 text-sm">
-          <p>{t('none')}</p>
+          <p className={cn(unreadable && 'bg-warning-soft text-warning rounded-md px-3 py-2')}>{unreadable ? t('unreadable') : t('none')}</p>
           <p className="text-muted">{t('noneHint')}</p>
         </div>
       </Card>
@@ -28,7 +29,15 @@ export async function BackupCard({ overview }: { overview: BackupOverview }) {
         : format.number(bytes / 1024 ** 3, { style: 'unit', unit: 'gigabyte', maximumFractionDigits: 1 });
   const yesNo = (v: boolean | null, nullText: string) => (v === null ? nullText : v ? t('yes') : t('no'));
   const alert =
-    health.kind === 'failed' ? t('failed') : health.kind === 'stale' ? t('stale') : health.kind === 'unencrypted' ? t('unencrypted') : null;
+    health.kind === 'failed'
+      ? t('failed')
+      : health.kind === 'stale'
+        ? t('stale')
+        : health.kind === 'unencrypted'
+          ? t('unencrypted')
+          : health.kind === 'noUpload'
+            ? t('noUpload')
+            : null;
   const reason = health.kind === 'failed' ? status.error : status.warning;
 
   // Details of the last GOOD copy, also after a failed run (older status files: this run's fields).
@@ -48,7 +57,7 @@ export async function BackupCard({ overview }: { overview: BackupOverview }) {
   rows.push([t('lastRun'), formatDateTime(status.lastRunAt)]);
 
   return (
-    <Card title={t('title')} actions={<Badge tone={health.tone}>{t(`state.${health.kind === 'none' ? 'ok' : health.kind}`)}</Badge>}>
+    <Card title={t('title')} actions={<Badge tone={health.tone}>{t(`state.${health.kind === 'none' || health.kind === 'unreadable' ? 'ok' : health.kind}`)}</Badge>}>
       <div className="flex flex-col gap-3 text-sm">
         {(alert || reason) && (
           <div

@@ -1,4 +1,4 @@
-import { renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { link, lstat, mkdir, mkdtemp, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Writable } from 'node:stream';
@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import {
   backupStatusPath,
   databaseFilePath,
+  parseBackupStatus,
   readBackupStatus,
   type BackupStatus,
   type EnvLike,
@@ -23,10 +24,11 @@ import {
   TEMP_PREFIX,
 } from './files';
 import { consoleLog, describeError, formatBytes, OpsError, type Log } from './log';
+import { acquireLock, LOCK_FILE_NAME, releaseLock, releaseLockSync, type Lock } from './lock';
 import { buildManifest, listUploads, snapshotDatabase } from './manifest';
 import { killActiveChildren } from './proc';
 import { writeBackupStatus } from './status';
-import { runUpload } from './upload';
+import { parseCommand, runUpload } from './upload';
 
 /**
  * `pnpm backup`: a consistent, encrypted copy of the database and the uploads folder.
@@ -100,7 +102,16 @@ export function backupOptionsFromEnv(
 const STEPS = 6;
 
 /** What a signal handler must undo for the run in progress (one run per process). */
-type ActiveRun = { tempDir: string | null; partial: string | null; statusFile: string; previous: BackupStatus | null; now: () => number };
+type ActiveRun = {
+  tempDir: string | null;
+  partial: string | null;
+  finalFile: string | null;
+  lock: Lock | null;
+  controller: AbortController;
+  statusFile: string;
+  previous: BackupStatus | null;
+  now: () => number;
+};
 let activeRun: ActiveRun | null = null;
 
 function writeStatusSync(file: string, status: BackupStatus): void {
@@ -124,31 +135,50 @@ function failedStatus(previous: BackupStatus | null, at: number, error: string):
   };
 }
 
+const quietly = (f: () => void) => {
+  try {
+    f();
+  } catch {
+    // Best effort while the process is being stopped.
+  }
+};
+
 /**
- * For SIGINT/SIGTERM: stops the children, removes the run's temp folder (plaintext
- * snapshot) and its own partial file, records the interruption. Synchronous, so it
- * completes before the process exits. Returns false when no run was in progress.
+ * For SIGINT/SIGTERM/SIGHUP: marks the run cancelled (nothing new starts), kills its
+ * children, removes the temp folder (plaintext snapshot) and the run's own partial file,
+ * releases the lock and records the interruption. Synchronous, so it completes before
+ * the process exits. Returns null when no run was in progress, else whether the copy
+ * itself had already been written.
  */
-export function abortActiveRun(reason: string): boolean {
+export function abortActiveRun(reason: string): { copyMade: boolean } | null {
   const run = activeRun;
-  if (!run) return false;
+  if (!run) return null;
   activeRun = null;
+  run.controller.abort();
   killActiveChildren();
   if (run.tempDir) {
-    try {
-      unlinkSync(path.join(run.tempDir, 'uploads'));
-    } catch {}
-    rmSync(run.tempDir, { recursive: true, force: true });
+    const dir = run.tempDir;
+    quietly(() => unlinkSync(path.join(dir, 'uploads')));
+    quietly(() => rmSync(dir, { recursive: true, force: true }));
   }
   if (run.partial) {
-    try {
-      unlinkSync(run.partial);
-    } catch {}
+    const partial = run.partial;
+    quietly(() => unlinkSync(partial));
   }
-  try {
-    writeStatusSync(run.statusFile, failedStatus(run.previous, run.now(), reason));
-  } catch {}
-  return true;
+  quietly(() => {
+    // The previous status may not have been read yet when the signal came.
+    let previous = run.previous;
+    if (!previous) {
+      try {
+        previous = parseBackupStatus(readFileSync(run.statusFile, 'utf8'));
+      } catch {
+        previous = null;
+      }
+    }
+    writeStatusSync(run.statusFile, failedStatus(previous, run.now(), reason));
+  });
+  if (run.lock) releaseLockSync(run.lock);
+  return { copyMade: run.finalFile !== null };
 }
 
 /** A run refused before it started (bad settings): still recorded, so the page shows it. */
@@ -160,12 +190,25 @@ export async function recordRefusal(statusFile: string, error: string, now: numb
 export async function runBackup(options: BackupOptions): Promise<BackupResult> {
   const log = options.log ?? consoleLog;
   const now = options.now ?? Date.now;
-  const tools: Tools = { tar: options.tar ?? 'tar', env: options.env ?? process.env };
+  const controller = new AbortController();
+  const tools: Tools = { tar: options.tar ?? 'tar', env: options.env ?? process.env, signal: controller.signal };
   const step = (n: number, text: string) => log.info(`Шаг ${n} из ${STEPS}. ${text}`);
   const detail = (line: string) => log.error(`  подробности: ${line}`);
-  const previous = await readBackupStatus(options.statusFile);
-  const run: ActiveRun = { tempDir: null, partial: null, statusFile: options.statusFile, previous, now };
+  // Registered before the first await, so a signal at any moment finds the run.
+  const run: ActiveRun = { tempDir: null, partial: null, finalFile: null, lock: null, controller, statusFile: options.statusFile, previous: null, now };
   activeRun = run;
+  const previous = await readBackupStatus(options.statusFile);
+  run.previous = previous;
+  /** Between steps: after an abort nothing further is started. */
+  const checkpoint = () => {
+    if (controller.signal.aborted) throw new OpsError('Запуск прерван.');
+  };
+  const dropTempDir = async () => {
+    if (!run.tempDir) return;
+    const dir = run.tempDir;
+    run.tempDir = null;
+    await removeTempDir(dir).catch((e) => log.error(`Ошибка: не удалось удалить временную папку ${dir}: ${describeError(e)}`));
+  };
 
   let finalFile: string | null = null;
   let sizeBytes: number | null = null;
@@ -191,17 +234,25 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
     if (await isInsideReal(backupDir, uploadDir)) throw new OpsError('HR_BACKUP_DIR не может быть внутри папки загрузок.');
     if (await isInsideReal(dbFile, backupDir)) throw new OpsError('Файл базы не может лежать в папке копий.');
     const recipient = encrypted ? validateRecipient(options.recipient!) : null;
+    // A broken upload template is found now, not after the archive is made.
+    if (options.uploadCommand && encrypted) parseCommand(options.uploadCommand);
+
+    // One run at a time. Holding the lock, no other live run exists, so stale temp
+    // folders found below belong to crashed runs only.
+    const dataDir = path.dirname(dbFile);
+    run.lock = await acquireLock(path.join(dataDir, LOCK_FILE_NAME));
+    checkpoint();
 
     log.info(encrypted ? 'Резервная копия HRmanager (зашифрованная).' : 'Резервная копия HRmanager БЕЗ шифрования (--unencrypted).');
     // The plaintext snapshot never goes to HR_BACKUP_DIR (it may be synced or mounted):
     // its private temp folder lives beside the database file. Only the finished
     // (encrypted) archive is written to HR_BACKUP_DIR.
-    const dataDir = path.dirname(dbFile);
     await removeStaleTempDirs(dataDir, Date.now());
     run.tempDir = await mkdtemp(path.join(dataDir, TEMP_PREFIX)); // mode 0700
     const tempDir = run.tempDir;
     await mkdir(backupDir, { recursive: true, mode: 0o700 });
     await removeStalePartials(backupDir, Date.now());
+    checkpoint();
 
     const snapshot = path.join(tempDir, 'hr.db');
     await snapshotDatabase(dbFile, snapshot, tempDir);
@@ -220,6 +271,7 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
         log.error(`  документ ${p.id}: ${p.storedPath} — ${p.problem === 'missing' ? 'файла нет' : 'другой размер'}`);
       }
     }
+    checkpoint();
 
     const name = backupFileName(startedAt, encrypted);
     const target = path.join(backupDir, name);
@@ -238,6 +290,7 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
         detail,
         createOutput: options.createOutput,
       });
+      checkpoint();
       // link() fails if the name exists: an existing copy is never overwritten.
       await link(partial, target).catch((e: NodeJS.ErrnoException) => {
         if (e.code === 'EEXIST') throw new OpsError(`Копия ${name} уже есть; она не перезаписана. Повторите через секунду.`);
@@ -255,8 +308,13 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
       run.partial = null;
     }
     finalFile = target;
+    run.finalFile = target;
+    // The plaintext snapshot is not needed any more: gone before upload and pruning.
+    await dropTempDir();
     step(3, `Архив ${encrypted ? 'зашифрован и ' : ''}записан: ${target} (${formatBytes(sizeBytes)}).`);
+    checkpoint();
 
+    let uploadError: unknown = null;
     if (options.uploadCommand && !encrypted) {
       // An experiment must never send plaintext passports to a third party.
       uploaded = false;
@@ -265,25 +323,39 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
       step(4, w);
     } else if (options.uploadCommand) {
       uploaded = false;
-      await runUpload(options.uploadCommand, target, tools.env, detail, options.uploadTimeoutMs ?? DEFAULT_UPLOAD_TIMEOUT_MIN * 60_000);
-      uploaded = true;
-      step(4, 'Копия отправлена командой из HR_BACKUP_UPLOAD_CMD.');
+      try {
+        await runUpload(
+          options.uploadCommand,
+          target,
+          tools.env,
+          detail,
+          options.uploadTimeoutMs ?? DEFAULT_UPLOAD_TIMEOUT_MIN * 60_000,
+          controller.signal,
+        );
+        uploaded = true;
+        step(4, 'Копия отправлена командой из HR_BACKUP_UPLOAD_CMD.');
+      } catch (e) {
+        uploadError = e;
+        step(4, 'Отправка НЕ удалась (причина ниже); локальная копия сохранена.');
+      }
     } else {
       step(4, 'Отправка не настроена (HR_BACKUP_UPLOAD_CMD), копия только на этом компьютере.');
     }
+    checkpoint();
 
+    // Pruned even when the upload failed: a broken upload must not fill the disk night after night.
     const removed = await pruneBackups(backupDir, options.keep);
-    step(5, `Хранится не больше ${options.keep} копий; удалено старых: ${removed.length}.`);
+    step(5, `Хранится не больше ${options.keep} копий каждого вида; удалено старых: ${removed.length}.`);
+    if (uploadError) throw uploadError;
   } catch (e) {
     error = describeError(e);
     log.error(`Ошибка: ${error}`);
   } finally {
-    if (run.tempDir) await removeTempDir(run.tempDir);
-    run.tempDir = null;
+    await dropTempDir();
   }
   if (activeRun !== run) {
     // A signal handler already cleaned up and recorded the interruption.
-    return { ok: false, file: null, status: failedStatus(previous, now(), 'Запуск прерван.') };
+    return { ok: false, file: finalFile, status: failedStatus(previous, now(), 'Запуск прерван.') };
   }
   activeRun = null;
 
@@ -304,14 +376,18 @@ export async function runBackup(options: BackupOptions): Promise<BackupResult> {
         ? { at: finishedAt, file: path.basename(finalFile), sizeBytes, encrypted, uploaded }
         : (previous?.lastSuccess ?? null),
   };
+  let statusWritten = true;
   try {
     await writeBackupStatus(options.statusFile, status);
     step(6, `Состояние записано: ${options.statusFile}.`);
   } catch (e) {
+    statusWritten = false;
     log.error(`Ошибка: не удалось записать файл состояния ${options.statusFile}: ${describeError(e)}`);
-    return { ok: false, file: finalFile, status: { ...status, ok: false } };
+  } finally {
+    if (run.lock) await releaseLock(run.lock);
   }
-  log.info(ok ? `Готово: копия ${finalFile} создана.` : 'Копия НЕ создана или не отправлена, см. ошибку выше.');
+  if (!statusWritten) return { ok: false, file: finalFile, status: { ...status, ok: false } };
+  log.info(ok ? `Готово: копия ${finalFile} создана.` : finalFile ? `Копия ${finalFile} создана, но запуск не удался, см. ошибку выше.` : 'Копия НЕ создана, см. ошибку выше.');
   return { ok, file: finalFile, status };
 }
 
@@ -323,10 +399,14 @@ async function main(): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]] as const) {
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]] as const) {
     process.once(signal, () => {
-      abortActiveRun(`Запуск прерван сигналом ${signal}.`);
-      console.error(`Прервано (${signal}): временные файлы удалены, копия не создана.`);
+      const aborted = abortActiveRun(`Запуск прерван сигналом ${signal}.`);
+      console.error(
+        aborted?.copyMade
+          ? `Прервано (${signal}): копия уже записана, но отправка или уборка старых копий не закончены.`
+          : `Прервано (${signal}): временные файлы удалены, копия не создана.`,
+      );
       process.exit(code);
     });
   }

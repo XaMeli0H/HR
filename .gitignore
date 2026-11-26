@@ -8,3 +8,7 @@ data/
 next-env.d.ts
 .env*.local
 .DS_Store
+
+# Backup keys must never be in the project (second line of defence)
+hr-backup-key*
+*.age

@@ -47,13 +47,17 @@
       "failed": "Failed",
       "stale": "Overdue",
       "unencrypted": "Not encrypted",
-      "warning": "Needs attention"
+      "warning": "Needs attention",
+      "unreadable": "No information",
+      "noUpload": "This disk only"
     },
     "failed": "The last run failed: this time no backup was made or it was not sent.",
     "stale": "The last successful backup is more than 36 hours old. Check that the nightly run works.",
     "unencrypted": "Backups are not encrypted: anyone who has the file can read it. Set HR_BACKUP_AGE_RECIPIENT.",
     "reason": "Reason: {text}",
-    "readOnly": "Backups are made by the server on a schedule (pnpm backup); this only shows their state."
+    "readOnly": "Backups are made by the server on a schedule (pnpm backup); this only shows their state.",
+    "unreadable": "Backup information could not be read: the status file is damaged or not accessible. Check the last pnpm backup run.",
+    "noUpload": "Backups are only on the same disk as the data: if the disk or the computer is lost, the backups are lost too. Set HR_BACKUP_UPLOAD_CMD."
   },
   "errors": {
     "loginTaken": "This login is already taken",
