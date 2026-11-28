@@ -30,5 +30,12 @@
     "nameTaken": "Există deja o cameră cu această denumire",
     "notEmpty": "Datele demonstrative se încarcă doar într-o cameră goală",
     "switched": "Ați trecut în altă cameră într-o altă filă. Reîncărcați pagina, verificați în ce cameră sunteți și repetați."
+  },
+  "hosts": {
+    "title": "Gazde",
+    "add": "Adaugă o gazdă",
+    "login": "Login",
+    "hint": "O gazdă vede toate camerele, le creează și le șterge. Adăugați doar persoane cărora le încredințați accesul complet.",
+    "addHint": "Noua gazdă va avea aceleași drepturi ca dvs.: toate camerele, crearea și ștergerea lor."
   }
 }

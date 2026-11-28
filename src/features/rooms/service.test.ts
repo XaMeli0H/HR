@@ -14,7 +14,7 @@ import { AppError } from '@/lib/action';
 import { findSessionUser, insertSession, setSessionRoom } from '@/lib/auth';
 import { createBaseTestDb } from '@/test/db';
 import { ROOM_NAME_MAX_LENGTH } from './limits';
-import { createRoom, deleteRoom, getRoom, isRoomEmpty, listRooms, renameRoom, ROOM_TABLES } from './service';
+import { createRoom, deleteRoom, getRoom, isRoomEmpty, listHosts, listRooms, renameRoom, ROOM_TABLES } from './service';
 
 let dir: string;
 let base: BaseDb;
@@ -142,5 +142,27 @@ describe('rooms', () => {
 
     await expect(deleteRoom(base, a.id)).rejects.toEqual(new AppError('rooms.errors.notFound'));
     expect(await base.select({ id: rooms.id }).from(rooms)).toEqual([{ id: b.id }]);
+  });
+});
+
+describe('hosts', () => {
+  it('adds another host with the same rights, never into a room, and a login stays unique', async () => {
+    const { createHost } = await import('@/features/settings/service');
+    const first = await createFirstUser(base, { login: 'ruslan', name: 'Руслан', password: 'password1' });
+    const room = await createRoom(base, 'A');
+    await createUser(inRoom(base, room.id), { login: 'anna', name: 'Anna', password: 'password1' });
+
+    const second = await createHost(base, { login: ' Owner ', name: 'Собственник', password: 'password2' });
+    expect(second.login).toBe('owner');
+    const token = await insertSession(base, second.id);
+    expect(await findSessionUser(base, token)).toMatchObject({ isHost: true, roomId: null });
+    expect(await setSessionRoom(base, token, room.id)).toBe(true);
+    // Not an employee of any room.
+    expect(await listUsers(inRoom(base, room.id))).toHaveLength(1);
+    expect((await listHosts(base)).map((h) => h.login).sort()).toEqual(['owner', 'ruslan']);
+
+    await expect(createHost(base, { login: 'anna', name: 'X', password: 'password3' })).rejects.toEqual(new AppError('settings.errors.loginTaken', 'login'));
+    await expect(createHost(base, { login: 'x', name: 'X', password: 'short' })).rejects.toThrow();
+    expect(first.id).not.toBe(second.id);
   });
 });

@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { db } from '@/db';
 import { loadDemo } from '@/db/seed';
-import { setHostPassword } from '@/features/settings/service';
+import { userSchema } from '@/features/settings/schema';
+import { createHost, setHostPassword } from '@/features/settings/service';
 import { AppError, hostAction } from '@/lib/action';
 import { getCurrentUser, moveCurrentSession } from '@/lib/auth';
 import { createRoomSchema, hostPasswordSchema, renameRoomSchema, roomIdSchema } from './schema';
@@ -62,6 +63,11 @@ export async function leaveRoomAction(): Promise<void> {
 export async function currentRoomIdAction(): Promise<number | null> {
   return (await getCurrentUser())?.roomId ?? null;
 }
+
+export const createHostAction = hostAction(userSchema, async (input) => {
+  await createHost(db, input);
+  revalidatePath('/rooms');
+});
 
 export const setHostPasswordAction = hostAction(hostPasswordSchema, async ({ password }, host) => {
   await setHostPassword(db, host.id, password);

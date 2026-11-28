@@ -2,10 +2,11 @@ import { DoorOpen } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { Badge, Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
+import { AddHostButton } from '@/features/rooms/AddHostButton';
 import { CreateRoomButton } from '@/features/rooms/CreateRoomButton';
 import { HostPasswordButton } from '@/features/rooms/HostPasswordButton';
 import { RoomRowActions } from '@/features/rooms/RoomRowActions';
-import { listRooms } from '@/features/rooms/service';
+import { listHosts, listRooms } from '@/features/rooms/service';
 import { formatDay } from '@/lib/dates';
 import { requireHost } from '@/lib/room';
 
@@ -17,7 +18,7 @@ export async function generateMetadata() {
 /** The host's start page: the rooms, and the way into each. */
 export default async function RoomsPage() {
   await requireHost();
-  const [t, rooms] = await Promise.all([getTranslations('rooms'), listRooms(db)]);
+  const [t, rooms, hosts] = await Promise.all([getTranslations('rooms'), listRooms(db), listHosts(db)]);
 
   return (
     <>
@@ -62,6 +63,25 @@ export default async function RoomsPage() {
           </Table>
         )}
         <p className="text-muted mt-4 text-sm">{t('staffHint')}</p>
+      </Card>
+      <Card className="mt-6" title={t('hosts.title')} actions={<AddHostButton />}>
+        <Table>
+          <thead>
+            <tr>
+              <Th>{t('name')}</Th>
+              <Th>{t('hosts.login')}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {hosts.map((host) => (
+              <tr key={host.id}>
+                <Td className="font-medium">{host.name}</Td>
+                <Td className="text-muted">{host.login}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+        <p className="text-muted mt-4 text-sm">{t('hosts.hint')}</p>
       </Card>
     </>
   );

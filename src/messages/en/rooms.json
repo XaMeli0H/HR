@@ -30,5 +30,12 @@
     "nameTaken": "A room with this name already exists",
     "notEmpty": "Demo data can only be loaded into an empty room",
     "switched": "You entered another room in another tab. Reload the page, check which room you are in and try again."
+  },
+  "hosts": {
+    "title": "Hosts",
+    "add": "Add a host",
+    "login": "Login",
+    "hint": "A host sees every room, creates and deletes them. Add only people you trust with full access.",
+    "addHint": "The new host gets the same rights as you: every room, creating and deleting them."
   }
 }

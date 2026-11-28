@@ -234,6 +234,22 @@ export async function createUser(
 }
 
 /**
+ * Adds another host: an account above the rooms, with the same rights as the first one
+ * (it can create, enter and delete any room). Logins are unique across the installation.
+ */
+export async function createHost(db: BaseDb, input: { login: string; name: string; password: string }): Promise<User> {
+  checkPassword(input.password);
+  const login = normalizeLogin(input.login);
+  const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.login, login));
+  if (taken) throw new AppError('settings.errors.loginTaken', 'login');
+  const [user] = await db
+    .insert(users)
+    .values({ login, name: input.name.trim(), passwordHash: await hashPassword(input.password), roomId: null })
+    .returning(userColumns);
+  return user;
+}
+
+/**
  * Creates the very first user: the host (no room; they create the rooms). The insert only
  * happens while the users table is empty (one atomic statement), so concurrent setups
  * cannot both succeed.
