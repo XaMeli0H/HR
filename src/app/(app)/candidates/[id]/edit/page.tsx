@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { roomDb } from '@/lib/room';
 import { CandidateForm } from '@/features/candidates/CandidateForm';
 import { loadCandidate } from '@/features/candidates/load';
-import { listUsers } from '@/features/settings/service';
+import { listRoomPeople } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 
 export default async function EditCandidatePage({ params }: PageProps<'/candidates/[id]/edit'>) {
@@ -11,7 +11,7 @@ export default async function EditCandidatePage({ params }: PageProps<'/candidat
   const [candidate, t, users] = await Promise.all([
     loadCandidate((await params).id),
     getTranslations('candidates'),
-    listUsers(db),
+    listRoomPeople(db),
   ]);
   return (
     <>

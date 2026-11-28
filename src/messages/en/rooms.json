@@ -28,6 +28,7 @@
   "errors": {
     "notFound": "The room was not found: it may have been deleted already",
     "nameTaken": "A room with this name already exists",
-    "notEmpty": "Demo data can only be loaded into an empty room"
+    "notEmpty": "Demo data can only be loaded into an empty room",
+    "switched": "You entered another room in another tab. Reload the page, check which room you are in and try again."
   }
 }

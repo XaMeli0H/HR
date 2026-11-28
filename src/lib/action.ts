@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { Db } from '@/db';
 import { getCurrentUser, type SessionUser } from './auth';
 import { sessionRoom } from './room';
+import { ROOM_FIELD } from './room-field';
 
 /**
  * Result of every server action. `error` and `fieldErrors` values are full
@@ -68,6 +69,25 @@ export function failure(error: unknown): ActionResult<never> {
   return { ok: false, error: 'common.errors.unknown' };
 }
 
+/** The session entered another room after the page was shown (in another tab). */
+export const ROOM_SWITCHED = 'rooms.errors.switched';
+
+/**
+ * False when the input names a room (the page's, sent by every form inside a room) other
+ * than the session's. Input without the field is let through: those actions only touch
+ * rows by id, which are "not found" in another room.
+ */
+export function sameRoom(raw: unknown, roomId: number): boolean {
+  const asked =
+    raw instanceof FormData
+      ? raw.get(ROOM_FIELD)
+      : raw && typeof raw === 'object' && ROOM_FIELD in raw
+        ? (raw as Record<string, unknown>)[ROOM_FIELD]
+        : null;
+  if (asked === null || asked === undefined || asked === '') return true;
+  return Number(asked) === roomId;
+}
+
 /**
  * Builds a server action for work inside a room: requires a signed-in user who is in a
  * room, validates the input (plain object or FormData) with `schema` and calls
@@ -76,10 +96,11 @@ export function failure(error: unknown): ActionResult<never> {
 export function authedAction<S extends z.ZodType, T>(
   schema: S,
   fn: (input: z.output<S>, user: SessionUser, db: Db) => Promise<T>,
-): (input: z.input<S> | FormData) => Promise<ActionResult<T>> {
+): (input: (z.input<S> & { [ROOM_FIELD]?: number }) | FormData) => Promise<ActionResult<T>> {
   return async (raw) => {
     const session = await sessionRoom();
     if (!session) return { ok: false, error: 'common.errors.unauthorized' };
+    if (!sameRoom(raw, session.room.id)) return { ok: false, error: ROOM_SWITCHED };
 
     const parsed = parseInput(schema, raw);
     if (!parsed.ok) return parsed;

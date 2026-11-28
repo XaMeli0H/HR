@@ -1,7 +1,7 @@
 import { FILE_TOO_LARGE_ERROR, MAX_UPLOAD_BYTES } from '@/features/documents/files';
 import { uploadDocumentSchema } from '@/features/documents/schema';
 import { addDocument } from '@/features/documents/service';
-import { AppError, failure, parseInput, type ActionResult } from '@/lib/action';
+import { AppError, failure, parseInput, ROOM_SWITCHED, sameRoom, type ActionResult } from '@/lib/action';
 import { sessionRoom } from '@/lib/room';
 
 /** Room for multipart boundaries, part headers and the other form fields. */
@@ -56,6 +56,7 @@ export async function POST(request: Request) {
   } catch {
     return reply({ ok: false, error: 'common.errors.invalid' }, 400);
   }
+  if (!sameRoom(form, session.room.id)) return reply({ ok: false, error: ROOM_SWITCHED }, 409);
   const parsed = parseInput(uploadDocumentSchema, form);
   if (!parsed.ok) return reply(parsed, 400);
 

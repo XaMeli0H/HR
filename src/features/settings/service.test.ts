@@ -23,6 +23,7 @@ import {
   getRates,
   hasUsers,
   listActiveUsers,
+  listRoomPeople,
   listUsers,
   reactivateUser,
   requireRate,
@@ -325,7 +326,19 @@ describe('rooms', () => {
     await createUser(b, { login: 'ion', name: 'Ion', password: 'password1' });
     expect((await listUsers(a)).map((u) => u.login)).toEqual(['anna']);
     expect((await listUsers(b)).map((u) => u.login)).toEqual(['ion']);
-    expect((await listActiveUsers(a)).map((u) => u.login)).toEqual(['anna']);
+    // Who may be named in a room's records: its own employees and the hosts, nobody from another room.
+    expect((await listActiveUsers(a)).map((u) => u.login)).toEqual(['anna', 'host']);
+    expect((await listRoomPeople(b)).map((u) => u.login)).toEqual(['host', 'ion']);
+  });
+
+  it('keeps a deactivated person among the room people, for names and chosen values, but not among the active', async () => {
+    await createFirstUser(base, { login: 'host', name: 'Host', password: 'password1' });
+    const host = (await listRoomPeople(a))[0];
+    const anna = await createUser(a, { login: 'anna', name: 'Anna', password: 'password1' });
+    await createUser(a, { login: 'vera', name: 'Vera', password: 'password1' });
+    await deactivateUser(a, anna.id, host.id);
+    expect((await listRoomPeople(a)).map((u) => u.login)).toEqual(['anna', 'host', 'vera']);
+    expect((await listActiveUsers(a)).map((u) => u.login)).toEqual(['host', 'vera']);
   });
 
   it('creates an employee in its own room; a login is unique across rooms and hosts', async () => {
@@ -367,15 +380,15 @@ describe('rooms', () => {
     expect(await disabledOf(anna.id)).toBeNull();
     expect(await disabledOf(host.id)).toBeNull();
     expect(await disabledOf(vera.id)).toBe(before.veraDisabled);
-    expect((await listActiveUsers(a)).map((u) => u.login)).toEqual(['anna']);
+    expect((await listUsers(a)).filter((u) => u.disabledAt === null).map((u) => u.login)).toEqual(['anna']);
 
     // the same calls work in the right room; a host may act there
     await setPassword(b, ion.id, 'password2');
     expect(await verifyPassword('password2', await hashOf(ion.id))).toBe(true);
     await deactivateUser(b, oleg.id, host.id);
-    expect((await listActiveUsers(b)).map((u) => u.login)).toEqual(['ion']);
+    expect((await listActiveUsers(b)).map((u) => u.login)).toEqual(['host', 'ion']);
     await reactivateUser(b, oleg.id);
-    expect((await listActiveUsers(b)).map((u) => u.login)).toEqual(['ion', 'oleg']);
+    expect((await listActiveUsers(b)).map((u) => u.login)).toEqual(['host', 'ion', 'oleg']);
   });
 
   it('assertRoomUser accepts an employee of the room and a host, refuses one of another room', async () => {

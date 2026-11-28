@@ -202,6 +202,13 @@ describe('POST /api/files', () => {
     expect(await readdir(root)).toEqual([]);
   });
 
+  it('refuses an upload from a page shown for another room, and stores nothing', async () => {
+    const res = await POST(await uploadRequest({ candidateId: String(candidateId), type: 'visa', file: pdf(), __room: '999' }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ ok: false, error: 'rooms.errors.switched' });
+    expect(await readdir(root)).toEqual([]);
+  });
+
   it('stores the upload with the MIME type of its extension, not the browser’s', async () => {
     const res = await POST(
       await uploadRequest({

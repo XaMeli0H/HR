@@ -28,6 +28,7 @@
   "errors": {
     "notFound": "Camera nu a fost găsită: poate a fost deja ștearsă",
     "nameTaken": "Există deja o cameră cu această denumire",
-    "notEmpty": "Datele demonstrative se încarcă doar într-o cameră goală"
+    "notEmpty": "Datele demonstrative se încarcă doar într-o cameră goală",
+    "switched": "Ați trecut în altă cameră într-o altă filă. Reîncărcați pagina, verificați în ce cameră sunteți și repetați."
   }
 }

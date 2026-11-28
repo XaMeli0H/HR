@@ -25,7 +25,8 @@ export default async function SettingsPage() {
     listUsers(db),
     getBaseCurrency(db),
     getRates(db),
-    getBackupOverview(process.env),
+    // A copy holds every room: only a host sees its state.
+    me.isHost ? getBackupOverview(process.env) : null,
   ]);
 
   return (
@@ -80,7 +81,7 @@ export default async function SettingsPage() {
             </div>
           </div>
         </Card>
-        <BackupCard overview={backup} />
+        {backup && <BackupCard overview={backup} />}
       </div>
     </>
   );

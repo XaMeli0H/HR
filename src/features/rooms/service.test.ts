@@ -89,6 +89,15 @@ describe('rooms', () => {
     expect(await loadDemo(base, 999, host.id)).toBe('notFound');
   });
 
+  it('loads the demo once when two loads into the same room start together', async () => {
+    const host = await createFirstUser(base, { login: 'host', name: 'Host', password: 'password1' });
+    const room = await createRoom(base, 'Demo');
+    const results = await Promise.all([loadDemo(base, room.id, host.id), loadDemo(base, room.id, host.id)]);
+    expect(results.sort()).toEqual(['loaded', 'notEmpty']);
+    expect(await listCandidates(inRoom(base, room.id), { status: undefined })).toHaveLength(10);
+    expect((await getRoom(base, room.id))?.demo).toBe('done');
+  });
+
   it('deletes a room with everything in it and nothing of another room', async () => {
     const host = await createFirstUser(base, { login: 'host', name: 'Host', password: 'password1' });
     const a = await createRoom(base, 'A');

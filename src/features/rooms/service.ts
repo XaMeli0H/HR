@@ -123,6 +123,16 @@ export async function isRoomEmpty(db: Db): Promise<boolean> {
   return true;
 }
 
+/** Marks a room as being loaded with demo data, unless a load was already started there; true when this call marked it. */
+export async function claimDemo(db: BaseDb, id: number): Promise<boolean> {
+  const claimed = await db
+    .update(rooms)
+    .set({ demo: 'started' })
+    .where(and(eq(rooms.id, id), isNull(rooms.demo)))
+    .returning({ id: rooms.id });
+  return claimed.length > 0;
+}
+
 /** Marks the state of the demo load of a room: started, finished, or (null) none. */
 export async function setDemoState(db: BaseDb, id: number, demo: Room['demo']): Promise<void> {
   await db.update(rooms).set({ demo }).where(eq(rooms.id, id));

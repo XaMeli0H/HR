@@ -79,6 +79,50 @@ describe('migration to rooms', () => {
     ]);
   });
 
+  it('makes the host of the earliest account that can still sign in', async () => {
+    const db = await oldDatabase();
+    await db.run(sql`INSERT INTO users (id, login, name, passwordHash, createdAt, disabledAt) VALUES (1, 'old', 'Old', 'x', 1, 5), (2, 'owner', 'Owner', 'x', 2, NULL), (3, 'anna', 'Anna', 'x', 3, NULL)`);
+    await db.run(sql`INSERT INTO candidates (firstName, lastName, country, createdAt, updatedAt) VALUES ('Ram', 'Thapa', 'NP', 1, 1)`);
+
+    await migrate(db);
+
+    expect(await all(db, sql`SELECT login, roomId FROM users ORDER BY id`)).toEqual([
+      { login: 'old', roomId: 1 },
+      { login: 'owner', roomId: null },
+      { login: 'anna', roomId: 1 },
+    ]);
+  });
+
+  it('keeps the rates and base currency of an installation that had nothing else', async () => {
+    const db = await oldDatabase();
+    await db.run(sql`INSERT INTO users (id, login, name, passwordHash, createdAt) VALUES (1, 'owner', 'Owner', 'x', 1)`);
+    await db.run(sql`INSERT INTO settings (key, value) VALUES ('baseCurrency', 'EUR')`);
+    await db.run(sql`INSERT INTO currencyRates (currency, rateMicro) VALUES ('MDL', 51000)`);
+
+    await migrate(db);
+
+    expect(await all(db, sql`SELECT id, name, demo FROM rooms`)).toEqual([{ id: 1, name: 'Основная', demo: null }]);
+    expect(await all(db, sql`SELECT login, roomId FROM users`)).toEqual([{ login: 'owner', roomId: null }]);
+    expect(await all(db, sql`SELECT roomId, key, value FROM roomSettings`)).toEqual([{ roomId: 1, key: 'baseCurrency', value: 'EUR' }]);
+    expect(await all(db, sql`SELECT roomId, currency FROM roomRates`)).toEqual([{ roomId: 1, currency: 'MDL' }]);
+  });
+
+  it('names the room of an installation loaded with the demo data so, and marks a broken load', async () => {
+    for (const [state, expected] of [
+      ['done', 'done'],
+      ['started', 'started'],
+    ] as const) {
+      const db = await oldDatabase();
+      await db.run(sql`INSERT INTO users (id, login, name, passwordHash, createdAt) VALUES (1, 'ruslan', 'Ruslan', 'x', 1)`);
+      await db.run(sql`INSERT INTO settings (key, value) VALUES ('demoSeed', ${state})`);
+      await db.run(sql`INSERT INTO candidates (firstName, lastName, country, createdAt, updatedAt) VALUES ('Ram', 'Thapa', 'NP', 1, 1)`);
+
+      await migrate(db);
+
+      expect(await all(db, sql`SELECT id, name, demo FROM rooms`), state).toEqual([{ id: 1, name: 'Демо', demo: expected }]);
+    }
+  });
+
   it('leaves a fresh installation (one account, no data) without rooms: the host creates them', async () => {
     const db = await oldDatabase();
     await db.run(sql`INSERT INTO users (id, login, name, passwordHash, createdAt) VALUES (1, 'ruslan', 'Ruslan', 'x', 1)`);

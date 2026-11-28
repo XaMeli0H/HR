@@ -57,7 +57,9 @@ WHERE (SELECT count(*) FROM `users`) > 1
    OR EXISTS (SELECT 1 FROM `expenses`)
    OR EXISTS (SELECT 1 FROM `reimbursements`)
    OR EXISTS (SELECT 1 FROM `documents`)
-   OR EXISTS (SELECT 1 FROM `deadlines`);
+   OR EXISTS (SELECT 1 FROM `deadlines`)
+   OR EXISTS (SELECT 1 FROM `currencyRates`)
+   OR EXISTS (SELECT 1 FROM `settings`);
 --> statement-breakpoint
 UPDATE `candidates` SET `roomId` = 1;
 --> statement-breakpoint
@@ -79,9 +81,18 @@ UPDATE `stageHistory` SET `roomId` = 1;
 --> statement-breakpoint
 UPDATE `vacancies` SET `roomId` = 1;
 --> statement-breakpoint
--- The earliest account becomes the host (above the rooms); the others stay employees of the first room.
+-- The earliest account that can still sign in becomes the host (above the rooms); the others
+-- stay employees of the first room. (Only when every account is deactivated: the earliest one.)
 UPDATE `users` SET `roomId` = 1
-WHERE `id` <> (SELECT min(`id`) FROM `users`) AND EXISTS (SELECT 1 FROM `rooms` WHERE `id` = 1);
+WHERE `id` <> coalesce((SELECT min(`id`) FROM `users` WHERE `disabledAt` IS NULL), (SELECT min(`id`) FROM `users`))
+  AND EXISTS (SELECT 1 FROM `rooms` WHERE `id` = 1);
+--> statement-breakpoint
+-- An installation that was loaded with the demo data (HR_DEMO_SEED) says so, so that nobody
+-- takes the made-up people for real ones; a load that broke off is marked incomplete.
+UPDATE `rooms` SET
+  `name` = 'Демо',
+  `demo` = (SELECT `value` FROM `settings` WHERE `key` = 'demoSeed')
+WHERE `id` = 1 AND (SELECT `value` FROM `settings` WHERE `key` = 'demoSeed') IN ('started', 'done');
 --> statement-breakpoint
 INSERT INTO `roomSettings` (`roomId`, `key`, `value`)
 SELECT 1, `key`, `value` FROM `settings` WHERE `key` = 'baseCurrency' AND EXISTS (SELECT 1 FROM `rooms` WHERE `id` = 1);

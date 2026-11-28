@@ -58,6 +58,11 @@ export async function leaveRoomAction(): Promise<void> {
   redirect('/rooms');
 }
 
+/** The room the current session is in now (null outside a room or signed out); for open tabs. */
+export async function currentRoomIdAction(): Promise<number | null> {
+  return (await getCurrentUser())?.roomId ?? null;
+}
+
 export const setHostPasswordAction = hostAction(hostPasswordSchema, async ({ password }, host) => {
   await setHostPassword(db, host.id, password);
 });

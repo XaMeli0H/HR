@@ -87,9 +87,22 @@ export async function listUsers(db: Db): Promise<UserListItem[]> {
     .orderBy(asc(users.name));
 }
 
-/** Users who can sign in, for choosing someone to assign new work to. */
+/**
+ * Everybody who may be named in this room's records (responsible person, assignee): its
+ * employees and the hosts, deactivated ones included, so that a name is always found and a
+ * form keeps the person who is already chosen.
+ */
+export async function listRoomPeople(db: Db): Promise<UserListItem[]> {
+  return db
+    .select({ ...userColumns, createdAt: users.createdAt, disabledAt: users.disabledAt })
+    .from(users)
+    .where(or(eq(users.roomId, db.roomId), isNull(users.roomId)))
+    .orderBy(asc(users.name));
+}
+
+/** People of the room who can sign in, for choosing someone to assign new work to. */
 export async function listActiveUsers(db: Db): Promise<UserListItem[]> {
-  return (await listUsers(db)).filter((u) => u.disabledAt === null);
+  return (await listRoomPeople(db)).filter((u) => u.disabledAt === null);
 }
 
 /**

@@ -67,6 +67,33 @@ describe('authedAction', () => {
   });
 });
 
+describe('authedAction and the room of the page', () => {
+  it('refuses a form shown for another room (the host entered another one in another tab)', async () => {
+    setSession(employee);
+    const fn = vi.fn();
+    const form = new FormData();
+    form.set('name', 'Bob');
+    form.set('count', '1');
+    form.set('__room', '7');
+    expect(await authedAction(schema, fn)(form)).toEqual({ ok: false, error: 'rooms.errors.switched' });
+    expect(await authedAction(schema, fn)({ name: 'Bob', count: 1, __room: 7 })).toEqual({ ok: false, error: 'rooms.errors.switched' });
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('runs a form of the same room, and input that names no room', async () => {
+    setSession(employee);
+    const fn = vi.fn(async (input: unknown) => input);
+    const form = new FormData();
+    form.set('name', 'Bob');
+    form.set('count', '1');
+    form.set('__room', '5');
+    // The field is not part of the input fn gets.
+    expect(await authedAction(schema, fn)(form)).toEqual({ ok: true, data: { name: 'Bob', count: 1 } });
+    expect(await authedAction(schema, fn)({ name: 'Bob', count: 2 })).toEqual({ ok: true, data: { name: 'Bob', count: 2 } });
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('hostAction', () => {
   it('refuses without a signed-in user and does not call fn', async () => {
     state.user = null;

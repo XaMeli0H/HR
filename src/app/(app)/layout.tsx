@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { countOverdue } from '@/features/deadlines/reminders';
+import { RoomProvider } from '@/components/shell/RoomContext';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { Topbar } from '@/components/shell/Topbar';
 import { currentRoom } from '@/lib/room';
@@ -21,7 +22,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </aside>
       <div className="flex w-full max-w-full min-w-0 flex-1 flex-col">
         <Topbar user={user} />
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">
+          <RoomProvider roomId={room.id}>{children}</RoomProvider>
+        </main>
       </div>
     </div>
   );

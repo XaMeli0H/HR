@@ -13,7 +13,7 @@ import { createEmployer, type Employer } from '@/features/employers/service';
 import { addReimbursement } from '@/features/expenses/reimbursements';
 import { addExpense } from '@/features/expenses/service';
 import { createPlacement, listPlacements } from '@/features/placements/service';
-import { createRoom, getRoom, isRoomEmpty, listRooms, setDemoState } from '@/features/rooms/service';
+import { claimDemo, createRoom, getRoom, isRoomEmpty, listRooms, setDemoState } from '@/features/rooms/service';
 import { createFirstUser, getRates, hasUsers, setRate } from '@/features/settings/service';
 import { createVacancy, type Vacancy } from '@/features/vacancies/service';
 import type { DocumentType } from '@/db/enums';
@@ -455,7 +455,8 @@ export async function loadDemo(
   if (!(await getRoom(base, roomId))) return 'notFound';
   const db = inRoom(base, roomId);
   if (!(await isRoomEmpty(db))) return 'notEmpty';
-  await setDemoState(base, roomId, 'started');
+  // One conditional statement claims the room: of two loads started at once, only one goes on.
+  if (!(await claimDemo(base, roomId))) return 'notEmpty';
   await seedRoom(db, userId, options);
   await setDemoState(base, roomId, 'done');
   return 'loaded';

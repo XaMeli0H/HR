@@ -4,7 +4,7 @@ import { Card } from '@/components/ui';
 import { roomDb } from '@/lib/room';
 import { countryName } from '@/features/candidates/countries';
 import { loadCandidate } from '@/features/candidates/load';
-import { listUsers } from '@/features/settings/service';
+import { listRoomPeople } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { formatDate, formatDay } from '@/lib/dates';
 
@@ -15,7 +15,7 @@ export default async function CandidateOverviewPage({ params }: PageProps<'/cand
     loadCandidate((await params).id),
     getTranslations('candidates'),
     getLocale(),
-    listUsers(db),
+    listRoomPeople(db),
   ]);
   const date = (value: string | null) => value && formatDate(value);
   const responsible = users.find((u) => u.id === candidate.responsibleUserId)?.name;

@@ -3,16 +3,19 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ConfirmButton, Field, FormError, Select } from '@/components/ui';
+import { useRoomId } from '@/components/shell/RoomContext';
 import { CURRENCIES, type Currency } from '@/lib/money';
+import { ROOM_FIELD } from '@/lib/room-field';
 import { setBaseCurrencyAction } from './actions';
 
 export function BaseCurrencyForm({ base }: { base: Currency }) {
   const t = useTranslations();
   const [currency, setCurrency] = useState(base);
   const [error, setError] = useState<string>();
+  const roomId = useRoomId();
 
   async function save() {
-    const result = await setBaseCurrencyAction({ currency });
+    const result = await setBaseCurrencyAction({ currency, [ROOM_FIELD]: roomId });
     setError(result.ok ? undefined : t(result.error));
   }
 
