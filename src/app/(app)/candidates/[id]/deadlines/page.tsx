@@ -29,7 +29,7 @@ export default async function CandidateDeadlinesPage({ params }: PageProps<'/can
     <div className="flex flex-col gap-4">
       <Card
         title={t('title')}
-        actions={<DeadlineFormButton today={todayDate} candidateId={candidate.id} users={users} />}
+        actions={<DeadlineFormButton today={todayDate} candidateId={candidate.id} users={users.map(({ id, name }) => ({ id, name }))} />}
       >
         {reminders.length === 0 ? (
           <EmptyState icon={<CalendarClock className="size-8" aria-hidden />} title={t('emptyCandidate')} />

@@ -39,7 +39,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
       <PageHeader
         title={t('title')}
         description={t('summary', { count: reminders.length })}
-        actions={<DeadlineFormButton today={todayDate} candidates={candidates} users={users} />}
+        actions={<DeadlineFormButton today={todayDate} candidates={candidates} users={users.map(({ id, name }) => ({ id, name }))} />}
       />
       <DeadlineFilters horizon={horizon} source={source} />
       <Card>
