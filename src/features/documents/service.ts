@@ -5,7 +5,7 @@ import { documents, users } from '@/db/schema';
 import { assertCandidate } from '@/features/expenses/service';
 import { AppError } from '@/lib/action';
 import { storage } from '@/lib/storage';
-import { contentMatchesType, MAX_UPLOAD_BYTES, mimeTypeFor, sanitizeFileName } from './files';
+import { contentMatchesType, FILE_TOO_LARGE_ERROR, MAX_UPLOAD_BYTES, mimeTypeFor, sanitizeFileName } from './files';
 
 export type Document = typeof documents.$inferSelect;
 export type DocumentListItem = Document & { uploadedByName: string };
@@ -31,7 +31,7 @@ export async function addDocument(db: Db, input: NewDocument, userId: number): P
   const mimeType = mimeTypeFor(fileName);
   if (!mimeType) throw new AppError('documents.errors.fileType', 'file');
   if (input.bytes.byteLength === 0) throw new AppError('documents.errors.fileEmpty', 'file');
-  if (input.bytes.byteLength > MAX_UPLOAD_BYTES) throw new AppError('documents.errors.fileTooLarge', 'file');
+  if (input.bytes.byteLength > MAX_UPLOAD_BYTES) throw new AppError(FILE_TOO_LARGE_ERROR, 'file');
   if (!contentMatchesType(mimeType, input.bytes)) throw new AppError('documents.errors.contentMismatch', 'file');
   const issuedAt = input.issuedAt || null;
   const expiresAt = input.expiresAt || null;

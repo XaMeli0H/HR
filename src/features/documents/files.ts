@@ -3,8 +3,21 @@
  * uses the same limits for its `accept` list and its size pre-check.
  */
 
-/** 20 MB. */
-export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+/**
+ * Largest file, in MB: 20, or 4 when the build was given `NEXT_PUBLIC_HR_MAX_UPLOAD_MB=4`
+ * (next.config.ts does that on Vercel, whose functions refuse a request body over 4.5 MB).
+ * Only these two: each has its own error text.
+ */
+export function maxUploadMb(value: string | undefined): 4 | 20 {
+  return value?.trim() === '4' ? 4 : 20;
+}
+
+// Written out in full: the bundler replaces exactly this expression in browser code.
+export const MAX_UPLOAD_MB = maxUploadMb(process.env.NEXT_PUBLIC_HR_MAX_UPLOAD_MB);
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+
+/** Message key for a file over the limit; the reduced limit has its own text. */
+export const FILE_TOO_LARGE_ERROR = MAX_UPLOAD_MB === 4 ? 'documents.errors.fileTooLargeHosted' : 'documents.errors.fileTooLarge';
 
 /** Allowed extensions and the MIME type served for each; the browser's `file.type` is never trusted. */
 export const ALLOWED_FILE_TYPES: Readonly<Record<string, string>> = {

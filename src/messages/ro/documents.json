@@ -7,7 +7,7 @@
   "delete": "Șterge",
   "deleteConfirm": "Ștergeți documentul „{name}”? Fișierul va fi șters definitiv.",
   "empty": "Nu există încă documente",
-  "fileHint": "PDF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX, ODT sau TXT, până la 20 MB",
+  "fileHint": "PDF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX, ODT sau TXT, până la {max} MB",
   "fields": {
     "type": "Tip",
     "title": "Denumire",
@@ -42,6 +42,7 @@
     "fileType": "Acest tip de fișier nu este acceptat. Puteți încărca PDF, imagini (JPG, PNG, WEBP, HEIC), documente Word, Excel, ODT sau TXT",
     "fileEmpty": "Fișierul este gol",
     "fileTooLarge": "Fișierul depășește 20 MB",
+    "fileTooLargeHosted": "Fișierul depășește 4 MB",
     "expiresBeforeIssued": "Data expirării este înainte de data eliberării",
     "notFound": "Documentul nu a fost găsit",
     "contentMismatch": "Conținutul fișierului nu corespunde extensiei sale (de exemplu, nu este un PDF real sau o imagine). Alegeți fișierul original"

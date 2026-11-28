@@ -1,5 +1,5 @@
 import { db } from '@/db';
-import { MAX_UPLOAD_BYTES } from '@/features/documents/files';
+import { FILE_TOO_LARGE_ERROR, MAX_UPLOAD_BYTES } from '@/features/documents/files';
 import { uploadDocumentSchema } from '@/features/documents/schema';
 import { addDocument } from '@/features/documents/service';
 import { AppError, failure, parseInput, type ActionResult } from '@/lib/action';
@@ -32,7 +32,7 @@ function isCrossSite(request: Request): boolean {
 
 /**
  * Document upload (multipart form). A route handler rather than a server
- * action: the 20 MB limit applies here only, and the body is refused from its
+ * action: the upload size limit applies here only, and the body is refused from its
  * Content-Length before it is read. Answers with an `ActionResult` so the form
  * shows errors like any other.
  */
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     return reply({ ok: false, error: 'common.errors.invalid' }, 411);
   }
   if (length > MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES) {
-    const error = 'documents.errors.fileTooLarge';
+    const error = FILE_TOO_LARGE_ERROR;
     return reply({ ok: false, error, fieldErrors: { file: error } }, 413);
   }
 

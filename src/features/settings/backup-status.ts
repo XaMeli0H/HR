@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { onVercel } from '../../lib/hosting';
 
 /**
  * The status file written by `pnpm backup` and read by the settings page.
@@ -141,10 +142,22 @@ export function backupHealth(status: BackupStatus | null, now: number): BackupHe
   return { kind: 'ok', tone: 'success' };
 }
 
-export type BackupOverview = { status: BackupStatus | null; health: BackupHealth };
+export type BackupOverview = {
+  status: BackupStatus | null;
+  health: BackupHealth;
+  /** The database is not a file on this server (cloud hosting): `pnpm backup` cannot copy it. */
+  remote?: boolean;
+};
+
+/** True when the database is not a file here: a remote `HR_DB_URL`, or Vercel (which has no disk). */
+export function isRemoteDatabase(env: EnvLike): boolean {
+  const url = env.HR_DB_URL?.trim();
+  return onVercel(env) || (Boolean(url) && !url!.startsWith('file:') && !url!.startsWith(':memory:'));
+}
 
 /** For the settings page: the status file named by the environment, judged at `now`. */
 export async function getBackupOverview(env: EnvLike, now: number = Date.now()): Promise<BackupOverview> {
+  if (isRemoteDatabase(env)) return { status: null, health: { kind: 'none', tone: 'neutral' }, remote: true };
   const r = await readBackupStatusFile(backupStatusPath(env));
   if (r.state === 'unreadable') return { status: null, health: { kind: 'unreadable', tone: 'warning' } };
   const status = r.state === 'ok' ? r.status : null;

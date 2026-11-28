@@ -1,8 +1,8 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { storage, uploadRoot } from './storage';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { storage, storageKind, uploadRoot } from './storage';
 
 let root: string;
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -102,5 +102,91 @@ describe('storage', () => {
     await storage.remove(storedPath);
     await expect(storage.read(storedPath)).rejects.toMatchObject({ code: 'ENOENT' });
     await expect(storage.remove(storedPath)).resolves.toBeUndefined();
+  });
+});
+
+describe('storageKind', () => {
+  const vercel = { VERCEL: '1', VERCEL_ENV: 'production' };
+
+  it('is the disk on an own server, and Vercel Blob only when asked for', () => {
+    expect(storageKind({})).toBe('disk');
+    expect(storageKind({ HR_STORAGE: ' Blob ' })).toBe('blob');
+    // Variables pulled from a Vercel project do not move a computer's files into the cloud.
+    expect(storageKind({ BLOB_STORE_ID: 'store_x' })).toBe('disk');
+    expect(storageKind({ VERCEL: '1', VERCEL_ENV: 'development', BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_x' })).toBe('disk');
+    expect(() => storageKind({ HR_STORAGE: 's3' })).toThrow(/HR_STORAGE/);
+  });
+
+  it('is the connected Vercel Blob store on Vercel, and an error without one', () => {
+    expect(storageKind({ ...vercel, BLOB_STORE_ID: 'store_x' })).toBe('blob');
+    expect(storageKind({ ...vercel, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_x' })).toBe('blob');
+    expect(() => storageKind(vercel)).toThrow(/Blob/);
+    expect(() => storageKind({ ...vercel, HR_STORAGE: 'blob' })).toThrow(/Blob/);
+    expect(() => storageKind({ ...vercel, BLOB_STORE_ID: 'store_x', HR_STORAGE: 'disk' })).toThrow(/Blob/);
+  });
+});
+
+describe('storage in Vercel Blob', () => {
+  const store = new Map<string, Buffer>();
+  const calls: Array<{ op: string; pathname: string; options?: unknown }> = [];
+
+  beforeEach(() => {
+    store.clear();
+    calls.length = 0;
+    process.env.HR_STORAGE = 'blob';
+    vi.doMock('@vercel/blob', () => {
+      class BlobNotFoundError extends Error {}
+      return {
+        BlobNotFoundError,
+        async put(pathname: string, body: Buffer, options: { allowOverwrite?: boolean }) {
+          calls.push({ op: 'put', pathname, options });
+          if (store.has(pathname) && !options.allowOverwrite) throw new Error('exists');
+          store.set(pathname, Buffer.from(body));
+          return { pathname };
+        },
+        async get(pathname: string, options: unknown) {
+          calls.push({ op: 'get', pathname, options });
+          const body = store.get(pathname);
+          if (!body) return null;
+          return { statusCode: 200, stream: new Response(new Uint8Array(body)).body, headers: new Headers(), blob: {} };
+        },
+        async del(pathname: string) {
+          calls.push({ op: 'del', pathname });
+          if (!store.delete(pathname)) throw new BlobNotFoundError('gone');
+        },
+      };
+    });
+  });
+
+  afterEach(() => {
+    delete process.env.HR_STORAGE;
+    vi.doUnmock('@vercel/blob');
+  });
+
+  it('keeps files private, under uploads/, and never on the disk', async () => {
+    const { storedPath } = await storage.save(7, 'Паспорт Иванова.PDF', bytes('pdf'));
+    expect(storedPath).toMatch(/^7\/[0-9a-f-]{36}\.pdf$/);
+    expect([...store.keys()]).toEqual([`uploads/${storedPath}`]);
+    expect(calls[0]).toMatchObject({ op: 'put', options: { access: 'private', addRandomSuffix: false, allowOverwrite: false } });
+    expect(await readdir(root)).toEqual([]);
+
+    expect((await storage.read(storedPath)).toString()).toBe('pdf');
+    expect(calls[1]).toMatchObject({ op: 'get', options: { access: 'private', useCache: false } });
+  });
+
+  it('removes a file, and a missing file is not an error', async () => {
+    const { storedPath } = await storage.save(7, 'a.txt', bytes('x'));
+    await storage.remove(storedPath);
+    expect(store.size).toBe(0);
+    await expect(storage.read(storedPath)).rejects.toThrow(/not found/);
+    await expect(storage.remove(storedPath)).resolves.toBeUndefined();
+  });
+
+  it('refuses any path it did not make itself', async () => {
+    for (const p of ['../secret', '7/../../x', '', '.', '7/\0x', '/etc/passwd', 'uploads/7/x.pdf', '7/not-a-uuid.pdf', '0/123e4567-e89b-12d3-a456-426614174000.pdf']) {
+      await expect(storage.read(p), p).rejects.toThrow(/outside the upload root/);
+      await expect(storage.remove(p), p).rejects.toThrow(/outside the upload root/);
+    }
+    expect(calls).toEqual([]);
   });
 });

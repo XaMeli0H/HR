@@ -7,6 +7,7 @@ import {
   backupStatusPath,
   databaseFilePath,
   getBackupOverview,
+  isRemoteDatabase,
   parseBackupStatus,
   readBackupStatus,
   STALE_AFTER_MS,
@@ -151,5 +152,22 @@ describe('getBackupOverview', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('a database that is not a file here', () => {
+  it('is told apart from "no copies yet": pnpm backup cannot copy it', async () => {
+    expect(isRemoteDatabase({})).toBe(false);
+    expect(isRemoteDatabase({ HR_DB_URL: 'file:./data/hr.db' })).toBe(false);
+    // Turso variables alone change nothing on an own server.
+    expect(isRemoteDatabase({ TURSO_DATABASE_URL: 'libsql://hr.turso.io' })).toBe(false);
+    expect(isRemoteDatabase({ HR_DB_URL: 'libsql://own.example' })).toBe(true);
+    expect(isRemoteDatabase({ VERCEL: '1', VERCEL_ENV: 'production', TURSO_DATABASE_URL: 'libsql://hr.turso.io' })).toBe(true);
+
+    expect(await getBackupOverview({ HR_DB_URL: 'libsql://own.example' }, 0)).toEqual({
+      status: null,
+      health: { kind: 'none', tone: 'neutral' },
+      remote: true,
+    });
   });
 });

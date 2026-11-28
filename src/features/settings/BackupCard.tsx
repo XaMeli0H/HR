@@ -9,6 +9,14 @@ export async function BackupCard({ overview }: { overview: BackupOverview }) {
   const [t, format] = await Promise.all([getTranslations('settings.backup'), getFormatter()]);
   const { status, health } = overview;
 
+  if (overview.remote) {
+    return (
+      <Card title={t('title')}>
+        <p className="text-muted text-sm">{t('remote')}</p>
+      </Card>
+    );
+  }
+
   if (!status) {
     const unreadable = health.kind === 'unreadable';
     return (

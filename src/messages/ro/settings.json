@@ -33,6 +33,7 @@
     "title": "Copii de rezervă",
     "none": "Încă nu s-a făcut nicio copie.",
     "noneHint": "Cum se configurează copiile criptate de noapte este descris în README, secțiunea «Резервные копии».",
+    "remote": "Baza de date este păstrată în cloud, nu pe discul acestui server: comanda pnpm backup nu funcționează aici. Copiile bazei sunt făcute de serviciul cloud; pentru datele de lucru, configurați-le și verificați-le separat.",
     "lastSuccess": "Ultima copie reușită",
     "never": "încă nu a fost",
     "lastRun": "Ultima rulare",

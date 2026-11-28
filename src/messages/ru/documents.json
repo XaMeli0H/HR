@@ -7,7 +7,7 @@
   "delete": "Удалить",
   "deleteConfirm": "Удалить документ «{name}»? Файл будет удалён без возможности восстановления.",
   "empty": "Документов пока нет",
-  "fileHint": "PDF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX, ODT или TXT, до 20 МБ",
+  "fileHint": "PDF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX, ODT или TXT, до {max} МБ",
   "fields": {
     "type": "Тип",
     "title": "Название",
@@ -42,6 +42,7 @@
     "fileType": "Такой тип файла не поддерживается. Можно загрузить PDF, изображение (JPG, PNG, WEBP, HEIC), документ Word, Excel, ODT или TXT",
     "fileEmpty": "Файл пустой",
     "fileTooLarge": "Файл больше 20 МБ",
+    "fileTooLargeHosted": "Файл больше 4 МБ",
     "expiresBeforeIssued": "Дата окончания раньше даты выдачи",
     "notFound": "Документ не найден",
     "contentMismatch": "Содержимое файла не соответствует его расширению (например, это не настоящий PDF или не картинка). Выберите исходный файл"

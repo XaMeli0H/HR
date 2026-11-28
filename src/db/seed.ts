@@ -1,11 +1,11 @@
 import { asc, count, eq } from 'drizzle-orm';
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { pathToFileURL } from 'node:url';
-import { createDb, DEFAULT_DB_URL, type Db } from '@/db';
+import { closeDb, createDb, dbConfig, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import { seedBulk } from '@/db/seed-bulk';
 import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
-import { candidates, deadlines, documents, employers, expenses, placements, stageHistory, users, vacancies } from '@/db/schema';
+import { candidates, deadlines, documents, employers, expenses, placements, settings, stageHistory, users, vacancies } from '@/db/schema';
 import { changeStage, createCandidate, setStatus, type Candidate, type CandidateInput } from '@/features/candidates/service';
 import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
 import { completeDeadline, createDeadline } from '@/features/deadlines/service';
@@ -42,8 +42,12 @@ function monthDay(ctx: { today: string }, offset: number, day: number): string {
   return `${addMonths(monthOf(ctx.today), offset)}-${String(day).padStart(2, '0')}`;
 }
 
-async function createDemoUser(db: Db): Promise<number> {
-  const user = await createUser(db, { login: DEMO_LOGIN, name: 'Демо Сотрудник', password: DEMO_PASSWORD });
+export const DEMO_NAME = 'Демо Сотрудник';
+
+export type SeedUser = { login: string; name: string; password: string };
+
+async function createDemoUser(db: Db, as?: SeedUser): Promise<number> {
+  const user = await createUser(db, as ?? { login: DEMO_LOGIN, name: DEMO_NAME, password: DEMO_PASSWORD });
   return user.id;
 }
 
@@ -429,16 +433,32 @@ export type SeedOptions = {
   bulk?: number;
   /** The moment the demo timeline is counted from, ms (default: the current time). For tests. */
   now?: number;
+  /** The account the demo data belongs to (default: `demo` / `demo12345`, for a private computer only). */
+  user?: SeedUser;
 };
+
+/** `settings` row that tells a finished demo load from one that broke off half-way. */
+const DEMO_SEED_KEY = 'demoSeed';
+
+async function markDemoSeed(db: Db, value: 'started' | 'done'): Promise<void> {
+  await db.insert(settings).values({ key: DEMO_SEED_KEY, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+/** `started`: a demo load began here and never finished, so the data is incomplete. */
+export async function demoSeedState(db: Db): Promise<'none' | 'started' | 'done'> {
+  const [row] = await db.select().from(settings).where(eq(settings.key, DEMO_SEED_KEY));
+  return row?.value === 'started' || row?.value === 'done' ? row.value : 'none';
+}
 
 export async function seed(db: Db, uploadDir?: string, options: SeedOptions = {}): Promise<SeedResult> {
   await migrate(db);
   if (!(await isPristine(db))) return { seeded: false, createdUser: false };
+  await markDemoSeed(db, 'started');
 
   const previousDir = process.env.HR_UPLOAD_DIR;
   if (uploadDir) process.env.HR_UPLOAD_DIR = uploadDir;
   try {
-    const userId = await createDemoUser(db);
+    const userId = await createDemoUser(db, options.user);
     await ensureRates(db);
     const now = options.now ?? Date.now();
     const ctx: Ctx = { db, userId, now, today: dayOf(now) };
@@ -451,6 +471,7 @@ export async function seed(db: Db, uploadDir?: string, options: SeedOptions = {}
     await seedDocuments(ctx, people, list);
     await seedDeadlines(ctx, people);
     if (options.bulk) await seedBulk(db, options.bulk, userId);
+    await markDemoSeed(db, 'done');
     return { seeded: true, createdUser: true };
   } finally {
     if (previousDir === undefined) delete process.env.HR_UPLOAD_DIR;
@@ -466,7 +487,7 @@ export function bulkCount(value: string | undefined): number | null {
 }
 
 async function main(): Promise<void> {
-  const url = process.env.HR_DB_URL ?? DEFAULT_DB_URL;
+  const { url, authToken } = dbConfig();
   const uploads = process.env.HR_UPLOAD_DIR || DEFAULT_UPLOAD_DIR;
   const bulk = bulkCount(process.env.HR_SEED_BULK);
   if (bulk === null) {
@@ -474,7 +495,7 @@ async function main(): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  const db = createDb(url);
+  const db = createDb(url, authToken);
   const started = Date.now();
   try {
     const result = await seed(db, undefined, { bulk });
@@ -495,7 +516,7 @@ async function main(): Promise<void> {
     );
     process.exitCode = 1;
   } finally {
-    (db as unknown as { $client: { close(): void } }).$client.close();
+    closeDb(db);
   }
 }
 

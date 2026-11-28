@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button, Dialog, Field, FormError, Input, Select, Textarea, useActionForm } from '@/components/ui';
 import { DOCUMENT_TYPES } from '@/db/enums';
-import { ACCEPT_ATTRIBUTE } from './files';
+import { ACCEPT_ATTRIBUTE, MAX_UPLOAD_MB } from './files';
 import { uploadDocument } from './upload';
 
 function DocumentForm({ candidateId, onDone }: { candidateId: number; onDone: () => void }) {
@@ -28,7 +28,7 @@ function DocumentForm({ candidateId, onDone }: { candidateId: number; onDone: ()
           label={t('fields.file')}
           htmlFor="document-file"
           error={fieldError('file')}
-          hint={t('fileHint')}
+          hint={t('fileHint', { max: MAX_UPLOAD_MB })}
           className="sm:col-span-2"
         >
           <Input

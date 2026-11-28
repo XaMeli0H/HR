@@ -7,7 +7,7 @@
   "delete": "Delete",
   "deleteConfirm": "Delete the document “{name}”? The file will be removed permanently.",
   "empty": "No documents yet",
-  "fileHint": "PDF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX, ODT or TXT, up to 20 MB",
+  "fileHint": "PDF, JPG, PNG, WEBP, HEIC, DOC, DOCX, XLS, XLSX, ODT or TXT, up to {max} MB",
   "fields": {
     "type": "Type",
     "title": "Title",
@@ -42,6 +42,7 @@
     "fileType": "This file type is not supported. You can upload PDF, images (JPG, PNG, WEBP, HEIC), Word, Excel, ODT or TXT documents",
     "fileEmpty": "The file is empty",
     "fileTooLarge": "The file is larger than 20 MB",
+    "fileTooLargeHosted": "The file is larger than 4 MB",
     "expiresBeforeIssued": "The expiry date is before the issue date",
     "notFound": "Document not found",
     "contentMismatch": "The file content does not match its extension (for example, it is not a real PDF or image). Choose the original file"

@@ -33,6 +33,7 @@
     "title": "Backups",
     "none": "No backup has been made yet.",
     "noneHint": "How to set up nightly encrypted backups is described in the README, section «Резервные копии» (Backups).",
+    "remote": "The database is kept in the cloud, not on this server's disk: the pnpm backup command does not work here. Copies of the database are made by the cloud service; for working data, set them up and check them separately.",
     "lastSuccess": "Last successful backup",
     "never": "none yet",
     "lastRun": "Last run",
