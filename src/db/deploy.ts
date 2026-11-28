@@ -4,6 +4,8 @@ import { closeDb, createDb, dbConfig, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import { DEMO_LOGIN, DEMO_NAME, DEMO_PASSWORD, demoSeedState, seed, type SeedUser } from '@/db/seed';
 import { userSchema } from '@/features/settings/schema';
+import { createFirstUser, hasUsers } from '@/features/settings/service';
+import { AppError } from '@/lib/action';
 import { onVercel } from '@/lib/hosting';
 import { storage, storageKind } from '@/lib/storage';
 
@@ -14,7 +16,9 @@ import { storage, storageKind } from '@/lib/storage';
  * 1. checks that the file storage works, then applies pending migrations;
  * 2. with `HR_DEMO_SEED=1`, fills an EMPTY database with the demo data, owned by the
  *    account from `HR_SEED_LOGIN` / `HR_SEED_NAME` / `HR_SEED_PASSWORD`. A database
- *    that already has data is left alone, so the variable may stay set.
+ *    that already has data is left alone, so the variable may stay set;
+ * 3. without it, but with `HR_SEED_LOGIN` and `HR_SEED_PASSWORD`, creates that account as
+ *    the first one of a clean database, so that the public `/setup` page is never open.
  */
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -26,22 +30,26 @@ export function wantsDemo(env: Env): boolean {
 }
 
 /**
- * The account for the demo data. The address of a hosted installation is open to the
- * whole internet, so the well-known demo password is refused and a password is required.
+ * The first account: the owner of the demo data, or the only account of a clean database.
+ * Null when none is asked for (clean database, first account made on `/setup`). The address
+ * of a hosted installation is open to the whole internet, so the well-known demo password
+ * is refused, and only the demo may fall back on the demo login and name.
  */
-export function demoUser(env: Env): SeedUser {
+export function firstUser(env: Env): SeedUser | null {
+  const demo = wantsDemo(env);
   const password = env.HR_SEED_PASSWORD ?? '';
   if (!password) {
+    // A login without a password is a forgotten variable, not "no account wanted".
+    if (!demo && !env.HR_SEED_LOGIN?.trim()) return null;
     throw new DeployError('задайте HR_SEED_PASSWORD: пароль первого сотрудника (не короче 8 знаков).');
   }
   if (password === DEMO_PASSWORD) {
     throw new DeployError('HR_SEED_PASSWORD не может быть общеизвестным демо-паролем: адрес открыт всему интернету.');
   }
-  const parsed = userSchema.safeParse({
-    login: env.HR_SEED_LOGIN?.trim() || DEMO_LOGIN,
-    name: env.HR_SEED_NAME?.trim() || DEMO_NAME,
-    password,
-  });
+  // Lower case, as the account is stored: the build log shows the login to sign in with.
+  const login = (env.HR_SEED_LOGIN?.trim() || (demo ? DEMO_LOGIN : '')).toLowerCase();
+  if (!login) throw new DeployError('задайте HR_SEED_LOGIN: логин первого сотрудника.');
+  const parsed = userSchema.safeParse({ login, name: env.HR_SEED_NAME?.trim() || (demo ? DEMO_NAME : login), password });
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0] ?? '');
     throw new DeployError(
@@ -108,11 +116,12 @@ const INCOMPLETE =
   'прошлая загрузка демо-данных оборвалась, база неполная. Удалите базу у поставщика (и файлы в хранилище Blob), ' +
   'создайте заново и запустите сборку ещё раз.';
 
-export type DeployResult = { demo: 'off' | 'seeded' | 'kept' };
+export type DeployResult = { demo: 'off' | 'seeded' | 'kept'; /** Clean database only: was the first account made now. */ user?: 'created' | 'kept' };
 
 export async function prepare(db: Db, env: Env, log: (line: string) => void = console.log): Promise<DeployResult> {
   // Everything that can be wrong with the settings is found before the database changes.
-  const user = wantsDemo(env) ? demoUser(env) : null;
+  const demo = wantsDemo(env);
+  const user = firstUser(env);
   if (onVercel(env)) {
     try {
       storageKind(env);
@@ -120,14 +129,32 @@ export async function prepare(db: Db, env: Env, log: (line: string) => void = co
       throw new DeployError(reason(error));
     }
   }
-  if (user || onVercel(env)) await probeStorage();
+  if (demo || onVercel(env)) await probeStorage();
 
   await migrate(db);
   log('Схема базы обновлена.');
   await assertForeignKeys(db, log);
-  if (!user) {
+  // `!user` never happens with the demo (`firstUser` throws instead); it is here for the types.
+  if (!demo || !user) {
     if ((await demoSeedState(db)) === 'started') throw new DeployError(INCOMPLETE);
-    return { demo: 'off' };
+    if (!user) {
+      if (!(await hasUsers(db))) {
+        log(
+          'Внимание: сотрудников в базе нет, страница /setup открыта любому, кто знает адрес. ' +
+            'Задайте HR_SEED_LOGIN и HR_SEED_PASSWORD и повторите сборку либо сразу создайте сотрудника на /setup.',
+        );
+      }
+      return { demo: 'off' };
+    }
+    try {
+      await createFirstUser(db, user);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      log('Сотрудники в базе уже есть: первый сотрудник не создаётся, ничего не изменено.');
+      return { demo: 'off', user: 'kept' };
+    }
+    log(`Создан первый сотрудник: логин ${user.login}, пароль из HR_SEED_PASSWORD.`);
+    return { demo: 'off', user: 'created' };
   }
 
   const started = Date.now();
@@ -138,8 +165,17 @@ export async function prepare(db: Db, env: Env, log: (line: string) => void = co
     throw new DeployError(`загрузка демо-данных оборвалась (${reason(error)}). ${INCOMPLETE}`);
   }
   if (!result.seeded) {
-    if ((await demoSeedState(db)) === 'started') throw new DeployError(INCOMPLETE);
-    log('В базе уже есть данные: демо-данные не загружаются, ничего не изменено.');
+    const state = await demoSeedState(db);
+    if (state === 'started') throw new DeployError(INCOMPLETE);
+    if (state === 'none') {
+      // Not our demo: typically the account made by an earlier build without HR_DEMO_SEED.
+      throw new DeployError(
+        'задан HR_DEMO_SEED, но в базе уже есть данные не из демо (например, сотрудник, созданный сборкой без HR_DEMO_SEED). ' +
+          'Демо-данные загружаются только в пустую базу: для комнаты с демо удалите базу у поставщика и создайте заново, ' +
+          'для чистой комнаты уберите HR_DEMO_SEED.',
+      );
+    }
+    log('Демо-данные в базе уже есть: повторно не загружаются, ничего не изменено.');
     return { demo: 'kept' };
   }
   log(`Демо-данные загружены за ${((Date.now() - started) / 1000).toFixed(1)} с. Вход: логин ${user.login}, пароль из HR_SEED_PASSWORD.`);

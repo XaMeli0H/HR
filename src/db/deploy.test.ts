@@ -4,7 +4,7 @@ import path from 'node:path';
 import { count, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, dbConfig, DEFAULT_DB_URL } from '@/db';
-import { DeployError, demoUser, prepare, reason, skipsDatabase, wantsDemo } from '@/db/deploy';
+import { DeployError, firstUser, prepare, reason, skipsDatabase, wantsDemo } from '@/db/deploy';
 import { candidates, settings, users } from '@/db/schema';
 import { demoSeedState } from '@/db/seed';
 import { authenticate } from '@/lib/auth';
@@ -45,24 +45,31 @@ describe('dbConfig', () => {
   });
 });
 
-describe('demoUser', () => {
-  it('is asked for only with HR_DEMO_SEED', () => {
+describe('firstUser', () => {
+  it('is asked for only with HR_DEMO_SEED or a password', () => {
     expect(wantsDemo({})).toBe(false);
     expect(wantsDemo({ HR_DEMO_SEED: '0' })).toBe(false);
     expect(wantsDemo({ HR_DEMO_SEED: '1' })).toBe(true);
     expect(wantsDemo({ HR_DEMO_SEED: ' True ' })).toBe(true);
+    expect(firstUser({})).toBeNull();
+    // A login alone is a forgotten password, not a wish for an open /setup page.
+    expect(() => firstUser({ HR_SEED_LOGIN: 'ruslan' })).toThrow(/HR_SEED_PASSWORD/);
   });
 
   it('requires a password that is neither short nor the well-known demo one', () => {
-    expect(() => demoUser({})).toThrow(DeployError);
-    expect(() => demoUser({ HR_SEED_PASSWORD: 'demo12345' })).toThrow(/общеизвестным/);
-    expect(() => demoUser({ HR_SEED_PASSWORD: 'short' })).toThrow(/от 8/);
-    expect(() => demoUser({ HR_SEED_PASSWORD: 'long enough', HR_SEED_LOGIN: 'x'.repeat(65) })).toThrow(/HR_SEED_LOGIN/);
+    const demo = { HR_DEMO_SEED: '1' };
+    expect(() => firstUser(demo)).toThrow(DeployError);
+    expect(() => firstUser({ ...demo, HR_SEED_PASSWORD: 'demo12345' })).toThrow(/общеизвестным/);
+    expect(() => firstUser({ HR_SEED_LOGIN: 'ruslan', HR_SEED_PASSWORD: 'demo12345' })).toThrow(/общеизвестным/);
+    expect(() => firstUser({ ...demo, HR_SEED_PASSWORD: 'short' })).toThrow(/от 8/);
+    expect(() => firstUser({ ...demo, HR_SEED_PASSWORD: 'long enough', HR_SEED_LOGIN: 'x'.repeat(65) })).toThrow(/HR_SEED_LOGIN/);
   });
 
-  it('defaults the login and the name', () => {
-    expect(demoUser({ HR_SEED_PASSWORD: 'long enough' })).toEqual({ login: 'demo', name: 'Демо Сотрудник', password: 'long enough' });
-    expect(demoUser({ HR_SEED_PASSWORD: 'long enough', HR_SEED_LOGIN: ' ruslan ', HR_SEED_NAME: 'Руслан' })).toEqual({
+  it('defaults the login and the name for the demo only', () => {
+    expect(firstUser({ HR_DEMO_SEED: '1', HR_SEED_PASSWORD: 'long enough' })).toEqual({ login: 'demo', name: 'Демо Сотрудник', password: 'long enough' });
+    expect(() => firstUser({ HR_SEED_PASSWORD: 'long enough' })).toThrow(/HR_SEED_LOGIN/);
+    expect(firstUser({ HR_SEED_PASSWORD: 'long enough', HR_SEED_LOGIN: ' Ruslan ' })).toEqual({ login: 'ruslan', name: 'ruslan', password: 'long enough' });
+    expect(firstUser({ HR_SEED_PASSWORD: 'long enough', HR_SEED_LOGIN: ' ruslan ', HR_SEED_NAME: 'Руслан' })).toEqual({
       login: 'ruslan',
       name: 'Руслан',
       password: 'long enough',
@@ -93,6 +100,23 @@ describe('prepare', () => {
     const db = createDb(':memory:');
     expect(await prepare(db, {}, log)).toEqual({ demo: 'off' });
     expect(await n(db, users)).toBe(0);
+    // Nobody can sign in yet, and anybody can take the first account: the log says so.
+    expect(lines.join('\n')).toMatch(/\/setup открыта/);
+  });
+
+  it('makes the first account of a clean database, once, and no demo data', async () => {
+    const db = createDb(':memory:');
+    const env = { HR_SEED_LOGIN: 'Ruslan', HR_SEED_NAME: 'Руслан', HR_SEED_PASSWORD: 'correct horse' };
+    expect(await prepare(db, env, log)).toEqual({ demo: 'off', user: 'created' });
+    expect(await n(db, users)).toBe(1);
+    expect(await n(db, candidates)).toBe(0);
+    expect(await authenticate(db, 'ruslan', 'correct horse')).toMatchObject({ login: 'ruslan', name: 'Руслан' });
+    expect(lines.join('\n')).not.toContain('correct horse');
+
+    // A later build with another password in the variables does not touch the account.
+    expect(await prepare(db, { ...env, HR_SEED_PASSWORD: 'another password' }, log)).toEqual({ demo: 'off', user: 'kept' });
+    expect(await n(db, users)).toBe(1);
+    expect(await authenticate(db, 'ruslan', 'another password')).toBeNull();
   });
 
   it('seeds an empty database for the given account, once', async () => {
@@ -124,6 +148,26 @@ describe('prepare', () => {
     await expect(prepare(db, { ...vercel, BLOB_STORE_ID: 'store_x', HR_STORAGE: 'disk' }, log)).rejects.toThrow(/Blob/);
     // Not even migrated: the settings are checked first.
     await expect(n(db, users)).rejects.toThrow();
+  });
+
+  it('says why the demo cannot load into a database that already has an account', async () => {
+    const db = createDb(':memory:');
+    const env = { HR_SEED_LOGIN: 'ruslan', HR_SEED_PASSWORD: 'correct horse' };
+    // The first build of the demo room went without HR_DEMO_SEED...
+    await prepare(db, env, log);
+    // ...and the next one, with it, must not pass as if the demo were there.
+    await expect(prepare(db, { ...env, HR_DEMO_SEED: '1' }, log)).rejects.toThrow(/не из демо/);
+    expect(await n(db, candidates)).toBe(0);
+    expect(lines.join('\n')).not.toMatch(/correct horse|scrypt/);
+  });
+
+  it('does not make an account where a demo load broke off', async () => {
+    const db = createDb(':memory:');
+    await prepare(db, {}, log);
+    await db.insert(settings).values({ key: 'demoSeed', value: 'started' });
+    await db.insert(candidates).values({ firstName: 'A', lastName: 'B', country: 'NP' });
+    await expect(prepare(db, { HR_SEED_LOGIN: 'ruslan', HR_SEED_PASSWORD: 'correct horse' }, log)).rejects.toThrow(/оборвалась/);
+    expect(await n(db, users)).toBe(0);
   });
 
   it('stops before the database when the file storage does not work', async () => {
