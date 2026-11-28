@@ -1,5 +1,6 @@
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Db } from '@/db';
+import type { BaseDb, Db } from '@/db';
 import {
   candidates,
   commissionAccruals,
@@ -7,11 +8,14 @@ import {
   expenses,
   placements,
   reimbursements,
+  users as usersTable,
   vacancies,
 } from '@/db/schema';
-import { createTestDb } from '@/test/db';
+import { addTestRoom, createBaseTestDb, createTestDb } from '@/test/db';
 import { AppError } from '@/lib/action';
+import { verifyPassword } from '@/lib/auth';
 import {
+  assertRoomUser,
   createFirstUser,
   createUser,
   deactivateUser,
@@ -23,9 +27,15 @@ import {
   reactivateUser,
   requireRate,
   setBaseCurrency,
+  setHostPassword,
   setPassword,
   setRate,
 } from './service';
+
+/** Every account of the installation, hosts included, by login. */
+async function allLogins(base: BaseDb): Promise<string[]> {
+  return (await base.select({ login: usersTable.login }).from(usersTable)).map((u) => u.login).sort();
+}
 
 let db: Db;
 beforeEach(async () => {
@@ -56,10 +66,13 @@ describe('users', () => {
 });
 
 describe('createFirstUser', () => {
-  it('creates the first user', async () => {
+  it('creates the first user as a host: in no room and not listed among the room employees', async () => {
     const user = await createFirstUser(db, { login: 'Anna', name: 'Anna', password: 'password1' });
     expect(user).toMatchObject({ login: 'anna', name: 'Anna' });
-    expect(await listUsers(db)).toHaveLength(1);
+    expect(await allLogins(db)).toEqual(['anna']);
+    const [row] = await db.select({ roomId: usersTable.roomId }).from(usersTable).where(eq(usersTable.id, user.id));
+    expect(row.roomId).toBeNull();
+    expect(await listUsers(db)).toEqual([]);
   });
 
   it('refuses once a user exists and leaves exactly one user', async () => {
@@ -67,7 +80,7 @@ describe('createFirstUser', () => {
     await expect(
       createFirstUser(db, { login: 'ion', name: 'Ion', password: 'password2' }),
     ).rejects.toThrow(new AppError('auth.errors.alreadySetUp'));
-    expect((await listUsers(db)).map((u) => u.login)).toEqual(['anna']);
+    expect(await allLogins(db)).toEqual(['anna']);
   });
 
   it('lets only one of two concurrent first-user requests through', async () => {
@@ -76,7 +89,7 @@ describe('createFirstUser', () => {
       createFirstUser(db, { login: 'ion', name: 'Ion', password: 'password2' }),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
-    expect(await listUsers(db)).toHaveLength(1);
+    expect(await allLogins(db)).toHaveLength(1);
   });
 });
 
@@ -85,7 +98,7 @@ async function seedCandidate(db: Db) {
   const user = await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
   const [candidate] = await db
     .insert(candidates)
-    .values({ firstName: 'Ram', lastName: 'Thapa', country: 'NP' })
+    .values({ roomId: db.roomId, firstName: 'Ram', lastName: 'Thapa', country: 'NP' })
     .returning();
   return { userId: user.id, candidateId: candidate.id };
 }
@@ -119,6 +132,7 @@ describe('currencies', () => {
   it('refuses to change the base currency once expenses exist', async () => {
     const { userId, candidateId } = await seedCandidate(db);
     await db.insert(expenses).values({
+      roomId: db.roomId,
       candidateId,
       category: 'flight',
       date: '2026-11-24',
@@ -134,6 +148,7 @@ describe('currencies', () => {
   it('refuses to change the base currency once reimbursements exist', async () => {
     const { userId, candidateId } = await seedCandidate(db);
     await db.insert(reimbursements).values({
+      roomId: db.roomId,
       candidateId,
       payer: 'worker',
       date: '2026-11-24',
@@ -146,14 +161,15 @@ describe('currencies', () => {
 
   it('refuses to change the base currency once commission accruals exist', async () => {
     const { candidateId } = await seedCandidate(db);
-    const [employer] = await db.insert(employers).values({ name: 'Kaufland' }).returning();
+    const [employer] = await db.insert(employers).values({ roomId: db.roomId, name: 'Kaufland' }).returning();
     const [vacancy] = await db
       .insert(vacancies)
-      .values({ employerId: employer.id, title: 'Picker' })
+      .values({ roomId: db.roomId, employerId: employer.id, title: 'Picker' })
       .returning();
     const [placement] = await db
       .insert(placements)
       .values({
+        roomId: db.roomId,
         candidateId,
         vacancyId: vacancy.id,
         salaryMinor: 1_200_000,
@@ -163,6 +179,7 @@ describe('currencies', () => {
       })
       .returning();
     await db.insert(commissionAccruals).values({
+      roomId: db.roomId,
       placementId: placement.id,
       period: '2026-11',
       baseMinor: 1_200_000,
@@ -251,5 +268,142 @@ describe('passwords and deactivation', () => {
     const ion = await createUser(db, { login: 'ion', name: 'Ion', password: 'password1' });
     await deactivateUser(db, ion.id, anna.id);
     await expect(deactivateUser(db, ion.id, anna.id)).rejects.toThrow(new AppError('settings.errors.alreadyDeactivated'));
+  });
+});
+
+describe('rooms', () => {
+  let base: BaseDb;
+  let a: Db;
+  let b: Db;
+  beforeEach(async () => {
+    base = await createBaseTestDb();
+    a = await addTestRoom(base, 'A');
+    b = await addTestRoom(base, 'B');
+  });
+
+  const hashOf = async (id: number) =>
+    (await base.select({ hash: usersTable.passwordHash }).from(usersTable).where(eq(usersTable.id, id)))[0].hash;
+  const disabledOf = async (id: number) =>
+    (await base.select({ at: usersTable.disabledAt }).from(usersTable).where(eq(usersTable.id, id)))[0].at;
+
+  it('keeps rates and the base currency of one room out of another', async () => {
+    await setRate(a, 'EUR', 19_500_000);
+    await setRate(a, 'USD', 17_800_000);
+    expect(await getRates(b)).toEqual({ MDL: 1_000_000, EUR: 0, USD: 0 });
+    await expect(requireRate(b, 'EUR')).rejects.toThrow(new AppError('settings.errors.rateNotSet'));
+
+    await setRate(b, 'EUR', 20_000_000);
+    expect((await getRates(a)).EUR).toBe(19_500_000);
+
+    // B switches its base: its rates are forgotten, A keeps its base and rates
+    await setBaseCurrency(b, 'EUR');
+    expect(await getBaseCurrency(b)).toBe('EUR');
+    expect(await getBaseCurrency(a)).toBe('MDL');
+    expect(await getRates(a)).toEqual({ MDL: 1_000_000, EUR: 19_500_000, USD: 17_800_000 });
+    expect(await getRates(b)).toEqual({ MDL: 0, EUR: 1_000_000, USD: 0 });
+  });
+
+  it('decides "base amounts exist" per room', async () => {
+    const { userId, candidateId } = await seedCandidate(a);
+    await a.insert(expenses).values({
+      roomId: a.roomId,
+      candidateId,
+      category: 'flight',
+      date: '2026-11-24',
+      createdByUserId: userId,
+      ...money,
+    });
+    await expect(setBaseCurrency(a, 'EUR')).rejects.toThrow(new AppError('settings.errors.baseCurrencyInUse'));
+    await setBaseCurrency(b, 'EUR');
+    expect(await getBaseCurrency(b)).toBe('EUR');
+    expect(await getBaseCurrency(a)).toBe('MDL');
+  });
+
+  it('lists only the employees of its own room and never a host', async () => {
+    await createFirstUser(base, { login: 'host', name: 'Host', password: 'password1' });
+    await createUser(a, { login: 'anna', name: 'Anna', password: 'password1' });
+    await createUser(b, { login: 'ion', name: 'Ion', password: 'password1' });
+    expect((await listUsers(a)).map((u) => u.login)).toEqual(['anna']);
+    expect((await listUsers(b)).map((u) => u.login)).toEqual(['ion']);
+    expect((await listActiveUsers(a)).map((u) => u.login)).toEqual(['anna']);
+  });
+
+  it('creates an employee in its own room; a login is unique across rooms and hosts', async () => {
+    await createFirstUser(base, { login: 'host', name: 'Host', password: 'password1' });
+    const anna = await createUser(a, { login: 'anna', name: 'Anna', password: 'password1' });
+    const [row] = await base.select({ roomId: usersTable.roomId }).from(usersTable).where(eq(usersTable.id, anna.id));
+    expect(row.roomId).toBe(a.roomId);
+    await expect(createUser(b, { login: 'Anna', name: 'Other', password: 'password1' })).rejects.toThrow(
+      new AppError('settings.errors.loginTaken', 'login'),
+    );
+    await expect(createUser(b, { login: 'host', name: 'Other', password: 'password1' })).rejects.toThrow(
+      new AppError('settings.errors.loginTaken', 'login'),
+    );
+    expect(await listUsers(b)).toEqual([]);
+  });
+
+  it('refuses changing the password, deactivating or reactivating somebody of another room or a host', async () => {
+    const host = await createFirstUser(base, { login: 'host', name: 'Host', password: 'password1' });
+    const anna = await createUser(a, { login: 'anna', name: 'Anna', password: 'password1' });
+    const vera = await createUser(a, { login: 'vera', name: 'Vera', password: 'password1' });
+    const ion = await createUser(b, { login: 'ion', name: 'Ion', password: 'password1' });
+    const oleg = await createUser(b, { login: 'oleg', name: 'Oleg', password: 'password1' });
+    await deactivateUser(a, vera.id, anna.id);
+    const before = { anna: await hashOf(anna.id), host: await hashOf(host.id), veraDisabled: await disabledOf(vera.id) };
+    const notFound = new AppError('settings.errors.userNotFound');
+
+    for (const target of [anna.id, host.id]) {
+      await expect(setPassword(b, target, 'password2')).rejects.toThrow(notFound);
+    }
+    // the acting user is an employee of B (or the host working in B)
+    await expect(deactivateUser(b, anna.id, ion.id)).rejects.toThrow(notFound);
+    await expect(deactivateUser(b, host.id, ion.id)).rejects.toThrow(notFound);
+    await expect(deactivateUser(b, anna.id, host.id)).rejects.toThrow(notFound);
+    await expect(reactivateUser(b, vera.id)).rejects.toThrow(notFound);
+    await expect(reactivateUser(b, host.id)).rejects.toThrow(notFound);
+
+    expect(await hashOf(anna.id)).toBe(before.anna);
+    expect(await hashOf(host.id)).toBe(before.host);
+    expect(await disabledOf(anna.id)).toBeNull();
+    expect(await disabledOf(host.id)).toBeNull();
+    expect(await disabledOf(vera.id)).toBe(before.veraDisabled);
+    expect((await listActiveUsers(a)).map((u) => u.login)).toEqual(['anna']);
+
+    // the same calls work in the right room; a host may act there
+    await setPassword(b, ion.id, 'password2');
+    expect(await verifyPassword('password2', await hashOf(ion.id))).toBe(true);
+    await deactivateUser(b, oleg.id, host.id);
+    expect((await listActiveUsers(b)).map((u) => u.login)).toEqual(['ion']);
+    await reactivateUser(b, oleg.id);
+    expect((await listActiveUsers(b)).map((u) => u.login)).toEqual(['ion', 'oleg']);
+  });
+
+  it('assertRoomUser accepts an employee of the room and a host, refuses one of another room', async () => {
+    const host = await createFirstUser(base, { login: 'host', name: 'Host', password: 'password1' });
+    const anna = await createUser(a, { login: 'anna', name: 'Anna', password: 'password1' });
+    const ion = await createUser(b, { login: 'ion', name: 'Ion', password: 'password1' });
+    await assertRoomUser(a, anna.id);
+    await assertRoomUser(a, host.id);
+    await assertRoomUser(b, host.id);
+    await expect(assertRoomUser(a, ion.id)).rejects.toThrow(new AppError('settings.errors.userNotFound'));
+    await expect(assertRoomUser(b, anna.id)).rejects.toThrow(new AppError('settings.errors.userNotFound'));
+    await expect(assertRoomUser(a, 999)).rejects.toThrow(new AppError('settings.errors.userNotFound'));
+  });
+
+  it('setHostPassword changes the password of a host only', async () => {
+    const host = await createFirstUser(base, { login: 'host', name: 'Host', password: 'password1' });
+    const anna = await createUser(a, { login: 'anna', name: 'Anna', password: 'password1' });
+    const annaHash = await hashOf(anna.id);
+
+    await expect(setHostPassword(base, anna.id, 'password2')).rejects.toThrow(new AppError('settings.errors.userNotFound'));
+    await expect(setHostPassword(base, 999, 'password2')).rejects.toThrow(new AppError('settings.errors.userNotFound'));
+    expect(await hashOf(anna.id)).toBe(annaHash);
+
+    await expect(setHostPassword(base, host.id, 'short')).rejects.toThrow(
+      new AppError('auth.errors.passwordTooShort', 'password'),
+    );
+    await setHostPassword(base, host.id, 'password2');
+    expect(await verifyPassword('password2', await hashOf(host.id))).toBe(true);
+    expect(await verifyPassword('password1', await hashOf(host.id))).toBe(false);
   });
 });

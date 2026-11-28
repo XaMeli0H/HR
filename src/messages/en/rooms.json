@@ -1,0 +1,33 @@
+{
+  "title": "Rooms",
+  "description": "A room is a separate set of data: its own candidates, employers, money and employees. You are the host: you create the rooms and can enter any of them.",
+  "list": "All rooms",
+  "add": "Create a room",
+  "create": "Create",
+  "creating": "Creating…",
+  "name": "Name",
+  "withDemo": "With demo data",
+  "withDemoHint": "The room gets made-up candidates, employers, expenses and documents. Loading may take up to a minute.",
+  "candidates": "Candidates",
+  "employees": "Employees",
+  "createdAt": "Created",
+  "actions": "Actions",
+  "enter": "Enter",
+  "rename": "Rename",
+  "renameTitle": "Rename: {name}",
+  "loadDemo": "Load demo",
+  "loadDemoConfirm": "Load the demo data into the room “{name}”? These are made-up people and amounts; later they can only be removed together with the room.",
+  "delete": "Delete",
+  "deleteConfirm": "Delete the room “{name}” with everything in it: candidates, documents, money and employees? This cannot be undone.",
+  "demoBadge": "Demo",
+  "demoBroken": "Demo loaded incompletely",
+  "empty": "No rooms yet",
+  "emptyHint": "Create the first one: empty for work, or with demo data to show the system.",
+  "staffHint": "Add employees inside a room: enter it and open “Settings” → “Employees”. An employee sees only their own room.",
+  "myPassword": "Change my password",
+  "errors": {
+    "notFound": "The room was not found: it may have been deleted already",
+    "nameTaken": "A room with this name already exists",
+    "notEmpty": "Demo data can only be loaded into an empty room"
+  }
+}

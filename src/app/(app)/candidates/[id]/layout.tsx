@@ -2,7 +2,7 @@ import { ChevronLeft, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { Badge, buttonClass, PageHeader, Tabs } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { countryName } from '@/features/candidates/countries';
 import { DeleteCandidateButton } from '@/features/candidates/DeleteCandidateButton';
 import { BackToList } from '@/features/candidates/ListReturn';
@@ -31,6 +31,7 @@ export async function generateMetadata({ params }: LayoutProps<'/candidates/[id]
 }
 
 export default async function CandidateLayout({ params, children }: LayoutProps<'/candidates/[id]'>) {
+  const db = await roomDb();
   await requireUser();
   const [candidate, t, locale] = await Promise.all([
     loadCandidate((await params).id),

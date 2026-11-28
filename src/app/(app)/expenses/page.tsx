@@ -2,7 +2,7 @@ import { Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Card, EmptyState, PageHeader, Pagination, Table, Td, Th } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { ExpenseFilters } from '@/features/expenses/ExpenseFilters';
 import { expenseFilterSchema } from '@/features/expenses/schema';
 import { listExpensesPage } from '@/features/expenses/service';
@@ -17,6 +17,7 @@ export async function generateMetadata() {
 }
 
 export default async function ExpensesPage({ searchParams }: PageProps<'/expenses'>) {
+  const db = await roomDb();
   await requireUser();
   const { page, ...filter } = expenseFilterSchema.parse(await searchParams);
   const [t, locale, list, baseCurrency] = await Promise.all([

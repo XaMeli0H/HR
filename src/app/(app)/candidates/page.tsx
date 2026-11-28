@@ -2,7 +2,7 @@ import { Plus, Users } from 'lucide-react';
 import Link from 'next/link';
 import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination, Table, Td, Th } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { CandidateFilters } from '@/features/candidates/CandidateFilters';
 import { RememberListQuery } from '@/features/candidates/ListReturn';
 import { countryName } from '@/features/candidates/countries';
@@ -19,6 +19,7 @@ export async function generateMetadata() {
 }
 
 export default async function CandidatesPage({ searchParams }: PageProps<'/candidates'>) {
+  const db = await roomDb();
   await requireUser();
   const { page, ...filter } = candidateFilterSchema.parse(await searchParams);
   const [t, locale, list] = await Promise.all([

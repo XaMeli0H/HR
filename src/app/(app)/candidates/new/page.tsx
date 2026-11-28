@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { CandidateForm } from '@/features/candidates/CandidateForm';
 import { listActiveUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
@@ -11,6 +11,7 @@ export async function generateMetadata() {
 }
 
 export default async function NewCandidatePage() {
+  const db = await roomDb();
   await requireUser();
   const [t, users] = await Promise.all([getTranslations('candidates'), listActiveUsers(db)]);
   return (

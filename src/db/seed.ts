@@ -1,11 +1,10 @@
-import { asc, count, eq } from 'drizzle-orm';
-import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { and, asc, eq } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
-import { closeDb, createDb, dbConfig, type Db } from '@/db';
+import { closeDb, createDb, dbConfig, inRoom, type BaseDb, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import { seedBulk } from '@/db/seed-bulk';
 import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
-import { candidates, deadlines, documents, employers, expenses, placements, settings, stageHistory, users, vacancies } from '@/db/schema';
+import { candidates, stageHistory } from '@/db/schema';
 import { changeStage, createCandidate, setStatus, type Candidate, type CandidateInput } from '@/features/candidates/service';
 import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
 import { completeDeadline, createDeadline } from '@/features/deadlines/service';
@@ -14,7 +13,8 @@ import { createEmployer, type Employer } from '@/features/employers/service';
 import { addReimbursement } from '@/features/expenses/reimbursements';
 import { addExpense } from '@/features/expenses/service';
 import { createPlacement, listPlacements } from '@/features/placements/service';
-import { createUser, getRates, setRate } from '@/features/settings/service';
+import { createRoom, getRoom, isRoomEmpty, listRooms, setDemoState } from '@/features/rooms/service';
+import { createFirstUser, getRates, hasUsers, setRate } from '@/features/settings/service';
 import { createVacancy, type Vacancy } from '@/features/vacancies/service';
 import type { DocumentType } from '@/db/enums';
 import { addMonths, dayOf, daysBetween, middayOf, monthOf } from '@/lib/dates';
@@ -25,7 +25,7 @@ import { STAGES, type Stage } from '@/lib/stages';
 export const DEMO_LOGIN = 'demo';
 export const DEMO_PASSWORD = 'demo12345';
 
-export type SeedResult = { seeded: boolean; createdUser: boolean };
+export type SeedResult = { seeded: boolean; createdUser: boolean; /** The demo room, when it was made. */ roomId?: number };
 
 function shiftDate(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number);
@@ -46,10 +46,7 @@ export const DEMO_NAME = 'Демо Сотрудник';
 
 export type SeedUser = { login: string; name: string; password: string };
 
-async function createDemoUser(db: Db, as?: SeedUser): Promise<number> {
-  const user = await createUser(db, as ?? { login: DEMO_LOGIN, name: DEMO_NAME, password: DEMO_PASSWORD });
-  return user.id;
-}
+export const DEMO_ROOM_NAME = 'Демо';
 
 async function ensureRates(db: Db): Promise<void> {
   const rates = await getRates(db);
@@ -255,16 +252,17 @@ async function seedCandidates(ctx: Ctx, list: Plan[]): Promise<Candidate[]> {
  * candidate's creation, which is its first entry) is moved into the past, at midday.
  */
 async function backdateStages(ctx: Ctx, people: Candidate[], list: Plan[]): Promise<void> {
+  const { roomId } = ctx.db;
   await ctx.db.transaction(async (tx) => {
     for (const [index, person] of people.entries()) {
       const { ago } = list[index];
-      const history = await tx.select().from(stageHistory).where(eq(stageHistory.candidateId, person.id)).orderBy(asc(stageHistory.id));
+      const history = await tx.select().from(stageHistory).where(and(eq(stageHistory.roomId, roomId), eq(stageHistory.candidateId, person.id))).orderBy(asc(stageHistory.id));
       if (ago.length !== history.length) throw new Error(`Таймлайн ${person.lastName} не совпадает с историей этапов`);
       for (let i = 0; i < history.length; i++) {
         if (ago[i] < 1 || (i > 0 && ago[i] >= ago[i - 1])) throw new Error(`Таймлайн ${person.lastName}: дни должны быть не меньше 1 и убывать`);
-        await tx.update(stageHistory).set({ at: middayOf(shiftDate(ctx.today, -ago[i])) }).where(eq(stageHistory.id, history[i].id));
+        await tx.update(stageHistory).set({ at: middayOf(shiftDate(ctx.today, -ago[i])) }).where(and(eq(stageHistory.roomId, roomId), eq(stageHistory.id, history[i].id)));
       }
-      await tx.update(candidates).set({ createdAt: middayOf(shiftDate(ctx.today, -ago[0])) }).where(eq(candidates.id, person.id));
+      await tx.update(candidates).set({ createdAt: middayOf(shiftDate(ctx.today, -ago[0])) }).where(and(eq(candidates.roomId, roomId), eq(candidates.id, person.id)));
     }
   });
 }
@@ -413,66 +411,72 @@ async function seedDeadlines(ctx: Ctx, people: Candidate[]): Promise<void> {
 
 // Entry points
 
-/**
- * Fills a pristine database (no users and no business data) with demo data
- * through the services. Does nothing (`seeded: false`) otherwise.
- */
-const PRISTINE_TABLES: SQLiteTable[] = [users, candidates, employers, vacancies, expenses, deadlines, documents, placements];
-
-/** Demo data goes only into a database with no rows in the main tables. */
-async function isPristine(db: Db): Promise<boolean> {
-  for (const table of PRISTINE_TABLES) {
-    const [{ n }] = await db.select({ n: count() }).from(table);
-    if (n > 0) return false;
-  }
-  return true;
-}
-
 export type SeedOptions = {
   /** Extra past candidates (mostly archived) for trying the system at size; `HR_SEED_BULK` in the CLI. */
   bulk?: number;
   /** The moment the demo timeline is counted from, ms (default: the current time). For tests. */
   now?: number;
-  /** The account the demo data belongs to (default: `demo` / `demo12345`, for a private computer only). */
+  /** The host account a fresh installation gets (default: `demo` / `demo12345`, for a private computer only). */
   user?: SeedUser;
 };
 
-/** `settings` row that tells a finished demo load from one that broke off half-way. */
-const DEMO_SEED_KEY = 'demoSeed';
-
-async function markDemoSeed(db: Db, value: 'started' | 'done'): Promise<void> {
-  await db.insert(settings).values({ key: DEMO_SEED_KEY, value }).onConflictDoUpdate({ target: settings.key, set: { value } });
+/**
+ * Fills an empty room with the demo data, through the services, as the work of `userId`
+ * (a host, or an employee of the room). The caller makes sure the room is empty.
+ */
+export async function seedRoom(db: Db, userId: number, options: Pick<SeedOptions, 'bulk' | 'now'> = {}): Promise<void> {
+  await ensureRates(db);
+  const now = options.now ?? Date.now();
+  const ctx: Ctx = { db, userId, now, today: dayOf(now) };
+  const demand = await seedEmployers(ctx);
+  const list = plans(demand, ctx);
+  const people = await seedCandidates(ctx, list);
+  await backdateStages(ctx, people, list);
+  await seedMoney(ctx, people, list);
+  await seedPlacements(ctx, people);
+  await seedDocuments(ctx, people, list);
+  await seedDeadlines(ctx, people);
+  if (options.bulk) await seedBulk(db, options.bulk, userId);
 }
 
-/** `started`: a demo load began here and never finished, so the data is incomplete. */
-export async function demoSeedState(db: Db): Promise<'none' | 'started' | 'done'> {
-  const [row] = await db.select().from(settings).where(eq(settings.key, DEMO_SEED_KEY));
-  return row?.value === 'started' || row?.value === 'done' ? row.value : 'none';
+export type DemoResult = 'loaded' | 'notEmpty' | 'notFound';
+
+/**
+ * Loads the demo data into a room that has no data yet. The room is marked `started`
+ * first and `done` at the end: a load that breaks off leaves `started`, and the rooms
+ * page says the room is incomplete (delete it and make a new one).
+ */
+export async function loadDemo(
+  base: BaseDb,
+  roomId: number,
+  userId: number,
+  options: Pick<SeedOptions, 'bulk' | 'now'> = {},
+): Promise<DemoResult> {
+  if (!(await getRoom(base, roomId))) return 'notFound';
+  const db = inRoom(base, roomId);
+  if (!(await isRoomEmpty(db))) return 'notEmpty';
+  await setDemoState(base, roomId, 'started');
+  await seedRoom(db, userId, options);
+  await setDemoState(base, roomId, 'done');
+  return 'loaded';
 }
 
-export async function seed(db: Db, uploadDir?: string, options: SeedOptions = {}): Promise<SeedResult> {
-  await migrate(db);
-  if (!(await isPristine(db))) return { seeded: false, createdUser: false };
-  await markDemoSeed(db, 'started');
+/**
+ * For the command line (`pnpm db:seed`) on a fresh installation: no accounts and no rooms.
+ * Creates the host, a room called "Демо" and loads the demo data into it. Does nothing
+ * (`seeded: false`) when the installation already has anything.
+ */
+export async function seed(base: BaseDb, uploadDir?: string, options: SeedOptions = {}): Promise<SeedResult> {
+  await migrate(base);
+  if ((await hasUsers(base)) || (await listRooms(base)).length > 0) return { seeded: false, createdUser: false };
 
   const previousDir = process.env.HR_UPLOAD_DIR;
   if (uploadDir) process.env.HR_UPLOAD_DIR = uploadDir;
   try {
-    const userId = await createDemoUser(db, options.user);
-    await ensureRates(db);
-    const now = options.now ?? Date.now();
-    const ctx: Ctx = { db, userId, now, today: dayOf(now) };
-    const demand = await seedEmployers(ctx);
-    const list = plans(demand, ctx);
-    const people = await seedCandidates(ctx, list);
-    await backdateStages(ctx, people, list);
-    await seedMoney(ctx, people, list);
-    await seedPlacements(ctx, people);
-    await seedDocuments(ctx, people, list);
-    await seedDeadlines(ctx, people);
-    if (options.bulk) await seedBulk(db, options.bulk, userId);
-    await markDemoSeed(db, 'done');
-    return { seeded: true, createdUser: true };
+    const host = await createFirstUser(base, options.user ?? { login: DEMO_LOGIN, name: DEMO_NAME, password: DEMO_PASSWORD });
+    const room = await createRoom(base, DEMO_ROOM_NAME);
+    await loadDemo(base, room.id, host.id, options);
+    return { seeded: true, createdUser: true, roomId: room.id };
   } finally {
     if (previousDir === undefined) delete process.env.HR_UPLOAD_DIR;
     else process.env.HR_UPLOAD_DIR = previousDir;
@@ -501,14 +505,14 @@ async function main(): Promise<void> {
     const result = await seed(db, undefined, { bulk });
     if (!result.seeded) {
       console.error(
-        `В базе ${url} уже есть данные. Демо-данные можно загрузить только в пустую базу: ` +
-          'укажите отдельную через HR_DB_URL и HR_UPLOAD_DIR. Ничего не изменено.',
+        `В базе ${url} уже есть сотрудники или комнаты. Эта команда — для совсем пустой базы: ` +
+          'укажите отдельную через HR_DB_URL и HR_UPLOAD_DIR либо создайте комнату с демо-данными на странице «Комнаты». Ничего не изменено.',
       );
       process.exitCode = 1;
       return;
     }
     console.log(`Демо-данные добавлены в ${url}${bulk ? `, плюс ${bulk} прошлых кандидатов` : ''} за ${((Date.now() - started) / 1000).toFixed(1)} с`);
-    console.log(`Вход: логин ${DEMO_LOGIN}, пароль ${DEMO_PASSWORD}`);
+    console.log(`Вход: логин ${DEMO_LOGIN}, пароль ${DEMO_PASSWORD} (хост; демо-данные лежат в комнате «${DEMO_ROOM_NAME}»)`);
   } catch (error) {
     console.error(
       `Не удалось загрузить демо-данные: ${error instanceof Error ? error.message : String(error)}\n` +

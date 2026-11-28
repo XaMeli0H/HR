@@ -1,7 +1,7 @@
 import { CalendarClock } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { Card, EmptyState, Table, Td, Th } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { loadCandidate } from '@/features/candidates/load';
 import { DeadlineFormButton } from '@/features/deadlines/DeadlineFormButton';
 import { DeadlineRowActions } from '@/features/deadlines/DeadlineRowActions';
@@ -13,6 +13,7 @@ import { requireUser } from '@/lib/auth';
 import { formatDate, today } from '@/lib/dates';
 
 export default async function CandidateDeadlinesPage({ params }: PageProps<'/candidates/[id]/deadlines'>) {
+  const db = await roomDb();
   await requireUser();
   const candidate = await loadCandidate((await params).id);
   const todayDate = today();

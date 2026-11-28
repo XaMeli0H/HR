@@ -27,18 +27,25 @@ function notFound(): never {
 export async function createEmployer(db: Db, input: EmployerInput): Promise<Employer> {
   const [employer] = await db
     .insert(employers)
-    .values({ ...toRow(input), createdAt: Date.now() })
+    .values({ ...toRow(input), roomId: db.roomId, createdAt: Date.now() })
     .returning();
   return employer;
 }
 
 export async function updateEmployer(db: Db, id: number, input: EmployerInput): Promise<Employer> {
-  const [employer] = await db.update(employers).set(toRow(input)).where(eq(employers.id, id)).returning();
+  const [employer] = await db
+    .update(employers)
+    .set(toRow(input))
+    .where(and(eq(employers.id, id), eq(employers.roomId, db.roomId)))
+    .returning();
   return employer ?? notFound();
 }
 
 export async function getEmployer(db: Db, id: number): Promise<Employer | null> {
-  const [employer] = await db.select().from(employers).where(eq(employers.id, id));
+  const [employer] = await db
+    .select()
+    .from(employers)
+    .where(and(eq(employers.id, id), eq(employers.roomId, db.roomId)));
   return employer ?? null;
 }
 
@@ -56,7 +63,8 @@ export async function listEmployers(db: Db, filter: { q?: string } = {}): Promis
   const rows = await db
     .select({ employer: employers, vacancyCount: count(vacancies.id) })
     .from(employers)
-    .leftJoin(vacancies, eq(vacancies.employerId, employers.id))
+    .leftJoin(vacancies, and(eq(vacancies.employerId, employers.id), eq(vacancies.roomId, db.roomId)))
+    .where(eq(employers.roomId, db.roomId))
     .groupBy(employers.id)
     .orderBy(desc(employers.createdAt), desc(employers.id));
 
@@ -89,7 +97,8 @@ export type EmployerOption = { id: number; name: string; archived: boolean };
 export async function listEmployerOptions(db: Db, keepId?: number, includeArchived = false): Promise<EmployerOption[]> {
   const rows = await db
     .select({ id: employers.id, name: employers.name, archivedAt: employers.archivedAt })
-    .from(employers);
+    .from(employers)
+    .where(eq(employers.roomId, db.roomId));
   return rows
     .filter((e) => includeArchived || e.archivedAt === null || e.id === keepId)
     .map((e) => ({ id: e.id, name: e.name, archived: e.archivedAt !== null }))
@@ -102,25 +111,35 @@ export async function listEmployerOptions(db: Db, keepId?: number, includeArchiv
  * closed in the same transaction. Nothing is deleted.
  */
 export async function archiveEmployer(db: Db, id: number): Promise<Employer> {
+  const roomId = db.roomId;
   return db.transaction(async (tx) => {
-    const [employer] = await tx.select().from(employers).where(eq(employers.id, id));
+    const [employer] = await tx
+      .select()
+      .from(employers)
+      .where(and(eq(employers.id, id), eq(employers.roomId, roomId)));
     if (!employer) notFound();
     if (employer.archivedAt !== null) return employer;
     const [active] = await tx
       .select({ id: placements.id })
       .from(placements)
-      .innerJoin(vacancies, eq(vacancies.id, placements.vacancyId))
-      .where(and(eq(vacancies.employerId, id), inArray(placements.status, ACTIVE_PLACEMENT_STATUSES)))
+      .innerJoin(vacancies, and(eq(vacancies.id, placements.vacancyId), eq(vacancies.roomId, roomId)))
+      .where(
+        and(
+          eq(placements.roomId, roomId),
+          eq(vacancies.employerId, id),
+          inArray(placements.status, ACTIVE_PLACEMENT_STATUSES),
+        ),
+      )
       .limit(1);
     if (active) throw new AppError('employers.errors.hasActivePlacements');
     await tx
       .update(vacancies)
       .set({ status: 'closed' })
-      .where(and(eq(vacancies.employerId, id), eq(vacancies.status, 'open')));
+      .where(and(eq(vacancies.roomId, roomId), eq(vacancies.employerId, id), eq(vacancies.status, 'open')));
     const [archived] = await tx
       .update(employers)
       .set({ archivedAt: Date.now() })
-      .where(and(eq(employers.id, id), isNull(employers.archivedAt)))
+      .where(and(eq(employers.id, id), eq(employers.roomId, roomId), isNull(employers.archivedAt)))
       .returning();
     return archived;
   });
@@ -128,17 +147,29 @@ export async function archiveEmployer(db: Db, id: number): Promise<Employer> {
 
 /** Brings an archived employer back; its vacancies stay closed until reopened one by one. */
 export async function unarchiveEmployer(db: Db, id: number): Promise<Employer> {
-  const [employer] = await db.update(employers).set({ archivedAt: null }).where(eq(employers.id, id)).returning();
+  const [employer] = await db
+    .update(employers)
+    .set({ archivedAt: null })
+    .where(and(eq(employers.id, id), eq(employers.roomId, db.roomId)))
+    .returning();
   return employer ?? notFound();
 }
 
 /** Refuses while the employer still has vacancies, open or closed. */
 export async function deleteEmployer(db: Db, id: number): Promise<void> {
+  const roomId = db.roomId;
   await db.transaction(async (tx) => {
-    const [employer] = await tx.select({ id: employers.id }).from(employers).where(eq(employers.id, id));
+    const [employer] = await tx
+      .select({ id: employers.id })
+      .from(employers)
+      .where(and(eq(employers.id, id), eq(employers.roomId, roomId)));
     if (!employer) notFound();
-    const [vacancy] = await tx.select({ id: vacancies.id }).from(vacancies).where(eq(vacancies.employerId, id)).limit(1);
+    const [vacancy] = await tx
+      .select({ id: vacancies.id })
+      .from(vacancies)
+      .where(and(eq(vacancies.employerId, id), eq(vacancies.roomId, roomId)))
+      .limit(1);
     if (vacancy) throw new AppError('employers.errors.hasVacancies');
-    await tx.delete(employers).where(eq(employers.id, id));
+    await tx.delete(employers).where(and(eq(employers.id, id), eq(employers.roomId, roomId)));
   });
 }

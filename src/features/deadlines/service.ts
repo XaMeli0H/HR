@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, isNull, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, or, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
 import { candidates, deadlines, users } from '@/db/schema';
 import { AppError } from '@/lib/action';
@@ -33,20 +33,25 @@ export async function createDeadline(db: Db, input: DeadlineInput, _userId?: num
   if (!title) throw new AppError('deadlines.errors.titleRequired', 'title');
   if (!isValidDate(input.dueDate)) throw new AppError('deadlines.errors.dateInvalid', 'dueDate');
   if (input.candidateId != null) {
-    const [row] = await db.select({ id: candidates.id }).from(candidates).where(eq(candidates.id, input.candidateId));
+    const [row] = await db
+      .select({ id: candidates.id })
+      .from(candidates)
+      .where(and(eq(candidates.id, input.candidateId), eq(candidates.roomId, db.roomId)));
     if (!row) throw new AppError('candidates.errors.notFound', 'candidateId');
   }
   if (input.assignedUserId != null) {
     const [row] = await db
       .select({ id: users.id, disabledAt: users.disabledAt })
       .from(users)
-      .where(eq(users.id, input.assignedUserId));
+      // An employee of this room or a host; somebody from another room is "not found".
+      .where(and(eq(users.id, input.assignedUserId), or(eq(users.roomId, db.roomId), isNull(users.roomId))));
     if (!row) throw new AppError('deadlines.errors.userNotFound', 'assignedUserId');
     if (row.disabledAt !== null) throw new AppError('deadlines.errors.userDeactivated', 'assignedUserId');
   }
   const [row] = await db
     .insert(deadlines)
     .values({
+      roomId: db.roomId,
       title,
       dueDate: input.dueDate,
       candidateId: input.candidateId ?? null,
@@ -59,7 +64,11 @@ export async function createDeadline(db: Db, input: DeadlineInput, _userId?: num
 }
 
 async function setDoneAt(db: Db, id: number, doneAt: number | null): Promise<Deadline> {
-  const [row] = await db.update(deadlines).set({ doneAt }).where(eq(deadlines.id, id)).returning();
+  const [row] = await db
+    .update(deadlines)
+    .set({ doneAt })
+    .where(and(eq(deadlines.id, id), eq(deadlines.roomId, db.roomId)))
+    .returning();
   return row ?? notFound();
 }
 
@@ -73,7 +82,10 @@ export async function reopenDeadline(db: Db, id: number): Promise<Deadline> {
 }
 
 export async function deleteDeadline(db: Db, id: number): Promise<void> {
-  const deleted = await db.delete(deadlines).where(eq(deadlines.id, id)).returning({ id: deadlines.id });
+  const deleted = await db
+    .delete(deadlines)
+    .where(and(eq(deadlines.id, id), eq(deadlines.roomId, db.roomId)))
+    .returning({ id: deadlines.id });
   if (deleted.length === 0) notFound();
 }
 
@@ -84,7 +96,7 @@ export async function listDeadlines(
   db: Db,
   filter: { candidateId?: number; includeDone?: boolean } = {},
 ): Promise<DeadlineListItem[]> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(deadlines.roomId, db.roomId)];
   if (filter.candidateId) conditions.push(eq(deadlines.candidateId, filter.candidateId));
   if (!filter.includeDone) conditions.push(isNull(deadlines.doneAt));
   const rows = await db
@@ -109,8 +121,8 @@ export async function listDoneDeadlines(db: Db, limit = 50): Promise<DoneDeadlin
     })
     .from(deadlines)
     .leftJoin(users, eq(users.id, deadlines.assignedUserId))
-    .leftJoin(candidates, eq(candidates.id, deadlines.candidateId))
-    .where(isNotNull(deadlines.doneAt))
+    .leftJoin(candidates, and(eq(candidates.id, deadlines.candidateId), eq(candidates.roomId, db.roomId)))
+    .where(and(eq(deadlines.roomId, db.roomId), isNotNull(deadlines.doneAt)))
     .orderBy(desc(deadlines.doneAt), desc(deadlines.id))
     .limit(limit);
   return rows.map((r) => ({

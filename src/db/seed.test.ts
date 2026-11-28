@@ -1,20 +1,23 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { asc, count, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull } from 'drizzle-orm';
+import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Db } from '@/db';
-import { bulkCount, seed } from '@/db/seed';
+import { inRoom, type BaseDb, type Db } from '@/db';
+import { bulkCount, DEMO_ROOM_NAME, loadDemo, seed } from '@/db/seed';
 import {
   candidates,
   commissionAccruals,
-  currencyRates,
   deadlines,
   documents,
   employers,
   expenses,
   placements,
   reimbursements,
+  roomRates,
+  roomSettings,
+  rooms,
   stageHistory,
   users,
   vacancies,
@@ -25,18 +28,36 @@ import { attentionList } from '@/features/dashboard/service';
 import { listReminders } from '@/features/deadlines/reminders';
 import { createEmployer, listEmployers } from '@/features/employers/service';
 import { paybackReport } from '@/features/reports/service';
-import { createUser } from '@/features/settings/service';
+import { createFirstUser } from '@/features/settings/service';
+import { createRoom, getRoom, isRoomEmpty } from '@/features/rooms/service';
 import { listVacancies } from '@/features/vacancies/service';
 import { addMonths, dayOf, daysBetween, formatDateTime, monthOf, today } from '@/lib/dates';
 import { STAGES } from '@/lib/stages';
-import { createTestDb } from '@/test/db';
+import { addTestRoom, createBaseTestDb } from '@/test/db';
 
-const TABLES = [users, candidates, employers, vacancies, placements, expenses, reimbursements, documents, deadlines, commissionAccruals, currencyRates];
+const ROOM_DATA = [candidates, employers, vacancies, placements, expenses, reimbursements, documents, deadlines, commissionAccruals, stageHistory, roomRates, roomSettings];
 
+type RoomTable = SQLiteTable & { roomId: SQLiteColumn };
+
+/** All rows of a table in the room of `db`. */
+function rowsOf<T extends RoomTable>(db: Db, table: T): Promise<T['$inferSelect'][]> {
+  return db.select().from(table).where(eq(table.roomId, db.roomId)) as unknown as Promise<T['$inferSelect'][]>;
+}
+
+/** Row counts of the room's data tables, then of users and rooms (whole installation). */
 async function counts(db: Db): Promise<number[]> {
   const result: number[] = [];
-  for (const table of TABLES) result.push((await db.select({ n: count() }).from(table))[0].n);
+  for (const table of ROOM_DATA) result.push((await db.select({ n: count() }).from(table).where(eq(table.roomId, db.roomId)))[0].n);
+  for (const table of [users, rooms]) result.push((await db.select({ n: count() }).from(table))[0].n);
   return result;
+}
+
+/** A pristine installation seeded by `seed`; the handle is that of the demo room. */
+async function seeded(options: Parameters<typeof seed>[2] = {}): Promise<{ base: BaseDb; db: Db }> {
+  const base = await createBaseTestDb();
+  const result = await seed(base, dir, options);
+  if (!result.roomId) throw new Error('seed made no room');
+  return { base, db: inRoom(base, result.roomId) };
 }
 
 let dir: string;
@@ -51,8 +72,10 @@ afterAll(async () => {
 
 describe('seed', () => {
   it('fills a pristine database with consistent demo data, and a second run changes nothing', async () => {
-    const db = await createTestDb();
-    expect(await seed(db, dir)).toEqual({ seeded: true, createdUser: true });
+    const base = await createBaseTestDb();
+    const result = await seed(base, dir);
+    expect(result).toEqual({ seeded: true, createdUser: true, roomId: expect.any(Number) });
+    const db = inRoom(base, result.roomId!);
 
     const people = await listCandidates(db);
     expect(people).toHaveLength(10);
@@ -67,44 +90,110 @@ describe('seed', () => {
     expect((await paybackReport(db)).rows.length).toBeGreaterThan(0);
 
     // Documents: one expired, one expiring within 30 days, one far in the future.
-    const left = (await db.select().from(documents)).map((d) => daysBetween(today(), d.expiresAt!));
+    const left = (await rowsOf(db, documents)).map((d) => daysBetween(today(), d.expiresAt!));
     expect(left.some((d) => d < 0)).toBe(true);
     expect(left.some((d) => d >= 0 && d <= 30)).toBe(true);
     expect(left.some((d) => d > 365)).toBe(true);
 
-    expect(new Set((await db.select().from(expenses)).map((e) => e.currency))).toEqual(new Set(['MDL', 'EUR', 'USD']));
-    const accruals = await db.select().from(commissionAccruals);
+    expect(new Set((await rowsOf(db, expenses)).map((e) => e.currency))).toEqual(new Set(['MDL', 'EUR', 'USD']));
+    const accruals = await rowsOf(db, commissionAccruals);
     expect(accruals.some((a) => a.status === 'received')).toBe(true);
     expect(accruals.some((a) => a.period === monthOf(today()))).toBe(true);
     expect(accruals.every((a) => a.period <= addMonths(monthOf(today()), 0))).toBe(true);
-    expect(await db.select().from(deadlines).where(isNotNull(deadlines.doneAt))).toHaveLength(1);
-    expect((await db.select().from(placements)).every((p) => !p.startDate || !p.agreedAt || p.agreedAt <= p.startDate)).toBe(true);
+    expect(await db.select().from(deadlines).where(and(eq(deadlines.roomId, db.roomId), isNotNull(deadlines.doneAt)))).toHaveLength(1);
+    expect((await rowsOf(db, placements)).every((p) => !p.startDate || !p.agreedAt || p.agreedAt <= p.startDate)).toBe(true);
     // Only working or ended placements accrue; nobody who left still holds a working placement.
-    const allPlacements = await db.select().from(placements);
+    const allPlacements = await rowsOf(db, placements);
     const statusOf = new Map(allPlacements.map((p) => [p.id, p.status]));
     expect(accruals.every((a) => ['working', 'ended'].includes(statusOf.get(a.placementId)!))).toBe(true);
     const working = new Set(allPlacements.filter((p) => p.status === 'working').map((p) => p.candidateId));
     expect(people.filter((p) => p.status !== 'active').every((p) => !working.has(p.id))).toBe(true);
 
     const before = await counts(db);
-    expect(await seed(db, dir)).toEqual({ seeded: false, createdUser: false });
+    expect(await seed(base, dir)).toEqual({ seeded: false, createdUser: false });
     expect(await counts(db)).toEqual(before);
   });
 
-  it('refuses a database that already has a user, changing nothing', async () => {
-    const db = await createTestDb();
-    await createUser(db, { login: 'real', name: 'Настоящий', password: 'password123' });
-    const before = await counts(db);
-    expect(await seed(db, dir)).toEqual({ seeded: false, createdUser: false });
-    expect(await counts(db)).toEqual(before);
+  it('makes a host without a room and a room "Демо" marked as loaded', async () => {
+    const { base, db } = await seeded();
+    const [host] = await base.select().from(users);
+    expect(host).toMatchObject({ login: 'demo', roomId: null });
+    expect((await base.select().from(users))).toHaveLength(1);
+    expect(await base.select().from(rooms)).toEqual([expect.objectContaining({ id: db.roomId, name: DEMO_ROOM_NAME, demo: 'done' })]);
+    expect(await getRoom(base, db.roomId)).toMatchObject({ demo: 'done' });
+    expect(await isRoomEmpty(db)).toBe(false);
   });
 
-  it('refuses a database that already has an employer, changing nothing', async () => {
-    const db = await createTestDb();
-    await createEmployer(db, { name: 'Мой работодатель' });
+  it('creates the host from the given account', async () => {
+    const base = await createBaseTestDb();
+    await seed(base, dir, { user: { login: 'ruslan', name: 'Руслан', password: 'correct horse' } });
+    const [host] = await base.select().from(users);
+    expect(host).toMatchObject({ login: 'ruslan', name: 'Руслан', roomId: null });
+  });
+
+  it('refuses an installation that already has an account, changing nothing', async () => {
+    const base = await createBaseTestDb();
+    await createFirstUser(base, { login: 'real', name: 'Настоящий', password: 'password123' });
+    expect(await seed(base, dir)).toEqual({ seeded: false, createdUser: false });
+    expect(await base.select().from(rooms)).toEqual([]);
+    expect(await base.select().from(users)).toHaveLength(1);
+  });
+
+  it('refuses an installation that already has a room, changing nothing', async () => {
+    const base = await createBaseTestDb();
+    const room = await createRoom(base, 'Рабочая');
+    expect(await seed(base, dir)).toEqual({ seeded: false, createdUser: false });
+    expect(await base.select().from(users)).toEqual([]);
+    expect(await base.select().from(rooms)).toHaveLength(1);
+    expect(await isRoomEmpty(inRoom(base, room.id))).toBe(true);
+  });
+});
+
+describe('loadDemo', () => {
+  it('loads the same demo into a second empty room and leaves the first room as it was', async () => {
+    const { base, db: first } = await seeded({ now: NOWS[0] });
+    const firstCounts = await counts(first);
+    const [host] = await base.select().from(users);
+    const second = await addTestRoom(base, 'Вторая');
+
+    expect(await loadDemo(base, second.roomId, host.id, { now: NOWS[0] })).toBe('loaded');
+    expect((await getRoom(base, second.roomId))?.demo).toBe('done');
+
+    // The same set of rows in both rooms (users and rooms are counted for the whole installation).
+    const [a, b] = [await counts(first), await counts(second)];
+    expect(b.slice(0, ROOM_DATA.length)).toEqual(a.slice(0, ROOM_DATA.length));
+    expect(a.slice(0, ROOM_DATA.length)).toEqual(firstCounts.slice(0, ROOM_DATA.length));
+    expect(await listCandidates(second)).toHaveLength(10);
+    expect(await listCandidates(first)).toHaveLength(10);
+    const names = (db: Db) => listCandidates(db).then((list) => list.map((p) => `${p.firstName} ${p.lastName}`).sort());
+    expect(await names(second)).toEqual(await names(first));
+    // Rows are separate: no id is shared between the rooms.
+    const ids = (await rowsOf(first, candidates)).map((c) => c.id);
+    expect((await rowsOf(second, candidates)).some((c) => ids.includes(c.id))).toBe(false);
+  });
+
+  it('refuses a room that has data, changing nothing', async () => {
+    const { base, db } = await seeded();
+    const [host] = await base.select().from(users);
     const before = await counts(db);
-    expect(await seed(db, dir)).toEqual({ seeded: false, createdUser: false });
+    expect(await loadDemo(base, db.roomId, host.id)).toBe('notEmpty');
     expect(await counts(db)).toEqual(before);
+
+    const mine = await addTestRoom(base, 'Моя');
+    await createEmployer(mine, { name: 'Мой работодатель' });
+    expect(await loadDemo(base, mine.roomId, host.id)).toBe('notEmpty');
+    expect(await listEmployers(mine)).toHaveLength(1);
+    expect(await listCandidates(mine)).toHaveLength(0);
+    expect((await getRoom(base, mine.roomId))?.demo).toBeNull();
+  });
+
+  it('answers notFound for a room that does not exist, changing nothing', async () => {
+    const { base, db } = await seeded();
+    const [host] = await base.select().from(users);
+    const before = await counts(db);
+    expect(await loadDemo(base, 9999, host.id)).toBe('notFound');
+    expect(await counts(db)).toEqual(before);
+    expect(await base.select().from(rooms)).toHaveLength(1);
   });
 });
 
@@ -113,16 +202,15 @@ const NOWS = [Date.UTC(2026, 1, 15, 9), Date.UTC(2026, 2, 1, 9), Date.UTC(2026, 
 
 describe.each(NOWS)('demo timeline, now = %d', (now) => {
   it('gives every candidate an ordered past history, and everything else agrees with it', async () => {
-    const db = await createTestDb();
-    await seed(db, dir, { now });
+    const { db } = await seeded({ now });
     const todayDay = dayOf(now);
 
-    const people = await db.select().from(candidates);
+    const people = await rowsOf(db, candidates);
     expect(people).toHaveLength(10);
     const histories = new Map<number, (typeof stageHistory.$inferSelect)[]>();
     const since = new Map<string, number>();
     for (const person of people) {
-      const history = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, person.id)).orderBy(asc(stageHistory.id));
+      const history = await db.select().from(stageHistory).where(and(eq(stageHistory.roomId, db.roomId), eq(stageHistory.candidateId, person.id))).orderBy(asc(stageHistory.id));
       histories.set(person.id, history);
       expect(history.length).toBeGreaterThan(0);
       expect(history[history.length - 1].toStage).toBe(person.stage);
@@ -147,7 +235,7 @@ describe.each(NOWS)('demo timeline, now = %d', (now) => {
     const entryOf = (candidateId: number, stage: string) => dayOf(histories.get(candidateId)!.find((h) => h.toStage === stage)!.at);
 
     // Every placement agrees with the history: agreed on the day of "employer agreement", start on the day of "working".
-    const allPlacements = await db.select().from(placements);
+    const allPlacements = await rowsOf(db, placements);
     expect(allPlacements.length).toBeGreaterThan(0);
     for (const placement of allPlacements) {
       expect(placement.agreedAt).toBe(entryOf(placement.candidateId, 'employer_agreement'));
@@ -158,7 +246,7 @@ describe.each(NOWS)('demo timeline, now = %d', (now) => {
     // Accruals: only the long-working person has received ones; the new one has accruals, none received.
     const idOf = (last: string) => people.find((p) => p.lastName === last)!.id;
     const placementOf = (last: string) => allPlacements.find((p) => p.candidateId === idOf(last))!;
-    const accruals = await db.select().from(commissionAccruals);
+    const accruals = await rowsOf(db, commissionAccruals);
     const received = accruals.filter((a) => a.status === 'received');
     expect(received.length).toBeGreaterThan(0);
     expect(received.every((a) => a.placementId === placementOf('Van An').id)).toBe(true);
@@ -170,24 +258,24 @@ describe.each(NOWS)('demo timeline, now = %d', (now) => {
     expect(entryOf(idOf('Van An'), 'commission') <= firstReceived).toBe(true);
 
     // Every staged expense lies inside its stage: from the entry day up to the next entry day (the current stage: up to today).
-    for (const expense of await db.select().from(expenses)) {
+    for (const expense of await rowsOf(db, expenses)) {
       const history = histories.get(expense.candidateId)!;
       const k = history.findIndex((h) => h.toStage === expense.stage);
       expect(k, `expense ${expense.description ?? expense.id}`).toBeGreaterThanOrEqual(0);
       expect(expense.date >= dayOf(history[k].at), String(expense.description)).toBe(true);
       expect(expense.date < (k + 1 < history.length ? dayOf(history[k + 1].at) : addDay(todayDay)), String(expense.description)).toBe(true);
     }
-    for (const doc of await db.select().from(documents)) {
+    for (const doc of await rowsOf(db, documents)) {
       const person = people.find((p) => p.id === doc.candidateId)!;
       // A passport is issued independently of the agency; everything else is obtained after the candidate appears.
       if (doc.type !== 'passport') expect(doc.issuedAt! >= dayOf(person.createdAt), doc.type).toBe(true);
       if (doc.type === 'visa' || doc.type === 'work_permit') expect(doc.issuedAt! >= entryOf(person.id, 'visa_permit'), doc.type).toBe(true);
     }
-    const allExpenses = new Map((await db.select().from(expenses)).map((e) => [e.id, e]));
-    const refunds = (await db.select().from(reimbursements)).filter((r) => r.expenseId !== null);
+    const allExpenses = new Map((await rowsOf(db, expenses)).map((e) => [e.id, e]));
+    const refunds = (await rowsOf(db, reimbursements)).filter((r) => r.expenseId !== null);
     expect(refunds.length).toBeGreaterThan(0);
     for (const r of refunds) expect(r.date >= allExpenses.get(r.expenseId!)!.date).toBe(true);
-    for (const d of await db.select().from(deadlines)) {
+    for (const d of await rowsOf(db, deadlines)) {
       if (d.candidateId) expect(d.createdAt).toBeGreaterThanOrEqual(people.find((p) => p.id === d.candidateId)!.createdAt);
     }
 

@@ -2,15 +2,16 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Db } from '@/db';
+import type { BaseDb, Db } from '@/db';
+import type { SessionUser } from '@/lib/auth';
 import { createCandidate } from '@/features/candidates/service';
 import { addDocument } from '@/features/documents/service';
 import { MAX_UPLOAD_BYTES } from '@/features/documents/files';
 import { createUser } from '@/features/settings/service';
-import { createTestDb } from '@/test/db';
+import { addTestRoom, createBaseTestDb } from '@/test/db';
 
 // Only the session lookup is mocked; the app database is pointed at a fresh in-memory one.
-const currentUser = vi.hoisted(() => ({ value: null as null | { id: number; login: string; name: string } }));
+const currentUser = vi.hoisted(() => ({ value: null as SessionUser | null }));
 vi.mock(import('@/lib/auth'), async (importOriginal) => ({
   ...(await importOriginal()),
   getCurrentUser: async () => currentUser.value,
@@ -19,18 +20,20 @@ vi.mock(import('@/lib/auth'), async (importOriginal) => ({
 const { POST } = await import('./route');
 const { GET } = await import('./[id]/route');
 
-const appDb = globalThis as unknown as { hrDb?: Db };
+const appDb = globalThis as unknown as { hrDb?: BaseDb };
+let base: BaseDb;
 let db: Db;
 let root: string;
-let user: { id: number; login: string; name: string };
+let user: SessionUser;
 let candidateId: number;
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'hr-files-'));
   process.env.HR_UPLOAD_DIR = root;
-  db = await createTestDb();
-  appDb.hrDb = db;
-  user = await createUser(db, { login: 'boss', name: 'Boss', password: 'password1' });
+  base = await createBaseTestDb();
+  appDb.hrDb = base;
+  db = await addTestRoom(base, 'Room A');
+  user = sessionOf(await createUser(db, { login: 'boss', name: 'Boss', password: 'password1' }), db);
   candidateId = (await createCandidate(db, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN' }, user.id)).id;
   currentUser.value = user;
 });
@@ -39,6 +42,14 @@ afterEach(async () => {
   delete appDb.hrDb;
   delete process.env.HR_UPLOAD_DIR;
   await rm(root, { recursive: true, force: true });
+});
+
+/** The signed-in user as the session lookup returns them: an employee of the room. */
+const sessionOf = (u: { id: number; login: string; name: string }, room: Db, isHost = false): SessionUser => ({
+  ...u,
+  isHost,
+  roomId: room.roomId,
+  roomName: 'Room',
 });
 
 const download = (id: string | number) =>
@@ -66,6 +77,26 @@ describe('GET /api/files/[id]', () => {
     const res = await download(doc.id);
     expect(res.status).toBe(401);
     expect(await res.text()).not.toContain('SECRET');
+  });
+
+  it('answers 401 for a host who has not entered a room, and does not read the file', async () => {
+    const doc = await stored('passport.pdf', 'SECRET');
+    currentUser.value = { id: 99, login: 'host', name: 'Host', isHost: true, roomId: null, roomName: null };
+    const res = await download(doc.id);
+    expect(res.status).toBe(401);
+    expect(await res.text()).not.toContain('SECRET');
+  });
+
+  it('answers 404 for a document of another room, and serves it in its own room', async () => {
+    const doc = await stored('passport.pdf', 'SECRET');
+    const other = await addTestRoom(base, 'Room B');
+    currentUser.value = sessionOf(await createUser(other, { login: 'spy', name: 'Spy', password: 'password1' }), other);
+    const res = await download(doc.id);
+    expect(res.status).toBe(404);
+    expect(await res.text()).not.toContain('SECRET');
+
+    currentUser.value = user;
+    expect((await download(doc.id)).status).toBe(200);
   });
 
   it('answers 404 for an unknown or malformed id', async () => {
@@ -152,6 +183,22 @@ describe('POST /api/files', () => {
     const res = await POST(await uploadRequest({ candidateId: String(candidateId), type: 'visa', file: pdf() }));
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ ok: false, error: 'common.errors.unauthorized' });
+    expect(await readdir(root)).toEqual([]);
+  });
+
+  it('answers 401 for a host who has not entered a room and stores nothing', async () => {
+    currentUser.value = { id: 99, login: 'host', name: 'Host', isHost: true, roomId: null, roomName: null };
+    const res = await POST(await uploadRequest({ candidateId: String(candidateId), type: 'visa', file: pdf() }));
+    expect(res.status).toBe(401);
+    expect(await readdir(root)).toEqual([]);
+  });
+
+  it('refuses to attach an upload to a candidate of another room', async () => {
+    const other = await addTestRoom(base, 'Room B');
+    currentUser.value = sessionOf(await createUser(other, { login: 'spy', name: 'Spy', password: 'password1' }), other);
+    const res = await POST(await uploadRequest({ candidateId: String(candidateId), type: 'visa', file: pdf() }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ ok: false });
     expect(await readdir(root)).toEqual([]);
   });
 

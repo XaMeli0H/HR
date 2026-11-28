@@ -54,15 +54,17 @@ export async function funnelReport(db: Db): Promise<FunnelReport> {
   const active = await db
     .select({ key: candidates.stage, total: sql<number>`count(*)` })
     .from(candidates)
-    .where(eq(candidates.status, 'active'))
+    .where(and(eq(candidates.roomId, db.roomId), eq(candidates.status, 'active')))
     .groupBy(candidates.stage);
   const reached = await db
     .select({ key: stageHistory.toStage, total: sql<number>`count(distinct ${stageHistory.candidateId})` })
     .from(stageHistory)
+    .where(eq(stageHistory.roomId, db.roomId))
     .groupBy(stageHistory.toStage);
   const statuses = await db
     .select({ key: candidates.status, total: sql<number>`count(*)` })
     .from(candidates)
+    .where(eq(candidates.roomId, db.roomId))
     .groupBy(candidates.status);
 
   const activeBy = sumMap(active);
@@ -88,7 +90,7 @@ export type ExpensesReport = {
 };
 
 export async function expensesReport(db: Db, { from, to }: DateRange): Promise<ExpensesReport> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(expenses.roomId, db.roomId)];
   if (from) conditions.push(gte(expenses.date, from));
   if (to) conditions.push(lte(expenses.date, to));
   const where = and(...conditions);
@@ -108,7 +110,7 @@ export async function expensesReport(db: Db, { from, to }: DateRange): Promise<E
       total: sql<number>`sum(${expenses.baseAmountMinor})`,
     })
     .from(expenses)
-    .innerJoin(candidates, eq(candidates.id, expenses.candidateId))
+    .innerJoin(candidates, and(eq(candidates.id, expenses.candidateId), eq(candidates.roomId, db.roomId)))
     .where(where)
     .groupBy(candidates.id);
 
@@ -132,7 +134,7 @@ export type CommissionReport = {
 
 /** `from` / `to` are dates; the periods of their months are included. */
 export async function commissionReport(db: Db, { from, to }: DateRange): Promise<CommissionReport> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(commissionAccruals.roomId, db.roomId)];
   if (from) conditions.push(gte(commissionAccruals.period, monthOf(from)));
   if (to) conditions.push(lte(commissionAccruals.period, monthOf(to)));
   const found = await db
@@ -179,18 +181,21 @@ export async function paybackReport(db: Db, { onlyActive = false }: ActiveOption
     await db
       .select({ key: expenses.candidateId, total: sql<number>`sum(${expenses.baseAmountMinor})` })
       .from(expenses)
+      .where(eq(expenses.roomId, db.roomId))
       .groupBy(expenses.candidateId),
   );
   const returned = sumMap(
     await db
       .select({ key: reimbursements.candidateId, total: sql<number>`sum(${reimbursements.baseAmountMinor})` })
       .from(reimbursements)
+      .where(eq(reimbursements.roomId, db.roomId))
       .groupBy(reimbursements.candidateId),
   );
   const accruals = await db
     .select({ candidateId: placements.candidateId, accrued: accruedSum, received: receivedSum })
     .from(commissionAccruals)
-    .innerJoin(placements, eq(placements.id, commissionAccruals.placementId))
+    .innerJoin(placements, and(eq(placements.id, commissionAccruals.placementId), eq(placements.roomId, db.roomId)))
+    .where(eq(commissionAccruals.roomId, db.roomId))
     .groupBy(placements.candidateId);
   const accruedBy = new Map(accruals.map((a) => [a.candidateId, num(a.accrued)]));
   const receivedBy = new Map(accruals.map((a) => [a.candidateId, num(a.received)]));
@@ -199,7 +204,7 @@ export async function paybackReport(db: Db, { onlyActive = false }: ActiveOption
   const people = await db
     .select({ id: candidates.id, firstName: candidates.firstName, lastName: candidates.lastName })
     .from(candidates)
-    .where(onlyActive ? eq(candidates.status, 'active') : undefined);
+    .where(and(eq(candidates.roomId, db.roomId), onlyActive ? eq(candidates.status, 'active') : undefined));
   const rows = people
     .filter((p) => involved.has(p.id))
     .map((p): PaybackRow => {
@@ -256,27 +261,28 @@ export async function employersReport(db: Db, { onlyActive = false }: ActiveOpti
   const list = await db
     .select({ id: employers.id, name: employers.name })
     .from(employers)
-    .where(onlyActive ? isNull(employers.archivedAt) : undefined);
+    .where(and(eq(employers.roomId, db.roomId), onlyActive ? isNull(employers.archivedAt) : undefined));
   const open = sumMap(
     await db
       .select({ key: vacancies.employerId, total: sql<number>`count(*)` })
       .from(vacancies)
-      .where(eq(vacancies.status, 'open'))
+      .where(and(eq(vacancies.roomId, db.roomId), eq(vacancies.status, 'open')))
       .groupBy(vacancies.employerId),
   );
   const working = sumMap(
     await db
       .select({ key: vacancies.employerId, total: sql<number>`count(*)` })
       .from(placements)
-      .innerJoin(vacancies, eq(vacancies.id, placements.vacancyId))
-      .where(eq(placements.status, 'working'))
+      .innerJoin(vacancies, and(eq(vacancies.id, placements.vacancyId), eq(vacancies.roomId, db.roomId)))
+      .where(and(eq(placements.roomId, db.roomId), eq(placements.status, 'working')))
       .groupBy(vacancies.employerId),
   );
   const commission = await db
     .select({ employerId: vacancies.employerId, accrued: accruedSum, received: receivedSum })
     .from(commissionAccruals)
-    .innerJoin(placements, eq(placements.id, commissionAccruals.placementId))
-    .innerJoin(vacancies, eq(vacancies.id, placements.vacancyId))
+    .innerJoin(placements, and(eq(placements.id, commissionAccruals.placementId), eq(placements.roomId, db.roomId)))
+    .innerJoin(vacancies, and(eq(vacancies.id, placements.vacancyId), eq(vacancies.roomId, db.roomId)))
+    .where(eq(commissionAccruals.roomId, db.roomId))
     .groupBy(vacancies.employerId);
   const commissionBy = new Map(commission.map((c) => [c.employerId, c]));
 

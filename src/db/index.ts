@@ -1,11 +1,27 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { createClient } from '@libsql/client';
+import { sql } from 'drizzle-orm';
 import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
 import { onVercel, type EnvLike } from '@/lib/hosting';
 import * as schema from './schema';
 
-export type Db = LibSQLDatabase<typeof schema>;
+/** The whole database: accounts, sessions and the list of rooms. Room data is reached through `Db`. */
+export type BaseDb = LibSQLDatabase<typeof schema>;
+
+/**
+ * The database as one room sees it. Every service of room data takes this and filters by
+ * `db.roomId`; a plain `BaseDb` is not accepted there, so no page or action can reach room
+ * data without saying which room it means.
+ */
+export type Db = BaseDb & { readonly roomId: number };
+
+/** The handle of one room. Shares the connection with `base`. */
+export function inRoom(base: BaseDb, roomId: number): Db {
+  if (!Number.isSafeInteger(roomId) || roomId <= 0) throw new Error('db: invalid room id');
+  // The prototype chain keeps every drizzle method working on the same connection.
+  return Object.assign(Object.create(base) as BaseDb, { roomId }) as Db;
+}
 
 export const DEFAULT_DB_URL = 'file:./data/hr.db';
 
@@ -31,8 +47,16 @@ export function dbConfig(env: EnvLike = process.env): DbConfig {
   return { url, authToken: (own ? env.HR_DB_AUTH_TOKEN : env.TURSO_AUTH_TOKEN)?.trim() || undefined };
 }
 
+/**
+ * A condition that is always true and says, in the statement itself, that it spans every
+ * room on purpose (ids are numbered across rooms; the host counts rows of all rooms).
+ * Everything else on room data filters by `roomId`; the test suite fails a statement that
+ * does neither.
+ */
+export const ALL_ROOMS = sql.raw('/* all rooms */ 1 = 1');
+
 /** Opens a database; for `file:` URLs the parent folder is created if missing. */
-export function createDb(url: string, authToken?: string): Db {
+export function createDb(url: string, authToken?: string): BaseDb {
   if (url.startsWith('file:')) {
     mkdirSync(path.dirname(url.slice('file:'.length)), { recursive: true });
   }
@@ -40,15 +64,15 @@ export function createDb(url: string, authToken?: string): Db {
 }
 
 /** Closes the connection of a database opened with `createDb` (command-line scripts). */
-export function closeDb(db: Db): void {
+export function closeDb(db: BaseDb): void {
   (db as unknown as { $client: { close(): void } }).$client.close();
 }
 
 // One client per process (also across dev hot reloads), opened on first use so
 // that importing this module (tests, build) does not touch the database file.
-const globalForDb = globalThis as unknown as { hrDb?: Db };
+const globalForDb = globalThis as unknown as { hrDb?: BaseDb };
 
-function appDb(): Db {
+function appDb(): BaseDb {
   if (!globalForDb.hrDb) {
     const { url, authToken } = dbConfig();
     globalForDb.hrDb = createDb(url, authToken);
@@ -56,7 +80,7 @@ function appDb(): Db {
   return globalForDb.hrDb;
 }
 
-export const db: Db = new Proxy({} as Db, {
+export const db: BaseDb = new Proxy({} as BaseDb, {
   get(_target, prop) {
     const real = appDb();
     const value = Reflect.get(real, prop, real);

@@ -69,6 +69,7 @@ describe('updateVacancy', () => {
     const other = (await createEmployer(db, { name: 'Build SRL' })).id;
     const { id } = await createVacancy(db, { employerId, title: 'A' });
     await db.insert(placements).values({
+      roomId: db.roomId,
       candidateId: candidate.id,
       vacancyId: id,
       salaryMinor: 100000,
@@ -121,6 +122,7 @@ describe('deleteVacancy', () => {
     const candidate = await createCandidate(db, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN' }, user.id);
     const { id } = await createVacancy(db, { employerId, title: 'A' });
     await db.insert(placements).values({
+      roomId: db.roomId,
       candidateId: candidate.id,
       vacancyId: id,
       salaryMinor: 100000,

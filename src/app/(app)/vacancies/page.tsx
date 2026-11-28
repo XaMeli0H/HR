@@ -2,7 +2,7 @@ import { BriefcaseBusiness, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { listEmployerOptions } from '@/features/employers/service';
 import { vacancyFilterSchema } from '@/features/vacancies/schema';
 import { listVacanciesPage } from '@/features/vacancies/service';
@@ -16,6 +16,7 @@ export async function generateMetadata() {
 }
 
 export default async function VacanciesPage({ searchParams }: PageProps<'/vacancies'>) {
+  const db = await roomDb();
   await requireUser();
   const { page, ...filter } = vacancyFilterSchema.parse(await searchParams);
   const [t, list, employers] = await Promise.all([

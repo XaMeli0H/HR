@@ -1,5 +1,5 @@
 import { max } from 'drizzle-orm';
-import type { Db } from '@/db';
+import { ALL_ROOMS, type Db } from '@/db';
 import type { CandidateStatus, ExpenseCategory } from '@/db/enums';
 import {
   candidates,
@@ -58,7 +58,8 @@ const dateOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const msOf = (date: string) => Date.parse(`${date}T12:00:00Z`);
 
 async function nextId(db: Db, table: typeof candidates | typeof placements | typeof employers | typeof vacancies): Promise<number> {
-  const [row] = await db.select({ id: max(table.id) }).from(table);
+  // Ids are numbered across all rooms.
+  const [row] = await db.select({ id: max(table.id) }).from(table).where(ALL_ROOMS);
   return (row?.id ?? 0) + 1;
 }
 
@@ -91,7 +92,7 @@ export async function seedBulk(db: Db, n: number, userId: number): Promise<void>
   const employerRows: (typeof employers.$inferInsert)[] = [];
   const vacancyRows: (typeof vacancies.$inferInsert)[] = [];
   for (const [i, name] of PAST_EMPLOYERS.entries()) {
-    employerRows.push({
+    employerRows.push({ roomId: db.roomId,
       id: employerId,
       name,
       notes: 'Прошлый работодатель (массовые демо-данные)',
@@ -99,7 +100,7 @@ export async function seedBulk(db: Db, n: number, userId: number): Promise<void>
       archivedAt: i % 3 === 2 ? null : todayMs - rand.int(40, 300) * DAY_MS,
     });
     for (const title of ['Рабочий', 'Помощник']) {
-      vacancyRows.push({ id: vacancyId++, employerId, title, headcount: 10, salaryMinor: 900_000, salaryCurrency: 'MDL', defaultCommissionBps: 1000, status: 'closed' });
+      vacancyRows.push({ roomId: db.roomId, id: vacancyId++, employerId, title, headcount: 10, salaryMinor: 900_000, salaryCurrency: 'MDL', defaultCommissionBps: 1000, status: 'closed' });
     }
     employerId++;
   }
@@ -136,13 +137,13 @@ export async function seedBulk(db: Db, n: number, userId: number): Promise<void>
     stages.forEach((stage, k) => {
       if (k > 0) at += steps[k] * DAY_MS;
       when.set(stage, at);
-      historyRows.push({ candidateId: id, fromStage: k === 0 ? null : stages[k - 1], toStage: stage, at, userId });
+      historyRows.push({ roomId: db.roomId, candidateId: id, fromStage: k === 0 ? null : stages[k - 1], toStage: stage, at, userId });
     });
     const stage = stages[stages.length - 1];
 
     const firstName = rand.pick(FIRST_NAMES);
     const lastName = `${rand.pick(LAST_NAMES)}-${String(i + 1).padStart(4, '0')}`;
-    candidateRows.push({
+    candidateRows.push({ roomId: db.roomId,
       id,
       firstName,
       lastName,
@@ -165,7 +166,7 @@ export async function seedBulk(db: Db, n: number, userId: number): Promise<void>
       const date = dateOf(when.get(expenseStage)! + rand.int(0, 2) * DAY_MS);
       const currency = rand.pick(CURRENCIES);
       const amountMinor = currency === 'MDL' ? rand.int(20_000, 900_000) : rand.int(2_000, 80_000);
-      expenseRows.push({
+      expenseRows.push({ roomId: db.roomId,
         candidateId: id,
         category: rand.pick(CATEGORIES),
         stage: expenseStage,
@@ -185,7 +186,7 @@ export async function seedBulk(db: Db, n: number, userId: number): Promise<void>
       const salaryMinor = rand.pick([800_000, 950_000, 1_100_000, 1_250_000]);
       const commissionBps = rand.pick([800, 1000, 1200]);
       const commissionMonths = 6;
-      placementRows.push({
+      placementRows.push({ roomId: db.roomId,
         id: placementId,
         candidateId: id,
         vacancyId: rand.pick(pastVacancies),
@@ -200,7 +201,7 @@ export async function seedBulk(db: Db, n: number, userId: number): Promise<void>
       });
       const amountMinor = percentOf(salaryMinor, commissionBps);
       for (const period of accrualPeriods(startDate, endDate, commissionMonths, monthOf(endDate))) {
-        accrualRows.push({
+        accrualRows.push({ roomId: db.roomId,
           placementId,
           period,
           baseMinor: salaryMinor,
@@ -217,7 +218,7 @@ export async function seedBulk(db: Db, n: number, userId: number): Promise<void>
 
     // Forgotten open deadlines of past people: they must never show up as reminders.
     if (i % 25 === 0) {
-      deadlineRows.push({ candidateId: id, title: 'Позвонить по документам', dueDate: dateOf(at + 10 * DAY_MS), assignedUserId: userId, createdAt: at });
+      deadlineRows.push({ roomId: db.roomId, candidateId: id, title: 'Позвонить по документам', dueDate: dateOf(at + 10 * DAY_MS), assignedUserId: userId, createdAt: at });
     }
   }
 

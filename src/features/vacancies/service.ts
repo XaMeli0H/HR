@@ -46,7 +46,7 @@ async function requireEmployer(db: Db, employerId: number): Promise<boolean> {
   const [employer] = await db
     .select({ id: employers.id, archivedAt: employers.archivedAt })
     .from(employers)
-    .where(eq(employers.id, employerId));
+    .where(and(eq(employers.id, employerId), eq(employers.roomId, db.roomId)));
   if (!employer) throw new AppError('vacancies.errors.employerNotFound', 'employerId');
   return employer.archivedAt !== null;
 }
@@ -64,28 +64,45 @@ function checkSalary(input: VacancyInput): void {
 export async function createVacancy(db: Db, input: VacancyInput): Promise<Vacancy> {
   checkSalary(input);
   if (await requireEmployer(db, input.employerId)) employerArchived();
-  const [vacancy] = await db.insert(vacancies).values(toRow(input)).returning();
+  const [vacancy] = await db
+    .insert(vacancies)
+    .values({ ...toRow(input), roomId: db.roomId })
+    .returning();
   return vacancy;
 }
 
 export async function updateVacancy(db: Db, id: number, input: VacancyInput): Promise<Vacancy> {
   checkSalary(input);
   const archived = await requireEmployer(db, input.employerId);
-  const [current] = await db.select({ employerId: vacancies.employerId }).from(vacancies).where(eq(vacancies.id, id));
+  const [current] = await db
+    .select({ employerId: vacancies.employerId })
+    .from(vacancies)
+    .where(and(eq(vacancies.id, id), eq(vacancies.roomId, db.roomId)));
   // An archived employer's old vacancy stays editable, but cannot be reopened or gain an archived employer.
   if (archived && (toRow(input).status === 'open' || (current && current.employerId !== input.employerId))) {
     employerArchived();
   }
   if (current && current.employerId !== input.employerId) {
-    const [placement] = await db.select({ id: placements.id }).from(placements).where(eq(placements.vacancyId, id)).limit(1);
+    const [placement] = await db
+      .select({ id: placements.id })
+      .from(placements)
+      .where(and(eq(placements.vacancyId, id), eq(placements.roomId, db.roomId)))
+      .limit(1);
     if (placement) throw new AppError('vacancies.errors.employerLocked', 'employerId');
   }
-  const [vacancy] = await db.update(vacancies).set(toRow(input)).where(eq(vacancies.id, id)).returning();
+  const [vacancy] = await db
+    .update(vacancies)
+    .set(toRow(input))
+    .where(and(eq(vacancies.id, id), eq(vacancies.roomId, db.roomId)))
+    .returning();
   return vacancy ?? notFound();
 }
 
 export async function getVacancy(db: Db, id: number): Promise<Vacancy | null> {
-  const [vacancy] = await db.select().from(vacancies).where(eq(vacancies.id, id));
+  const [vacancy] = await db
+    .select()
+    .from(vacancies)
+    .where(and(eq(vacancies.id, id), eq(vacancies.roomId, db.roomId)));
   return vacancy ?? null;
 }
 
@@ -102,14 +119,14 @@ function matches(item: VacancyListItem, q: string): boolean {
  * so the text search runs in JS after the SQL filters.
  */
 export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise<VacancyListItem[]> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(vacancies.roomId, db.roomId)];
   if (filter.employerId) conditions.push(eq(vacancies.employerId, filter.employerId));
   if (filter.status) conditions.push(eq(vacancies.status, filter.status));
 
   const rows = await db
     .select({ vacancy: vacancies, employerName: employers.name, employerArchivedAt: employers.archivedAt })
     .from(vacancies)
-    .innerJoin(employers, eq(employers.id, vacancies.employerId))
+    .innerJoin(employers, and(eq(employers.id, vacancies.employerId), eq(employers.roomId, db.roomId)))
     .where(and(...conditions))
     .orderBy(desc(vacancies.id));
 
@@ -140,11 +157,19 @@ export async function listVacancyOptions(db: Db): Promise<VacancyListItem[]> {
 
 /** Refuses while any placement points at the vacancy: close it instead. */
 export async function deleteVacancy(db: Db, id: number): Promise<void> {
+  const roomId = db.roomId;
   await db.transaction(async (tx) => {
-    const [vacancy] = await tx.select({ id: vacancies.id }).from(vacancies).where(eq(vacancies.id, id));
+    const [vacancy] = await tx
+      .select({ id: vacancies.id })
+      .from(vacancies)
+      .where(and(eq(vacancies.id, id), eq(vacancies.roomId, roomId)));
     if (!vacancy) notFound();
-    const [placement] = await tx.select({ id: placements.id }).from(placements).where(eq(placements.vacancyId, id)).limit(1);
+    const [placement] = await tx
+      .select({ id: placements.id })
+      .from(placements)
+      .where(and(eq(placements.vacancyId, id), eq(placements.roomId, roomId)))
+      .limit(1);
     if (placement) throw new AppError('vacancies.errors.hasPlacements');
-    await tx.delete(vacancies).where(eq(vacancies.id, id));
+    await tx.delete(vacancies).where(and(eq(vacancies.id, id), eq(vacancies.roomId, roomId)));
   });
 }

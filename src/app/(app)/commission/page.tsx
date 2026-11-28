@@ -1,7 +1,7 @@
 import { HandCoins } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { Card, EmptyState, PageHeader } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { AccrualTable } from '@/features/commission/AccrualTable';
 import { CommissionFilters } from '@/features/commission/CommissionFilters';
 import { CommissionSummary } from '@/features/commission/CommissionSummary';
@@ -18,6 +18,7 @@ export async function generateMetadata() {
 }
 
 export default async function CommissionPage({ searchParams }: PageProps<'/commission'>) {
+  const db = await roomDb();
   await requireUser();
   const todayDate = today();
   const filter = commissionFilterSchema.parse(await searchParams);

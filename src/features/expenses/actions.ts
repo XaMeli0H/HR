@@ -1,7 +1,6 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { db } from '@/db';
 import { authedAction } from '@/lib/action';
 import { addReimbursement, deleteReimbursement } from './reimbursements';
 import { createExpenseSchema, idSchema, reimbursementSchema, updateExpenseSchema } from './schema';
@@ -13,30 +12,30 @@ function revalidateExpenses() {
   revalidatePath('/expenses');
 }
 
-export const addExpenseAction = authedAction(createExpenseSchema, async ({ amount, ...input }, user) => {
+export const addExpenseAction = authedAction(createExpenseSchema, async ({ amount, ...input }, user, db) => {
   const { id } = await addExpense(db, { ...input, amountMinor: amount }, user.id);
   revalidateExpenses();
   return { id };
 });
 
-export const updateExpenseAction = authedAction(updateExpenseSchema, async ({ id, amount, ...input }) => {
+export const updateExpenseAction = authedAction(updateExpenseSchema, async ({ id, amount, ...input }, _user, db) => {
   await updateExpense(db, id, { ...input, amountMinor: amount });
   revalidateExpenses();
   return { id };
 });
 
-export const deleteExpenseAction = authedAction(idSchema, async ({ id }) => {
+export const deleteExpenseAction = authedAction(idSchema, async ({ id }, _user, db) => {
   await deleteExpense(db, id);
   revalidateExpenses();
 });
 
-export const addReimbursementAction = authedAction(reimbursementSchema, async ({ amount, ...input }, user) => {
+export const addReimbursementAction = authedAction(reimbursementSchema, async ({ amount, ...input }, user, db) => {
   const { id } = await addReimbursement(db, { ...input, amountMinor: amount }, user.id);
   revalidateExpenses();
   return { id };
 });
 
-export const deleteReimbursementAction = authedAction(idSchema, async ({ id }) => {
+export const deleteReimbursementAction = authedAction(idSchema, async ({ id }, _user, db) => {
   await deleteReimbursement(db, id);
   revalidateExpenses();
 });

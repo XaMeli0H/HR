@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createDb, type Db } from '@/db';
+import { createDb, inRoom, type BaseDb } from '@/db';
 import { migrate } from '@/db/migrate';
 import { createCandidate } from '@/features/candidates/service';
 import { addDocument, type Document } from '@/features/documents/service';
+import { createRoom } from '@/features/rooms/service';
 import { createUser } from '@/features/settings/service';
 import { generateKeyFile } from '../keygen';
 
@@ -14,21 +15,23 @@ export const UNIQUE_NAME = 'Zhanibekovich';
 
 export type Live = { dir: string; dbUrl: string; dbFile: string; uploadDir: string; documents: Document[] };
 
-export function closeDb(db: Db): void {
+export function closeDb(db: BaseDb): void {
   (db as unknown as { $client: { close(): void } }).$client.close();
 }
 
-/** A small live installation in `<root>/live`: a database with candidates and two uploaded documents. */
+/** A small live installation in `<root>/live`: a database with one room holding candidates and two uploaded documents. */
 export async function makeLive(root: string): Promise<Live> {
   const dir = path.join(root, 'live');
   const dbFile = path.join(dir, 'hr.db');
   const uploadDir = path.join(dir, 'uploads');
   const dbUrl = `file:${dbFile}`;
-  const db = createDb(dbUrl);
+  const base = createDb(dbUrl);
   const previous = process.env.HR_UPLOAD_DIR;
   process.env.HR_UPLOAD_DIR = uploadDir;
   try {
-    await migrate(db);
+    await migrate(base);
+    // The data lives in a room, as in a real installation.
+    const db = inRoom(base, (await createRoom(base, 'Live')).id);
     const user = await createUser(db, { login: 'owner', name: 'Owner', password: 'password123' });
     const a = await createCandidate(db, { firstName: 'Aibek', lastName: UNIQUE_NAME, country: 'KG' }, user.id);
     await createCandidate(db, { firstName: 'Maria', lastName: 'Santos', country: 'PH' }, user.id);
@@ -41,7 +44,7 @@ export async function makeLive(root: string): Promise<Live> {
   } finally {
     if (previous === undefined) delete process.env.HR_UPLOAD_DIR;
     else process.env.HR_UPLOAD_DIR = previous;
-    closeDb(db);
+    closeDb(base);
   }
 }
 

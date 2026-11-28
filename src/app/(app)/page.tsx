@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { Card, PageHeader } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { AttentionBlock } from '@/features/dashboard/AttentionBlock';
 import { attentionList, commissionForPeriod, expensesForMonth, stageCounts } from '@/features/dashboard/service';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
@@ -22,6 +22,7 @@ const ATTENTION_LIMIT = 10;
 const HORIZON_DAYS = 30;
 
 export default async function DashboardPage() {
+  const db = await roomDb();
   await requireUser();
   const todayDate = today();
   const month = monthOf(todayDate);

@@ -27,6 +27,7 @@ async function addDoc(candidateId: number, type: DocumentType, expiresAt: string
   const [row] = await db
     .insert(documents)
     .values({
+      roomId: db.roomId,
       candidateId,
       type,
       title,

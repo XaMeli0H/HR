@@ -16,10 +16,11 @@ export async function login(form: FormData): Promise<ActionResult<never>> {
   const user = await authenticate(db, input.data.login, input.data.password);
   if (!user) return { ok: false, error: 'auth.errors.invalidCredentials' };
   await createSession(db, user.id);
-  redirect('/');
+  // A host chooses a room first; an employee goes straight to work in their own.
+  redirect(user.isHost ? '/rooms' : '/');
 }
 
-/** Creates the very first user and signs them in; refused once any user exists. */
+/** Creates the very first user, the host, and signs them in; refused once any user exists. */
 export async function setup(form: FormData): Promise<ActionResult<never>> {
   const input = parseInput(userSchema, form);
   if (!input.ok) return input;
@@ -29,7 +30,7 @@ export async function setup(form: FormData): Promise<ActionResult<never>> {
   } catch (error) {
     return failure(error);
   }
-  redirect('/');
+  redirect('/rooms');
 }
 
 export async function logout(): Promise<void> {

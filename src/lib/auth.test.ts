@@ -34,7 +34,11 @@ describe('authenticate', () => {
     const db = await createTestDb();
     await createUser(db, { login: 'anna', name: 'Anna', password: 'password1' });
 
-    expect(await authenticate(db, 'anna', 'password1')).toMatchObject({ login: 'anna', name: 'Anna' });
+    expect(await authenticate(db, 'anna', 'password1')).toMatchObject({
+      login: 'anna',
+      name: 'Anna',
+      isHost: false,
+    });
     expect(await authenticate(db, 'anna', 'wrong')).toBeNull();
     expect(await authenticate(db, 'nobody', 'password1')).toBeNull();
   });
@@ -47,7 +51,14 @@ describe('sessions and deactivated users', () => {
     const ion = await createUser(db, { login: 'ion', name: 'Ion', password: 'password1' });
     const annaToken = await insertSession(db, anna.id);
     const ionToken = await insertSession(db, ion.id);
-    expect(await findSessionUser(db, annaToken)).toMatchObject({ login: 'anna' });
+    expect(await findSessionUser(db, annaToken)).toEqual({
+      id: anna.id,
+      login: 'anna',
+      name: 'Anna',
+      isHost: false,
+      roomId: db.roomId,
+      roomName: 'Test room',
+    });
 
     await setPassword(db, anna.id, 'new password');
     expect(await findSessionUser(db, annaToken)).toBeNull();

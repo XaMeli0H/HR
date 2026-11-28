@@ -1,7 +1,7 @@
 import { Download } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { buttonClass, PageHeader, Pagination } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import {
   PERIOD_REPORTS,
   isReportId,
@@ -37,6 +37,7 @@ export async function generateMetadata() {
 }
 
 export default async function ReportsPage({ searchParams }: PageProps<'/reports'>) {
+  const db = await roomDb();
   await requireUser();
   const params = await searchParams;
   const tab = typeof params.tab === 'string' && isReportId(params.tab) ? params.tab : 'funnel';
@@ -81,6 +82,7 @@ async function Report({
   page: number;
   baseCurrency: Awaited<ReturnType<typeof getBaseCurrency>>;
 }) {
+  const db = await roomDb();
   const onlyActive = !range.includeInactive;
   const pager = (view: { page: number; pageCount: number; total: number }) => (
     <Pagination

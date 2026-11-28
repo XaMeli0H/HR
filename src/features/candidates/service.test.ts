@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '@/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { documents, expenses, placements } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { createTestDb } from '@/test/db';
@@ -123,7 +123,7 @@ describe('changeStage to working or commission', () => {
     }
     // An ended placement (set directly: ending needs the stage "working", which this test must not reach).
     const ended = await createPlacement(db, { candidateId: id, vacancyId, agreedAt: '2026-11-01', startDate: '2026-11-02' });
-    await db.update(placements).set({ status: 'ended', endDate: '2026-11-20' }).where(eq(placements.id, ended.id));
+    await db.update(placements).set({ status: 'ended', endDate: '2026-11-20' }).where(and(eq(placements.roomId, db.roomId), eq(placements.id, ended.id)));
     await expect(changeStage(db, { candidateId: id, toStage: 'working' }, userId)).rejects.toThrow(
       new AppError('placements.errors.noActivePlacement'),
     );
@@ -339,6 +339,7 @@ describe('deleteCandidate', () => {
   it('refuses a candidate with expenses', async () => {
     const { id } = await createCandidate(db, base, userId);
     await db.insert(expenses).values({
+      roomId: db.roomId,
       candidateId: id,
       category: 'flight',
       date: '2026-11-01',
@@ -354,6 +355,7 @@ describe('deleteCandidate', () => {
   it('refuses a candidate with documents', async () => {
     const { id } = await createCandidate(db, base, userId);
     await db.insert(documents).values({
+      roomId: db.roomId,
       candidateId: id,
       type: 'passport',
       fileName: 'passport.pdf',

@@ -27,7 +27,7 @@ export async function addReimbursement(db: Db, input: ReimbursementInput, userId
     const [expense] = await db
       .select({ candidateId: expenses.candidateId, reimbursableBy: expenses.reimbursableBy })
       .from(expenses)
-      .where(eq(expenses.id, input.expenseId));
+      .where(and(eq(expenses.id, input.expenseId), eq(expenses.roomId, db.roomId)));
     if (!expense) throw new AppError('expenses.errors.expenseNotFound', 'expenseId');
     if (expense.candidateId !== input.candidateId) throw new AppError('expenses.errors.expenseMismatch', 'expenseId');
     if (expense.reimbursableBy === 'none') throw new AppError('expenses.errors.expenseNotReimbursable', 'expenseId');
@@ -36,6 +36,7 @@ export async function addReimbursement(db: Db, input: ReimbursementInput, userId
   const [row] = await db
     .insert(reimbursements)
     .values({
+      roomId: db.roomId,
       candidateId: input.candidateId,
       payer: input.payer,
       date: input.date,
@@ -52,7 +53,10 @@ export async function addReimbursement(db: Db, input: ReimbursementInput, userId
 }
 
 export async function deleteReimbursement(db: Db, id: number): Promise<void> {
-  const deleted = await db.delete(reimbursements).where(eq(reimbursements.id, id)).returning({ id: reimbursements.id });
+  const deleted = await db
+    .delete(reimbursements)
+    .where(and(eq(reimbursements.id, id), eq(reimbursements.roomId, db.roomId)))
+    .returning({ id: reimbursements.id });
   if (deleted.length === 0) throw new AppError('expenses.errors.reimbursementNotFound');
 }
 
@@ -61,7 +65,7 @@ export type ReimbursementListItem = Reimbursement & { candidateName: string };
 
 /** Newest first; `from` and `to` are inclusive. */
 export async function listReimbursements(db: Db, filter: ReimbursementFilter = {}): Promise<ReimbursementListItem[]> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(reimbursements.roomId, db.roomId)];
   if (filter.candidateId) conditions.push(eq(reimbursements.candidateId, filter.candidateId));
   if (filter.payer) conditions.push(eq(reimbursements.payer, filter.payer));
   if (filter.from) conditions.push(gte(reimbursements.date, filter.from));
@@ -69,7 +73,7 @@ export async function listReimbursements(db: Db, filter: ReimbursementFilter = {
   const rows = await db
     .select({ r: reimbursements, firstName: candidates.firstName, lastName: candidates.lastName })
     .from(reimbursements)
-    .innerJoin(candidates, eq(candidates.id, reimbursements.candidateId))
+    .innerJoin(candidates, and(eq(candidates.id, reimbursements.candidateId), eq(candidates.roomId, db.roomId)))
     .where(and(...conditions))
     .orderBy(desc(reimbursements.date), desc(reimbursements.id));
   return rows.map((row) => ({ ...row.r, candidateName: `${row.firstName} ${row.lastName}` }));

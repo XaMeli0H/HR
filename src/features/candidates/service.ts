@@ -12,6 +12,7 @@ import {
   type CandidateStatusFilter,
 } from '@/db/schema';
 import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
+import { assertRoomUser } from '@/features/settings/service';
 import { AppError } from '@/lib/action';
 import { today } from '@/lib/dates';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
@@ -58,30 +59,43 @@ function notFound(): never {
   throw new AppError('candidates.errors.notFound');
 }
 
+/** A responsible person must be an employee of this room or a host. */
+async function checkResponsible(db: Db, input: CandidateInput): Promise<void> {
+  if (input.responsibleUserId != null) await assertRoomUser(db, input.responsibleUserId);
+}
+
 export async function createCandidate(db: Db, input: CandidateInput, userId: number): Promise<Candidate> {
+  await checkResponsible(db, input);
+  const roomId = db.roomId;
   return db.transaction(async (tx) => {
     const now = Date.now();
     const [candidate] = await tx
       .insert(candidates)
-      .values({ ...toRow(input), stage: 'search', status: 'active', createdAt: now, updatedAt: now })
+      .values({ ...toRow(input), roomId, stage: 'search', status: 'active', createdAt: now, updatedAt: now })
       .returning();
-    await tx.insert(stageHistory).values({ candidateId: candidate.id, fromStage: null, toStage: 'search', at: now, userId });
+    await tx
+      .insert(stageHistory)
+      .values({ roomId, candidateId: candidate.id, fromStage: null, toStage: 'search', at: now, userId });
     return candidate;
   });
 }
 
 /** Updates the profile fields; stage and status change only through changeStage / setStatus. */
 export async function updateCandidate(db: Db, id: number, input: CandidateInput): Promise<Candidate> {
+  await checkResponsible(db, input);
   const [candidate] = await db
     .update(candidates)
     .set({ ...toRow(input), updatedAt: Date.now() })
-    .where(eq(candidates.id, id))
+    .where(and(eq(candidates.id, id), eq(candidates.roomId, db.roomId)))
     .returning();
   return candidate ?? notFound();
 }
 
 export async function getCandidate(db: Db, id: number): Promise<Candidate | null> {
-  const [candidate] = await db.select().from(candidates).where(eq(candidates.id, id));
+  const [candidate] = await db
+    .select()
+    .from(candidates)
+    .where(and(eq(candidates.id, id), eq(candidates.roomId, db.roomId)));
   return candidate ?? null;
 }
 
@@ -103,6 +117,7 @@ export function lastStageChange(db: Db) {
   return db
     .select({ candidateId: stageHistory.candidateId, at: max(stageHistory.at).as('lastAt') })
     .from(stageHistory)
+    .where(eq(stageHistory.roomId, db.roomId))
     .groupBy(stageHistory.candidateId)
     .as('lastChange');
 }
@@ -113,7 +128,7 @@ export function lastStageChange(db: Db) {
  * so the text search runs in JS after the SQL filters.
  */
 export async function listCandidates(db: Db, filter: CandidateFilter = {}): Promise<CandidateListItem[]> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(candidates.roomId, db.roomId)];
   if (filter.stage) conditions.push(eq(candidates.stage, filter.stage));
   if (filter.status) conditions.push(eq(candidates.status, filter.status));
   if (filter.country) conditions.push(eq(candidates.country, filter.country.toUpperCase()));
@@ -171,7 +186,7 @@ export async function listCandidateOptions(db: Db): Promise<CandidateOption[]> {
   const rows = await db
     .select({ id: candidates.id, firstName: candidates.firstName, lastName: candidates.lastName })
     .from(candidates)
-    .where(eq(candidates.status, 'active'));
+    .where(and(eq(candidates.roomId, db.roomId), eq(candidates.status, 'active')));
   return rows
     .map((r) => ({ id: r.id, name: `${r.firstName} ${r.lastName}` }))
     .sort((a, b) => a.name.localeCompare(b.name, 'ru') || a.id - b.id);
@@ -189,8 +204,12 @@ const PLACEMENT_STAGES: readonly Stage[] = ['working', 'commission'];
  * either marks that placement working and sets an empty start date to today.
  */
 export async function changeStage(db: Db, change: StageChange, userId: number): Promise<Candidate> {
+  const roomId = db.roomId;
   return db.transaction(async (tx) => {
-    const [current] = await tx.select().from(candidates).where(eq(candidates.id, change.candidateId));
+    const [current] = await tx
+      .select()
+      .from(candidates)
+      .where(and(eq(candidates.id, change.candidateId), eq(candidates.roomId, roomId)));
     if (!current) notFound();
     if (current.status !== 'active') throw new AppError('candidates.errors.notActive');
     if (current.stage === change.toStage) throw new AppError('candidates.errors.sameStage');
@@ -199,14 +218,20 @@ export async function changeStage(db: Db, change: StageChange, userId: number): 
       const [placement] = await tx
         .select()
         .from(placements)
-        .where(and(eq(placements.candidateId, current.id), inArray(placements.status, ACTIVE_PLACEMENT_STATUSES)))
+        .where(
+          and(
+            eq(placements.roomId, roomId),
+            eq(placements.candidateId, current.id),
+            inArray(placements.status, ACTIVE_PLACEMENT_STATUSES),
+          ),
+        )
         .limit(1);
       if (!placement) throw new AppError('placements.errors.noActivePlacement');
       if (placement.status === 'agreed' || !placement.startDate) {
         await tx
           .update(placements)
           .set({ status: 'working', startDate: placement.startDate ?? today() })
-          .where(eq(placements.id, placement.id));
+          .where(and(eq(placements.id, placement.id), eq(placements.roomId, roomId)));
       }
     }
 
@@ -214,9 +239,10 @@ export async function changeStage(db: Db, change: StageChange, userId: number): 
     const [candidate] = await tx
       .update(candidates)
       .set({ stage: change.toStage, updatedAt: now })
-      .where(eq(candidates.id, current.id))
+      .where(and(eq(candidates.id, current.id), eq(candidates.roomId, roomId)))
       .returning();
     await tx.insert(stageHistory).values({
+      roomId,
       candidateId: current.id,
       fromStage: current.stage,
       toStage: change.toStage,
@@ -238,14 +264,14 @@ export async function setStatus(db: Db, id: number, status: CandidateStatus): Pr
     const [working] = await db
       .select({ id: placements.id })
       .from(placements)
-      .where(and(eq(placements.candidateId, id), eq(placements.status, 'working')))
+      .where(and(eq(placements.roomId, db.roomId), eq(placements.candidateId, id), eq(placements.status, 'working')))
       .limit(1);
     if (working) throw new AppError('candidates.errors.hasWorkingPlacement');
   }
   const [candidate] = await db
     .update(candidates)
     .set({ status, updatedAt: Date.now() })
-    .where(eq(candidates.id, id))
+    .where(and(eq(candidates.id, id), eq(candidates.roomId, db.roomId)))
     .returning();
   return candidate ?? notFound();
 }
@@ -258,7 +284,7 @@ export async function listStageHistory(db: Db, candidateId: number): Promise<Sta
     .select({ entry: stageHistory, userName: users.name })
     .from(stageHistory)
     .innerJoin(users, eq(users.id, stageHistory.userId))
-    .where(eq(stageHistory.candidateId, candidateId))
+    .where(and(eq(stageHistory.roomId, db.roomId), eq(stageHistory.candidateId, candidateId)))
     .orderBy(asc(stageHistory.at), asc(stageHistory.id));
   return rows.map((row) => ({ ...row.entry, userName: row.userName }));
 }
@@ -268,13 +294,21 @@ export async function listStageHistory(db: Db, candidateId: number): Promise<Sta
  * or documents are attached: those must not disappear silently.
  */
 export async function deleteCandidate(db: Db, id: number): Promise<void> {
+  const roomId = db.roomId;
   await db.transaction(async (tx) => {
-    const [candidate] = await tx.select({ id: candidates.id }).from(candidates).where(eq(candidates.id, id));
+    const [candidate] = await tx
+      .select({ id: candidates.id })
+      .from(candidates)
+      .where(and(eq(candidates.id, id), eq(candidates.roomId, roomId)));
     if (!candidate) notFound();
     for (const table of [expenses, documents, placements, reimbursements]) {
-      const [row] = await tx.select({ id: table.id }).from(table).where(eq(table.candidateId, id)).limit(1);
+      const [row] = await tx
+        .select({ id: table.id })
+        .from(table)
+        .where(and(eq(table.roomId, roomId), eq(table.candidateId, id)))
+        .limit(1);
       if (row) throw new AppError('candidates.errors.hasRecords');
     }
-    await tx.delete(candidates).where(eq(candidates.id, id));
+    await tx.delete(candidates).where(and(eq(candidates.id, id), eq(candidates.roomId, roomId)));
   });
 }

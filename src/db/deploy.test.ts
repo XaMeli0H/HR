@@ -1,12 +1,11 @@
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { count, eq } from 'drizzle-orm';
+import { count } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, dbConfig, DEFAULT_DB_URL } from '@/db';
-import { DeployError, firstUser, prepare, reason, skipsDatabase, wantsDemo } from '@/db/deploy';
-import { candidates, settings, users } from '@/db/schema';
-import { demoSeedState } from '@/db/seed';
+import { DeployError, firstUser, prepare, probeStorage, reason, skipsDatabase } from '@/db/deploy';
+import { candidates, rooms, users } from '@/db/schema';
 import { authenticate } from '@/lib/auth';
 
 describe('dbConfig', () => {
@@ -46,28 +45,22 @@ describe('dbConfig', () => {
 });
 
 describe('firstUser', () => {
-  it('is asked for only with HR_DEMO_SEED or a password', () => {
-    expect(wantsDemo({})).toBe(false);
-    expect(wantsDemo({ HR_DEMO_SEED: '0' })).toBe(false);
-    expect(wantsDemo({ HR_DEMO_SEED: '1' })).toBe(true);
-    expect(wantsDemo({ HR_DEMO_SEED: ' True ' })).toBe(true);
+  it('is asked for only with both a login and a password', () => {
     expect(firstUser({})).toBeNull();
-    // A login alone is a forgotten password, not a wish for an open /setup page.
+    // One without the other is a forgotten variable, not "no account wanted".
     expect(() => firstUser({ HR_SEED_LOGIN: 'ruslan' })).toThrow(/HR_SEED_PASSWORD/);
+    expect(() => firstUser({ HR_SEED_PASSWORD: 'long enough' })).toThrow(/HR_SEED_LOGIN/);
+    expect(() => firstUser({ HR_SEED_LOGIN: 'ruslan' })).toThrow(DeployError);
   });
 
   it('requires a password that is neither short nor the well-known demo one', () => {
-    const demo = { HR_DEMO_SEED: '1' };
-    expect(() => firstUser(demo)).toThrow(DeployError);
-    expect(() => firstUser({ ...demo, HR_SEED_PASSWORD: 'demo12345' })).toThrow(/общеизвестным/);
-    expect(() => firstUser({ HR_SEED_LOGIN: 'ruslan', HR_SEED_PASSWORD: 'demo12345' })).toThrow(/общеизвестным/);
-    expect(() => firstUser({ ...demo, HR_SEED_PASSWORD: 'short' })).toThrow(/от 8/);
-    expect(() => firstUser({ ...demo, HR_SEED_PASSWORD: 'long enough', HR_SEED_LOGIN: 'x'.repeat(65) })).toThrow(/HR_SEED_LOGIN/);
+    const login = { HR_SEED_LOGIN: 'ruslan' };
+    expect(() => firstUser({ ...login, HR_SEED_PASSWORD: 'demo12345' })).toThrow(/общеизвестным/);
+    expect(() => firstUser({ ...login, HR_SEED_PASSWORD: 'short' })).toThrow(/от 8/);
+    expect(() => firstUser({ HR_SEED_PASSWORD: 'long enough', HR_SEED_LOGIN: 'x'.repeat(65) })).toThrow(/HR_SEED_LOGIN/);
   });
 
-  it('defaults the login and the name for the demo only', () => {
-    expect(firstUser({ HR_DEMO_SEED: '1', HR_SEED_PASSWORD: 'long enough' })).toEqual({ login: 'demo', name: 'Демо Сотрудник', password: 'long enough' });
-    expect(() => firstUser({ HR_SEED_PASSWORD: 'long enough' })).toThrow(/HR_SEED_LOGIN/);
+  it('lower-cases the login and defaults the name to it', () => {
     expect(firstUser({ HR_SEED_PASSWORD: 'long enough', HR_SEED_LOGIN: ' Ruslan ' })).toEqual({ login: 'ruslan', name: 'ruslan', password: 'long enough' });
     expect(firstUser({ HR_SEED_PASSWORD: 'long enough', HR_SEED_LOGIN: ' ruslan ', HR_SEED_NAME: 'Руслан' })).toEqual({
       login: 'ruslan',
@@ -93,100 +86,96 @@ describe('prepare', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  const n = async (db: ReturnType<typeof createDb>, table: typeof users | typeof candidates) =>
+  const n = async (db: ReturnType<typeof createDb>, table: typeof users | typeof candidates | typeof rooms) =>
     (await db.select({ n: count() }).from(table))[0].n;
 
-  it('only migrates without HR_DEMO_SEED', async () => {
+  it('only migrates without the account variables, and warns that /setup is open', async () => {
     const db = createDb(':memory:');
-    expect(await prepare(db, {}, log)).toEqual({ demo: 'off' });
+    expect(await prepare(db, {}, log)).toEqual({ host: 'none' });
     expect(await n(db, users)).toBe(0);
     // Nobody can sign in yet, and anybody can take the first account: the log says so.
     expect(lines.join('\n')).toMatch(/\/setup открыта/);
   });
 
-  it('makes the first account of a clean database, once, and no demo data', async () => {
+  it('does not warn about /setup when an account exists already', async () => {
+    const db = createDb(':memory:');
+    await prepare(db, { HR_SEED_LOGIN: 'ruslan', HR_SEED_PASSWORD: 'correct horse' }, log);
+    lines.length = 0;
+    expect(await prepare(db, {}, log)).toEqual({ host: 'none' });
+    expect(lines.join('\n')).not.toMatch(/\/setup/);
+  });
+
+  it('makes the host of a clean database, once, with no room and no data', async () => {
     const db = createDb(':memory:');
     const env = { HR_SEED_LOGIN: 'Ruslan', HR_SEED_NAME: 'Руслан', HR_SEED_PASSWORD: 'correct horse' };
-    expect(await prepare(db, env, log)).toEqual({ demo: 'off', user: 'created' });
+    expect(await prepare(db, env, log)).toEqual({ host: 'created' });
     expect(await n(db, users)).toBe(1);
+    expect(await n(db, rooms)).toBe(0);
     expect(await n(db, candidates)).toBe(0);
-    expect(await authenticate(db, 'ruslan', 'correct horse')).toMatchObject({ login: 'ruslan', name: 'Руслан' });
+    const [host] = await db.select().from(users);
+    expect(host.roomId).toBeNull();
+    expect(await authenticate(db, 'ruslan', 'correct horse')).toMatchObject({ login: 'ruslan', name: 'Руслан', isHost: true });
     expect(lines.join('\n')).not.toContain('correct horse');
 
     // A later build with another password in the variables does not touch the account.
-    expect(await prepare(db, { ...env, HR_SEED_PASSWORD: 'another password' }, log)).toEqual({ demo: 'off', user: 'kept' });
+    expect(await prepare(db, { ...env, HR_SEED_PASSWORD: 'another password' }, log)).toEqual({ host: 'kept' });
     expect(await n(db, users)).toBe(1);
     expect(await authenticate(db, 'ruslan', 'another password')).toBeNull();
+    expect(await authenticate(db, 'ruslan', 'correct horse')).not.toBeNull();
   });
 
-  it('seeds an empty database for the given account, once', async () => {
+  it('keeps an installation that already has accounts, whoever they are', async () => {
     const db = createDb(':memory:');
-    const env = { HR_DEMO_SEED: '1', HR_SEED_LOGIN: 'Ruslan', HR_SEED_NAME: 'Руслан', HR_SEED_PASSWORD: 'correct horse' };
-    expect(await prepare(db, env, log)).toEqual({ demo: 'seeded' });
+    await prepare(db, { HR_SEED_LOGIN: 'first', HR_SEED_PASSWORD: 'correct horse' }, log);
+    expect(await prepare(db, { HR_SEED_LOGIN: 'second', HR_SEED_PASSWORD: 'correct horse' }, log)).toEqual({ host: 'kept' });
     expect(await n(db, users)).toBe(1);
-    expect(await n(db, candidates)).toBeGreaterThan(0);
-    expect(await authenticate(db, 'ruslan', 'correct horse')).toMatchObject({ login: 'ruslan', name: 'Руслан' });
-    expect(await authenticate(db, 'demo', 'demo12345')).toBeNull();
-    // The password never reaches the build log.
-    expect(lines.join('\n')).not.toContain('correct horse');
-    // The storage probe leaves nothing behind.
-    const probes = (await readdir(path.join(dir, 'uploads', '1'))).filter((f) => f.endsWith('.probe'));
-    expect(probes).toEqual([]);
-
-    const before = await n(db, candidates);
-    expect(await prepare(db, env, log)).toEqual({ demo: 'kept' });
-    expect(await n(db, candidates)).toBe(before);
+    expect(await authenticate(db, 'second', 'correct horse')).toBeNull();
   });
 
-  it('changes nothing when the settings are wrong', async () => {
+  it('refuses a login without a password and a password without a login, changing nothing', async () => {
     const db = createDb(':memory:');
-    await expect(prepare(db, { HR_DEMO_SEED: '1' }, log)).rejects.toThrow(/HR_SEED_PASSWORD/);
-    // On Vercel the file storage is required with or without demo data.
-    const vercel = { VERCEL: '1', VERCEL_ENV: 'production' };
-    await expect(prepare(db, { ...vercel, HR_DEMO_SEED: '1', HR_SEED_PASSWORD: 'correct horse' }, log)).rejects.toThrow(/Blob/);
-    await expect(prepare(db, vercel, log)).rejects.toThrow(/Blob/);
-    await expect(prepare(db, { ...vercel, BLOB_STORE_ID: 'store_x', HR_STORAGE: 'disk' }, log)).rejects.toThrow(/Blob/);
+    await expect(prepare(db, { HR_SEED_LOGIN: 'ruslan' }, log)).rejects.toThrow(/HR_SEED_PASSWORD/);
+    await expect(prepare(db, { HR_SEED_PASSWORD: 'correct horse' }, log)).rejects.toThrow(/HR_SEED_LOGIN/);
     // Not even migrated: the settings are checked first.
     await expect(n(db, users)).rejects.toThrow();
   });
 
-  it('says why the demo cannot load into a database that already has an account', async () => {
+  it('changes nothing when the storage settings are wrong on Vercel', async () => {
     const db = createDb(':memory:');
-    const env = { HR_SEED_LOGIN: 'ruslan', HR_SEED_PASSWORD: 'correct horse' };
-    // The first build of the demo room went without HR_DEMO_SEED...
-    await prepare(db, env, log);
-    // ...and the next one, with it, must not pass as if the demo were there.
-    await expect(prepare(db, { ...env, HR_DEMO_SEED: '1' }, log)).rejects.toThrow(/не из демо/);
-    expect(await n(db, candidates)).toBe(0);
-    expect(lines.join('\n')).not.toMatch(/correct horse|scrypt/);
-  });
-
-  it('does not make an account where a demo load broke off', async () => {
-    const db = createDb(':memory:');
-    await prepare(db, {}, log);
-    await db.insert(settings).values({ key: 'demoSeed', value: 'started' });
-    await db.insert(candidates).values({ firstName: 'A', lastName: 'B', country: 'NP' });
-    await expect(prepare(db, { HR_SEED_LOGIN: 'ruslan', HR_SEED_PASSWORD: 'correct horse' }, log)).rejects.toThrow(/оборвалась/);
-    expect(await n(db, users)).toBe(0);
-  });
-
-  it('stops before the database when the file storage does not work', async () => {
-    const db = createDb(':memory:');
-    // A file where the upload folder should be: nothing can be written.
-    await writeFile(path.join(dir, 'uploads'), 'not a folder');
-    await expect(prepare(db, { HR_DEMO_SEED: '1', HR_SEED_PASSWORD: 'correct horse' }, log)).rejects.toThrow(/хранилище файлов не работает/);
+    // On Vercel the file storage is required, with or without an account.
+    const vercel = { VERCEL: '1', VERCEL_ENV: 'production' };
+    await expect(prepare(db, { ...vercel, HR_SEED_LOGIN: 'ruslan', HR_SEED_PASSWORD: 'correct horse' }, log)).rejects.toThrow(/Blob/);
+    await expect(prepare(db, vercel, log)).rejects.toThrow(/Blob/);
+    await expect(prepare(db, { ...vercel, BLOB_STORE_ID: 'store_x', HR_STORAGE: 'disk' }, log)).rejects.toThrow(/Blob/);
     await expect(n(db, users)).rejects.toThrow();
   });
 
-  it('refuses a database where a demo load broke off, instead of publishing half the data', async () => {
-    const db = createDb(':memory:');
-    const env = { HR_DEMO_SEED: '1', HR_SEED_PASSWORD: 'correct horse' };
-    await prepare(db, env, log);
-    expect(await demoSeedState(db)).toBe('done');
-    // What a load that stopped half-way leaves behind.
-    await db.update(settings).set({ value: 'started' }).where(eq(settings.key, 'demoSeed'));
-    await expect(prepare(db, env, log)).rejects.toThrow(/оборвалась/);
-    await expect(prepare(db, {}, log)).rejects.toThrow(/оборвалась/);
+});
+
+describe('probeStorage', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), 'hr-probe-'));
+    process.env.HR_UPLOAD_DIR = path.join(dir, 'uploads');
+  });
+
+  afterEach(async () => {
+    delete process.env.HR_UPLOAD_DIR;
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('leaves nothing behind in a working storage', async () => {
+    await probeStorage();
+    const probes = (await readdir(path.join(dir, 'uploads', '1'))).filter((f) => f.endsWith('.probe'));
+    expect(probes).toEqual([]);
+  });
+
+  it('fails with a DeployError when nothing can be written', async () => {
+    // A file where the upload folder should be.
+    await writeFile(path.join(dir, 'uploads'), 'not a folder');
+    await expect(probeStorage()).rejects.toThrow(DeployError);
+    await expect(probeStorage()).rejects.toThrow(/хранилище файлов не работает/);
   });
 });
 

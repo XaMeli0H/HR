@@ -14,7 +14,7 @@ export async function stageCounts(db: Db): Promise<Record<Stage, number>> {
   const rows = await db
     .select({ stage: candidates.stage, count: sql<number>`count(*)` })
     .from(candidates)
-    .where(eq(candidates.status, 'active'))
+    .where(and(eq(candidates.roomId, db.roomId), eq(candidates.status, 'active')))
     .groupBy(candidates.stage);
   const counts = Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>;
   for (const row of rows) counts[row.stage] = Number(row.count);
@@ -90,7 +90,13 @@ export async function attentionList(
       .from(candidates)
       .leftJoin(lastChange, eq(lastChange.candidateId, candidates.id))
       .leftJoin(users, eq(users.id, candidates.responsibleUserId))
-      .where(and(eq(candidates.status, 'active'), ne(candidates.stage, STAGES[STAGES.length - 1]))),
+      .where(
+        and(
+          eq(candidates.roomId, db.roomId),
+          eq(candidates.status, 'active'),
+          ne(candidates.stage, STAGES[STAGES.length - 1]),
+        ),
+      ),
     opts.reminders ?? listReminders(db, { today: opts.today, horizonDays: null }),
   ]);
 

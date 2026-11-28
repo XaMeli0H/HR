@@ -1,13 +1,14 @@
 import { History } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { Card, EmptyState } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { loadCandidate } from '@/features/candidates/load';
 import { listStageHistory } from '@/features/candidates/service';
 import { requireUser } from '@/lib/auth';
 import { formatDateTime } from '@/lib/dates';
 
 export default async function CandidateHistoryPage({ params }: PageProps<'/candidates/[id]/history'>) {
+  const db = await roomDb();
   await requireUser();
   const candidate = await loadCandidate((await params).id);
   const [t, history] = await Promise.all([getTranslations(), listStageHistory(db, candidate.id)]);

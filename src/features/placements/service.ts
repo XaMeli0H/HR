@@ -66,12 +66,12 @@ function checkTerms(
 }
 
 /** Refuses when the vacancy's employer is archived: nobody may start or resume work there. */
-async function assertEmployerNotArchived(tx: Pick<Db, 'select'>, vacancyId: number): Promise<void> {
+async function assertEmployerNotArchived(tx: Pick<Db, 'select'>, roomId: number, vacancyId: number): Promise<void> {
   const [row] = await tx
     .select({ archivedAt: employers.archivedAt })
     .from(vacancies)
-    .innerJoin(employers, eq(employers.id, vacancies.employerId))
-    .where(eq(vacancies.id, vacancyId));
+    .innerJoin(employers, and(eq(employers.id, vacancies.employerId), eq(employers.roomId, roomId)))
+    .where(and(eq(vacancies.id, vacancyId), eq(vacancies.roomId, roomId)));
   if (row && row.archivedAt !== null) throw new AppError('placements.errors.employerArchived', 'vacancyId');
 }
 
@@ -84,17 +84,21 @@ function textOrNull(value: string | null | undefined): string | null {
  * already has an agreed or working placement.
  */
 export async function createPlacement(db: Db, input: PlacementInput): Promise<Placement> {
+  const roomId = db.roomId;
   return db.transaction(async (tx) => {
     const [candidate] = await tx
       .select({ status: candidates.status, stage: candidates.stage })
       .from(candidates)
-      .where(eq(candidates.id, input.candidateId));
+      .where(and(eq(candidates.id, input.candidateId), eq(candidates.roomId, roomId)));
     if (!candidate) throw new AppError('candidates.errors.notFound');
     if (candidate.status !== 'active') throw new AppError('placements.errors.candidateNotActive');
 
-    const [vacancy] = await tx.select().from(vacancies).where(eq(vacancies.id, input.vacancyId));
+    const [vacancy] = await tx
+      .select()
+      .from(vacancies)
+      .where(and(eq(vacancies.id, input.vacancyId), eq(vacancies.roomId, roomId)));
     if (!vacancy) throw new AppError('placements.errors.vacancyNotFound', 'vacancyId');
-    await assertEmployerNotArchived(tx, vacancy.id);
+    await assertEmployerNotArchived(tx, roomId, vacancy.id);
     if (vacancy.status !== 'open') throw new AppError('placements.errors.vacancyClosed', 'vacancyId');
 
     const fromVacancy = input.salaryMinor == null;
@@ -107,13 +111,20 @@ export async function createPlacement(db: Db, input: PlacementInput): Promise<Pl
     const [active] = await tx
       .select({ id: placements.id })
       .from(placements)
-      .where(and(eq(placements.candidateId, input.candidateId), inArray(placements.status, ACTIVE_PLACEMENT_STATUSES)))
+      .where(
+        and(
+          eq(placements.roomId, roomId),
+          eq(placements.candidateId, input.candidateId),
+          inArray(placements.status, ACTIVE_PLACEMENT_STATUSES),
+        ),
+      )
       .limit(1);
     if (active) throw new AppError('placements.errors.alreadyActive');
 
     const [placement] = await tx
       .insert(placements)
       .values({
+        roomId,
         candidateId: input.candidateId,
         vacancyId: input.vacancyId,
         ...terms,
@@ -144,8 +155,9 @@ function assertActive(placement: Placement | undefined): Placement {
  * candidate already at work, an agreed placement becomes working.
  */
 export async function updatePlacement(db: Db, id: number, input: PlacementTerms): Promise<Placement> {
+  const roomId = db.roomId;
   return db.transaction(async (tx) => {
-    const current = assertActive((await tx.select().from(placements).where(eq(placements.id, id)))[0]);
+    const current = assertActive((await tx.select().from(placements).where(and(eq(placements.id, id), eq(placements.roomId, roomId))))[0]);
     const terms = checkTerms(input.salaryMinor, input.commissionBps, input.commissionMonths);
     const startDate = input.startDate || null;
     if (current.status === 'working' && !startDate) {
@@ -155,17 +167,25 @@ export async function updatePlacement(db: Db, id: number, input: PlacementTerms)
     const accruals = await tx
       .select({ id: commissionAccruals.id, period: commissionAccruals.period, status: commissionAccruals.status })
       .from(commissionAccruals)
-      .where(eq(commissionAccruals.placementId, id));
+      .where(and(eq(commissionAccruals.placementId, id), eq(commissionAccruals.roomId, roomId)));
     const outside = accruals.filter((a) => !isAccrualPeriod(a.period, startDate, current.endDate, terms.commissionMonths));
     if (outside.some((a) => a.status === 'received')) throw new AppError('placements.errors.receivedOutOfRange');
     if (outside.length > 0) {
-      await tx.delete(commissionAccruals).where(inArray(commissionAccruals.id, outside.map((a) => a.id)));
+      await tx.delete(commissionAccruals).where(
+        and(
+          eq(commissionAccruals.roomId, roomId),
+          inArray(
+            commissionAccruals.id,
+            outside.map((a) => a.id),
+          ),
+        ),
+      );
     }
 
     const [candidate] = await tx
       .select({ stage: candidates.stage })
       .from(candidates)
-      .where(eq(candidates.id, current.candidateId));
+      .where(and(eq(candidates.id, current.candidateId), eq(candidates.roomId, roomId)));
     const [placement] = await tx
       .update(placements)
       .set({
@@ -176,7 +196,7 @@ export async function updatePlacement(db: Db, id: number, input: PlacementTerms)
         status: statusFor(current.status, startDate, candidate.stage),
         notes: textOrNull(input.notes),
       })
-      .where(eq(placements.id, id))
+      .where(and(eq(placements.id, id), eq(placements.roomId, roomId)))
       .returning();
     return placement;
   });
@@ -188,21 +208,33 @@ export async function updatePlacement(db: Db, id: number, input: PlacementTerms)
  * was received. The candidate's stage is not changed here.
  */
 export async function revertStart(db: Db, id: number): Promise<Placement> {
+  const roomId = db.roomId;
   return db.transaction(async (tx) => {
-    const [current] = await tx.select().from(placements).where(eq(placements.id, id));
+    const [current] = await tx
+      .select()
+      .from(placements)
+      .where(and(eq(placements.id, id), eq(placements.roomId, roomId)));
     if (!current) notFound();
     if (current.status !== 'working') throw new AppError('placements.errors.notWorking');
     const [received] = await tx
       .select({ id: commissionAccruals.id })
       .from(commissionAccruals)
-      .where(and(eq(commissionAccruals.placementId, id), eq(commissionAccruals.status, 'received')))
+      .where(
+        and(
+          eq(commissionAccruals.placementId, id),
+          eq(commissionAccruals.roomId, roomId),
+          eq(commissionAccruals.status, 'received'),
+        ),
+      )
       .limit(1);
     if (received) throw new AppError('placements.errors.hasReceived');
-    await tx.delete(commissionAccruals).where(eq(commissionAccruals.placementId, id));
+    await tx
+      .delete(commissionAccruals)
+      .where(and(eq(commissionAccruals.placementId, id), eq(commissionAccruals.roomId, roomId)));
     const [placement] = await tx
       .update(placements)
       .set({ status: 'agreed', startDate: null })
-      .where(eq(placements.id, id))
+      .where(and(eq(placements.id, id), eq(placements.roomId, roomId)))
       .returning();
     return placement;
   });
@@ -213,15 +245,20 @@ export async function revertStart(db: Db, id: number): Promise<Placement> {
  * month are removed while not yet received; a received one there is refused.
  */
 export async function endPlacement(db: Db, id: number, endDate: string): Promise<Placement> {
+  const roomId = db.roomId;
   return db.transaction(async (tx) => {
-    const current = assertActive((await tx.select().from(placements).where(eq(placements.id, id)))[0]);
+    const current = assertActive((await tx.select().from(placements).where(and(eq(placements.id, id), eq(placements.roomId, roomId))))[0]);
     // Only someone who actually worked can stop working; an agreement (even with a
     // planned start date) is cancelled instead, or it would accrue start..end.
     if (current.status !== 'working' || !current.startDate) throw new AppError('placements.errors.notStarted');
     if (!isPlacementDateInRange(endDate)) throw new AppError('placements.errors.endDateOutOfRange', 'endDate');
     if (endDate < current.startDate) throw new AppError('placements.errors.endBeforeStart', 'endDate');
 
-    const afterEnd = and(eq(commissionAccruals.placementId, id), gt(commissionAccruals.period, monthOf(endDate)));
+    const afterEnd = and(
+      eq(commissionAccruals.placementId, id),
+      eq(commissionAccruals.roomId, roomId),
+      gt(commissionAccruals.period, monthOf(endDate)),
+    );
     const [received] = await tx
       .select({ id: commissionAccruals.id })
       .from(commissionAccruals)
@@ -233,7 +270,7 @@ export async function endPlacement(db: Db, id: number, endDate: string): Promise
     const [placement] = await tx
       .update(placements)
       .set({ status: 'ended', endDate })
-      .where(eq(placements.id, id))
+      .where(and(eq(placements.id, id), eq(placements.roomId, roomId)))
       .returning();
     return placement;
   });
@@ -246,29 +283,37 @@ export async function endPlacement(db: Db, id: number, endDate: string): Promise
  * placement, or is no longer active.
  */
 export async function reopenPlacement(db: Db, id: number): Promise<Placement> {
+  const roomId = db.roomId;
   return db.transaction(async (tx) => {
-    const [current] = await tx.select().from(placements).where(eq(placements.id, id));
+    const [current] = await tx
+      .select()
+      .from(placements)
+      .where(and(eq(placements.id, id), eq(placements.roomId, roomId)));
     if (!current) notFound();
     if (current.status !== 'ended') throw new AppError('placements.errors.notEnded');
     const [candidate] = await tx
       .select({ status: candidates.status })
       .from(candidates)
-      .where(eq(candidates.id, current.candidateId));
+      .where(and(eq(candidates.id, current.candidateId), eq(candidates.roomId, roomId)));
     if (candidate.status !== 'active') throw new AppError('placements.errors.candidateNotActive');
     // archiveEmployer refuses while someone works there; resuming work must not get around that.
-    await assertEmployerNotArchived(tx, current.vacancyId);
+    await assertEmployerNotArchived(tx, roomId, current.vacancyId);
     const [other] = await tx
       .select({ id: placements.id })
       .from(placements)
       .where(
-        and(eq(placements.candidateId, current.candidateId), inArray(placements.status, ACTIVE_PLACEMENT_STATUSES)),
+        and(
+          eq(placements.roomId, roomId),
+          eq(placements.candidateId, current.candidateId),
+          inArray(placements.status, ACTIVE_PLACEMENT_STATUSES),
+        ),
       )
       .limit(1);
     if (other) throw new AppError('placements.errors.alreadyActive');
     const [placement] = await tx
       .update(placements)
       .set({ status: 'working', endDate: null })
-      .where(eq(placements.id, id))
+      .where(and(eq(placements.id, id), eq(placements.roomId, roomId)))
       .returning();
     return placement;
   });
@@ -276,20 +321,24 @@ export async function reopenPlacement(db: Db, id: number): Promise<Placement> {
 
 /** Cancels an agreed placement that has no accruals (the person did not come). */
 export async function cancelPlacement(db: Db, id: number): Promise<Placement> {
+  const roomId = db.roomId;
   return db.transaction(async (tx) => {
-    const [current] = await tx.select().from(placements).where(eq(placements.id, id));
+    const [current] = await tx
+      .select()
+      .from(placements)
+      .where(and(eq(placements.id, id), eq(placements.roomId, roomId)));
     if (!current) notFound();
     if (current.status !== 'agreed') throw new AppError('placements.errors.notAgreed');
     const [accrual] = await tx
       .select({ id: commissionAccruals.id })
       .from(commissionAccruals)
-      .where(eq(commissionAccruals.placementId, id))
+      .where(and(eq(commissionAccruals.placementId, id), eq(commissionAccruals.roomId, roomId)))
       .limit(1);
     if (accrual) throw new AppError('placements.errors.hasAccruals');
     const [placement] = await tx
       .update(placements)
       .set({ status: 'cancelled' })
-      .where(eq(placements.id, id))
+      .where(and(eq(placements.id, id), eq(placements.roomId, roomId)))
       .returning();
     return placement;
   });
@@ -299,7 +348,7 @@ export type PlacementFilter = { candidateId?: number; vacancyId?: number; status
 
 /** Newest first, with candidate, vacancy and employer names. */
 export async function listPlacements(db: Db, filter: PlacementFilter = {}): Promise<PlacementListItem[]> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(placements.roomId, db.roomId)];
   if (filter.candidateId) conditions.push(eq(placements.candidateId, filter.candidateId));
   if (filter.vacancyId) conditions.push(eq(placements.vacancyId, filter.vacancyId));
   if (filter.statuses) conditions.push(inArray(placements.status, [...filter.statuses]));
@@ -312,9 +361,9 @@ export async function listPlacements(db: Db, filter: PlacementFilter = {}): Prom
       employerName: employers.name,
     })
     .from(placements)
-    .innerJoin(candidates, eq(candidates.id, placements.candidateId))
-    .innerJoin(vacancies, eq(vacancies.id, placements.vacancyId))
-    .innerJoin(employers, eq(employers.id, vacancies.employerId))
+    .innerJoin(candidates, and(eq(candidates.id, placements.candidateId), eq(candidates.roomId, db.roomId)))
+    .innerJoin(vacancies, and(eq(vacancies.id, placements.vacancyId), eq(vacancies.roomId, db.roomId)))
+    .innerJoin(employers, and(eq(employers.id, vacancies.employerId), eq(employers.roomId, db.roomId)))
     .where(and(...conditions))
     .orderBy(desc(placements.id));
   return rows.map(({ placement, firstName, lastName, vacancyTitle, employerName }) => ({

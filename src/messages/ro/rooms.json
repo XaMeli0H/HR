@@ -1,0 +1,33 @@
+{
+  "title": "Camere",
+  "description": "O cameră este un set separat de date: candidații, angajatorii, banii și angajații ei. Sunteți gazda: creați camerele și puteți intra în oricare.",
+  "list": "Toate camerele",
+  "add": "Creează o cameră",
+  "create": "Creează",
+  "creating": "Se creează…",
+  "name": "Denumire",
+  "withDemo": "Cu date demonstrative",
+  "withDemoHint": "În cameră vor apărea candidați, angajatori, cheltuieli și documente fictive. Încărcarea poate dura până la un minut.",
+  "candidates": "Candidați",
+  "employees": "Angajați",
+  "createdAt": "Creată",
+  "actions": "Acțiuni",
+  "enter": "Intră",
+  "rename": "Redenumește",
+  "renameTitle": "Redenumire: {name}",
+  "loadDemo": "Încarcă demo",
+  "loadDemoConfirm": "Încărcați datele demonstrative în camera „{name}”? Sunt persoane și sume fictive; ulterior pot fi eliminate doar împreună cu camera.",
+  "delete": "Șterge",
+  "deleteConfirm": "Ștergeți camera „{name}” cu tot conținutul: candidați, documente, bani și angajați? Acțiunea nu poate fi anulată.",
+  "demoBadge": "Demo",
+  "demoBroken": "Demo încărcat incomplet",
+  "empty": "Încă nu există camere",
+  "emptyHint": "Creați prima: goală pentru lucru sau cu date demonstrative, pentru a arăta sistemul.",
+  "staffHint": "Angajații se adaugă în interiorul camerei: intrați în ea și deschideți „Setări” → „Angajați”. Un angajat vede doar camera sa.",
+  "myPassword": "Schimbă parola mea",
+  "errors": {
+    "notFound": "Camera nu a fost găsită: poate a fost deja ștearsă",
+    "nameTaken": "Există deja o cameră cu această denumire",
+    "notEmpty": "Datele demonstrative se încarcă doar într-o cameră goală"
+  }
+}

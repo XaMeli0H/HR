@@ -38,14 +38,17 @@ function accrues(status: PlacementStatus): boolean {
  * Returns how many rows were inserted.
  */
 export async function generateAccruals(db: Db, placementId: number, upTo: string): Promise<number> {
-  const [placement] = await db.select().from(placements).where(eq(placements.id, placementId));
+  const [placement] = await db
+    .select()
+    .from(placements)
+    .where(and(eq(placements.id, placementId), eq(placements.roomId, db.roomId)));
   if (!placement) throw new AppError('placements.errors.notFound');
   if (!placement.startDate || !accrues(placement.status)) return 0;
 
   const existing = await db
     .select({ period: commissionAccruals.period })
     .from(commissionAccruals)
-    .where(eq(commissionAccruals.placementId, placementId));
+    .where(and(eq(commissionAccruals.placementId, placementId), eq(commissionAccruals.roomId, db.roomId)));
   const have = new Set(existing.map((row) => row.period));
   const missing = accrualPeriods(placement.startDate, placement.endDate, placement.commissionMonths, upTo).filter(
     (period) => !have.has(period),
@@ -58,6 +61,7 @@ export async function generateAccruals(db: Db, placementId: number, upTo: string
     .insert(commissionAccruals)
     .values(
       missing.map((period) => ({
+        roomId: db.roomId,
         placementId,
         period,
         baseMinor: placement.salaryMinor,
@@ -78,7 +82,13 @@ export async function generateAllAccruals(db: Db, upTo: string): Promise<number>
   const eligible = await db
     .select({ id: placements.id })
     .from(placements)
-    .where(and(isNotNull(placements.startDate), inArray(placements.status, [...ACCRUING_PLACEMENT_STATUSES])))
+    .where(
+      and(
+        eq(placements.roomId, db.roomId),
+        isNotNull(placements.startDate),
+        inArray(placements.status, [...ACCRUING_PLACEMENT_STATUSES]),
+      ),
+    )
     .orderBy(asc(placements.id));
   let total = 0;
   for (const { id } of eligible) total += await generateAccruals(db, id, upTo);
@@ -95,7 +105,10 @@ export async function updateAccrual(db: Db, id: number, input: { baseMinor: numb
     throw new AppError('commission.errors.baseInvalid', 'base');
   }
   if (!isAmountInRange(input.baseMinor)) throw new AppError('common.errors.amountTooLarge', 'base');
-  const [current] = await db.select().from(commissionAccruals).where(eq(commissionAccruals.id, id));
+  const [current] = await db
+    .select()
+    .from(commissionAccruals)
+    .where(and(eq(commissionAccruals.id, id), eq(commissionAccruals.roomId, db.roomId)));
   if (!current) notFound();
   if (current.status !== 'accrued') throw new AppError('commission.errors.alreadyReceived');
   const amountMinor = percentOf(input.baseMinor, current.commissionBps);
@@ -103,7 +116,9 @@ export async function updateAccrual(db: Db, id: number, input: { baseMinor: numb
   const [row] = await db
     .update(commissionAccruals)
     .set({ baseMinor: input.baseMinor, amountMinor, baseAmountMinor })
-    .where(and(eq(commissionAccruals.id, id), eq(commissionAccruals.status, 'accrued')))
+    .where(
+      and(eq(commissionAccruals.id, id), eq(commissionAccruals.roomId, db.roomId), eq(commissionAccruals.status, 'accrued')),
+    )
     .returning();
   return row ?? notFound();
 }
@@ -113,10 +128,13 @@ async function setReceived(db: Db, id: number, from: AccrualStatus, receivedAt: 
   const [row] = await db
     .update(commissionAccruals)
     .set({ status: receivedAt ? 'received' : 'accrued', receivedAt })
-    .where(and(eq(commissionAccruals.id, id), eq(commissionAccruals.status, from)))
+    .where(and(eq(commissionAccruals.id, id), eq(commissionAccruals.roomId, db.roomId), eq(commissionAccruals.status, from)))
     .returning();
   if (row) return row;
-  const [exists] = await db.select({ id: commissionAccruals.id }).from(commissionAccruals).where(eq(commissionAccruals.id, id));
+  const [exists] = await db
+    .select({ id: commissionAccruals.id })
+    .from(commissionAccruals)
+    .where(and(eq(commissionAccruals.id, id), eq(commissionAccruals.roomId, db.roomId)));
   if (!exists) notFound();
   throw new AppError(from === 'accrued' ? 'commission.errors.alreadyReceived' : 'commission.errors.notReceived');
 }
@@ -135,7 +153,7 @@ export type AccrualFilter = { placementId?: number; period?: string; status?: Ac
 
 /** By month, then by candidate name. */
 export async function listAccruals(db: Db, filter: AccrualFilter = {}): Promise<AccrualListItem[]> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(commissionAccruals.roomId, db.roomId)];
   if (filter.placementId) conditions.push(eq(commissionAccruals.placementId, filter.placementId));
   if (filter.period) conditions.push(eq(commissionAccruals.period, filter.period));
   if (filter.status) conditions.push(eq(commissionAccruals.status, filter.status));
@@ -149,10 +167,10 @@ export async function listAccruals(db: Db, filter: AccrualFilter = {}): Promise<
       employerName: employers.name,
     })
     .from(commissionAccruals)
-    .innerJoin(placements, eq(placements.id, commissionAccruals.placementId))
-    .innerJoin(candidates, eq(candidates.id, placements.candidateId))
-    .innerJoin(vacancies, eq(vacancies.id, placements.vacancyId))
-    .innerJoin(employers, eq(employers.id, vacancies.employerId))
+    .innerJoin(placements, and(eq(placements.id, commissionAccruals.placementId), eq(placements.roomId, db.roomId)))
+    .innerJoin(candidates, and(eq(candidates.id, placements.candidateId), eq(candidates.roomId, db.roomId)))
+    .innerJoin(vacancies, and(eq(vacancies.id, placements.vacancyId), eq(vacancies.roomId, db.roomId)))
+    .innerJoin(employers, and(eq(employers.id, vacancies.employerId), eq(employers.roomId, db.roomId)))
     .where(and(...conditions))
     .orderBy(
       asc(commissionAccruals.period),
@@ -176,8 +194,14 @@ export async function commissionTotals(
     db
       .select({ total: sum(commissionAccruals.baseAmountMinor) })
       .from(commissionAccruals)
-      .innerJoin(placements, eq(placements.id, commissionAccruals.placementId))
-      .where(and(eq(placements.candidateId, candidateId), status ? eq(commissionAccruals.status, status) : undefined));
+      .innerJoin(placements, and(eq(placements.id, commissionAccruals.placementId), eq(placements.roomId, db.roomId)))
+      .where(
+        and(
+          eq(commissionAccruals.roomId, db.roomId),
+          eq(placements.candidateId, candidateId),
+          status ? eq(commissionAccruals.status, status) : undefined,
+        ),
+      );
   const [[accrued], [received]] = await Promise.all([total(), total('received')]);
   return { accruedBaseMinor: Number(accrued?.total ?? 0), receivedBaseMinor: Number(received?.total ?? 0) };
 }

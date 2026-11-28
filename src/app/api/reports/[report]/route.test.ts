@@ -1,16 +1,17 @@
 import { createTranslator } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Db } from '@/db';
+import type { BaseDb, Db } from '@/db';
+import type { SessionUser } from '@/lib/auth';
 import { archiveEmployer, createEmployer } from '@/features/employers/service';
 import { createCandidate, listCandidates, setStatus } from '@/features/candidates/service';
 import { addExpense } from '@/features/expenses/service';
 import { createUser } from '@/features/settings/service';
 import { loadMessages } from '@/i18n/messages';
 import { today } from '@/lib/dates';
-import { createTestDb } from '@/test/db';
+import { addTestRoom, createBaseTestDb } from '@/test/db';
 
 // Only the session and the request locale are mocked; the app database is a fresh in-memory one.
-const currentUser = vi.hoisted(() => ({ value: null as null | { id: number; login: string; name: string } }));
+const currentUser = vi.hoisted(() => ({ value: null as SessionUser | null }));
 vi.mock(import('@/lib/auth'), async (importOriginal) => ({
   ...(await importOriginal()),
   getCurrentUser: async () => currentUser.value,
@@ -22,18 +23,22 @@ vi.mock('next-intl/server', async () => ({
 
 const { GET } = await import('./route');
 
-const appDb = globalThis as unknown as { hrDb?: Db };
+const appDb = globalThis as unknown as { hrDb?: BaseDb };
+let base: BaseDb;
 let db: Db;
+let boss: SessionUser;
 
 beforeEach(async () => {
-  db = await createTestDb();
-  appDb.hrDb = db;
+  base = await createBaseTestDb();
+  appDb.hrDb = base;
+  db = await addTestRoom(base, 'Room A');
   const user = await createUser(db, { login: 'boss', name: 'Boss', password: 'password1' });
+  boss = { ...user, isHost: false, roomId: db.roomId, roomName: 'Room A' };
   const spender = await createCandidate(db, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN' }, user.id);
   const formula = await createCandidate(db, { firstName: '=Evil', lastName: 'Name', country: 'IN' }, user.id);
   await addExpense(db, { candidateId: spender.id, category: 'flight', date: '2026-03-10', amountMinor: 1_175_500, currency: 'MDL' }, user.id);
   await addExpense(db, { candidateId: formula.id, category: 'visa', date: '2026-05-10', amountMinor: 885_500, currency: 'MDL' }, user.id);
-  currentUser.value = user;
+  currentUser.value = boss;
 });
 
 afterEach(() => {
@@ -51,6 +56,22 @@ describe('GET /api/reports/[report]', () => {
   it('answers 401 without a session', async () => {
     currentUser.value = null;
     expect((await get('payback')).status).toBe(401);
+  });
+
+  it('answers 401 for a host who has not entered a room', async () => {
+    currentUser.value = { id: 99, login: 'host', name: 'Host', isHost: true, roomId: null, roomName: null };
+    expect((await get('payback')).status).toBe(401);
+  });
+
+  it('reports only the data of the room of the user, never another room', async () => {
+    const other = await addTestRoom(base, 'Room B');
+    const spy = await createUser(other, { login: 'spy', name: 'Spy', password: 'password1' });
+    currentUser.value = { ...spy, isHost: false, roomId: other.roomId, roomName: 'Room B' };
+    const body = await textOf(await get('payback'));
+    expect(body).not.toContain('Ravi Kumar');
+    expect(body).not.toContain('Evil');
+    expect(body.endsWith('\r\nИтого;"0,00";"0,00";"0,00";"0,00";"0,00"\r\n')).toBe(true);
+    expect(await textOf(await get('expenses'))).not.toContain('Перелёт');
   });
 
   it('answers 404 for an unknown report', async () => {

@@ -12,7 +12,7 @@ import type { Reminder } from '@/features/deadlines/reminders';
 import { buildTracker } from '@/features/candidates/tracker';
 import { createDeadline } from '@/features/deadlines/service';
 import { candidates as candidatesTable, documents, stageHistory } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { attentionList, commissionForPeriod, expensesForMonth, stageCounts } from './service';
 
 let db: Db;
@@ -101,7 +101,7 @@ describe('attentionList', () => {
   const run = (limit = 10) => attentionList(db, { now: NOW, today: TODAY, limit });
   /** Pins the moment the candidate entered the current stage. */
   const since = (id: number, daysAgo: number) =>
-    db.update(stageHistory).set({ at: NOW - daysAgo * DAY }).where(eq(stageHistory.candidateId, id));
+    db.update(stageHistory).set({ at: NOW - daysAgo * DAY }).where(and(eq(stageHistory.roomId, db.roomId), eq(stageHistory.candidateId, id)));
 
   it('lists active candidates not on the last stage, longest on the stage first, ties by id', async () => {
     const a = await person('A');
@@ -126,7 +126,7 @@ describe('attentionList', () => {
     const a = await person('A');
     const done = await person('Done');
     const rejected = await person('Rejected');
-    await db.update(candidatesTable).set({ stage: 'commission' }).where(eq(candidatesTable.id, done.id));
+    await db.update(candidatesTable).set({ stage: 'commission' }).where(and(eq(candidatesTable.roomId, db.roomId), eq(candidatesTable.id, done.id)));
     await setStatus(db, rejected.id, 'rejected');
     expect((await run()).map((r) => r.candidateId)).toEqual([a.id]);
   });
@@ -146,12 +146,13 @@ describe('attentionList', () => {
     const c = await person('C');
     await createDeadline(db, { candidateId: a.id, title: 'Later', dueDate: '2026-07-30' });
     await db.insert(documents).values({
+      roomId: db.roomId,
       candidateId: a.id, type: 'visa', title: 'Visa', fileName: 'v.pdf', storedPath: 'x/v.pdf', mimeType: 'application/pdf',
       sizeBytes: 1, expiresAt: '2026-07-05', uploadedByUserId: userId,
     });
     await createDeadline(db, { candidateId: b.id, title: 'Long ago', dueDate: '2026-01-10' });
     await createDeadline(db, { candidateId: b.id, title: 'Next', dueDate: '2026-09-01' });
-    await db.update(candidatesTable).set({ responsibleUserId: userId }).where(eq(candidatesTable.id, c.id));
+    await db.update(candidatesTable).set({ responsibleUserId: userId }).where(and(eq(candidatesTable.roomId, db.roomId), eq(candidatesTable.id, c.id)));
     await since(a.id, 5);
     await since(b.id, 4);
     await since(c.id, 3);
@@ -181,10 +182,10 @@ describe('attentionList', () => {
     const a = await person('A');
     await changeStage(db, { candidateId: a.id, toStage: 'selection' }, userId);
     // The first entry (into search) is older than the move; only the move defines the days.
-    const [first, move] = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, a.id)).orderBy(stageHistory.id);
-    await db.update(stageHistory).set({ at: NOW - 40 * DAY }).where(eq(stageHistory.id, first.id));
-    await db.update(stageHistory).set({ at: NOW - 17 * DAY - 3 * 3_600_000 }).where(eq(stageHistory.id, move.id));
-    const history = await db.select().from(stageHistory).where(eq(stageHistory.candidateId, a.id));
+    const [first, move] = await db.select().from(stageHistory).where(and(eq(stageHistory.roomId, db.roomId), eq(stageHistory.candidateId, a.id))).orderBy(stageHistory.id);
+    await db.update(stageHistory).set({ at: NOW - 40 * DAY }).where(and(eq(stageHistory.roomId, db.roomId), eq(stageHistory.id, first.id)));
+    await db.update(stageHistory).set({ at: NOW - 17 * DAY - 3 * 3_600_000 }).where(and(eq(stageHistory.roomId, db.roomId), eq(stageHistory.id, move.id)));
+    const history = await db.select().from(stageHistory).where(and(eq(stageHistory.roomId, db.roomId), eq(stageHistory.candidateId, a.id)));
     const [row] = await run();
     expect(row.daysOnStage).toBe(buildTracker('selection', history, NOW).daysOnCurrent);
     expect(row.daysOnStage).toBe(17);

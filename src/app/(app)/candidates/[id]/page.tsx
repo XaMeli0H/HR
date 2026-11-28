@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Card } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { countryName } from '@/features/candidates/countries';
 import { loadCandidate } from '@/features/candidates/load';
 import { listUsers } from '@/features/settings/service';
@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/auth';
 import { formatDate, formatDay } from '@/lib/dates';
 
 export default async function CandidateOverviewPage({ params }: PageProps<'/candidates/[id]'>) {
+  const db = await roomDb();
   await requireUser();
   const [candidate, t, locale, users] = await Promise.all([
     loadCandidate((await params).id),

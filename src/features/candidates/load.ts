@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { getCandidate, type Candidate } from './service';
 
 /**
@@ -8,6 +8,7 @@ import { getCandidate, type Candidate } from './service';
  * request so the layout and the tab page share one query; 404 when missing.
  */
 export const loadCandidate = cache(async (rawId: string): Promise<Candidate> => {
+  const db = await roomDb();
   const id = Number(rawId);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
   return (await getCandidate(db, id)) ?? notFound();

@@ -1,22 +1,21 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
-import { db } from '@/db';
 import { countOverdue } from '@/features/deadlines/reminders';
-import { RoomBadge } from '@/components/shell/RoomBadge';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { Topbar } from '@/components/shell/Topbar';
-import { requireUser } from '@/lib/auth';
+import { currentRoom } from '@/lib/room';
 import { today } from '@/lib/dates';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const user = await requireUser();
+  const { user, room, db } = await currentRoom();
   const [t, overdueCount] = await Promise.all([getTranslations('common'), countOverdue(db, today())]);
   return (
     <div className="flex min-h-dvh w-full max-w-full min-w-0 flex-col md:flex-row">
       <aside className="bg-surface w-full max-w-full min-w-0 border-b p-3 md:sticky md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-r md:border-b-0">
-        <p className="text-accent mb-3 flex flex-wrap items-center gap-2 px-2.5 font-semibold">
-          {t('appName')}
-          <RoomBadge />
+        <p className="text-accent px-2.5 font-semibold">{t('appName')}</p>
+        {/* Which room this is: every page below shows only its data. */}
+        <p className="text-muted mb-3 truncate px-2.5 text-xs" title={room.name}>
+          {room.name}
         </p>
         <Sidebar overdueCount={overdueCount} />
       </aside>

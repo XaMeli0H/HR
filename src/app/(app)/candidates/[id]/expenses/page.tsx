@@ -1,7 +1,7 @@
 import { Wallet } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Card, EmptyState, Table, Td, Th } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { loadCandidate } from '@/features/candidates/load';
 import { DeleteRecordButton } from '@/features/expenses/DeleteRecordButton';
 import { ExpenseFormButton } from '@/features/expenses/ExpenseFormButton';
@@ -14,6 +14,7 @@ import { formatDate, today } from '@/lib/dates';
 import { formatMoney, type Currency } from '@/lib/money';
 
 export default async function CandidateExpensesPage({ params }: PageProps<'/candidates/[id]/expenses'>) {
+  const db = await roomDb();
   await requireUser();
   const candidate = await loadCandidate((await params).id);
   const [t, locale, baseCurrency, expenses, reimbursements, totals] = await Promise.all([

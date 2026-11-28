@@ -1,14 +1,15 @@
-import { db } from '@/db';
 import { getDocument } from '@/features/documents/service';
-import { getCurrentUser } from '@/lib/auth';
+import { sessionRoom } from '@/lib/room';
 import { storage } from '@/lib/storage';
 
 /**
- * Serves a stored document to a signed-in user. Not under the `(app)` layout
+ * Serves a stored document of the current room to a signed-in user. Not under the `(app)` layout
  * and excluded from the proxy, so it checks the session itself.
  */
 export async function GET(_request: Request, { params }: RouteContext<'/api/files/[id]'>) {
-  if (!(await getCurrentUser())) return new Response('Unauthorized', { status: 401 });
+  const session = await sessionRoom();
+  if (!session) return new Response('Unauthorized', { status: 401 });
+  const { db } = session;
 
   const raw = (await params).id;
   const id = /^\d{1,15}$/.test(raw) ? Number(raw) : 0;

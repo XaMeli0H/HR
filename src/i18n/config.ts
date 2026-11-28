@@ -20,6 +20,7 @@ export const NAMESPACES = [
   'commission',
   'reports',
   'dashboard',
+  'rooms',
 ] as const;
 
 export function toLocale(value: string | undefined): Locale {

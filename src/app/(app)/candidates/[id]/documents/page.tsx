@@ -1,7 +1,7 @@
 import { FileText } from 'lucide-react';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { Badge, Card, EmptyState, Table, Td, Th } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { loadCandidate } from '@/features/candidates/load';
 import { DeleteDocumentButton } from '@/features/documents/DeleteDocumentButton';
 import { DocumentFormButton } from '@/features/documents/DocumentFormButton';
@@ -13,6 +13,7 @@ import { formatDate, today } from '@/lib/dates';
 const STATUS_TONES = { ok: 'success', expiring: 'warning', expired: 'danger' } as const;
 
 export default async function CandidateDocumentsPage({ params }: PageProps<'/candidates/[id]/documents'>) {
+  const db = await roomDb();
   await requireUser();
   const candidate = await loadCandidate((await params).id);
   const [t, format, documents] = await Promise.all([

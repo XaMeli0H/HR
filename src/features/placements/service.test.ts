@@ -7,7 +7,7 @@ import { createVacancy, getVacancy } from '@/features/vacancies/service';
 import { addMonths, monthOf, today } from '@/lib/dates';
 import { createTestDb } from '@/test/db';
 import { commissionAccruals, vacancies } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
 import { createPlacementSchema } from './schema';
 import {
@@ -377,6 +377,7 @@ describe('cancelPlacement with accruals', () => {
     // Agreed placements no longer accrue; such rows exist only in data created before that rule.
     const p = await link(ravi, { startDate: '2026-11-10' });
     await db.insert(commissionAccruals).values({
+      roomId: db.roomId,
       placementId: p.id,
       period: '2026-11',
       baseMinor: 1_200_000,
@@ -432,7 +433,7 @@ describe('placements under an archived employer', () => {
     const employerId = await employerOf(vacancyId);
     await archiveEmployer(db, employerId);
     // Not reachable through the services (archiving closes it, reopening is refused); forced to prove the guard.
-    await db.update(vacancies).set({ status: 'open' }).where(eq(vacancies.id, vacancyId));
+    await db.update(vacancies).set({ status: 'open' }).where(and(eq(vacancies.id, vacancyId), eq(vacancies.roomId, db.roomId)));
     await expect(link(ravi)).rejects.toMatchObject({ key: 'placements.errors.employerArchived' });
   });
 

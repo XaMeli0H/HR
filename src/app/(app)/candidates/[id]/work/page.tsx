@@ -1,7 +1,7 @@
 import { Briefcase } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { Card, EmptyState } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { loadCandidate } from '@/features/candidates/load';
 import { AccrualTable } from '@/features/commission/AccrualTable';
 import { CommissionSummary } from '@/features/commission/CommissionSummary';
@@ -17,6 +17,7 @@ import { requireUser } from '@/lib/auth';
 import { today } from '@/lib/dates';
 
 export default async function CandidateWorkPage({ params }: PageProps<'/candidates/[id]/work'>) {
+  const db = await roomDb();
   await requireUser();
   const candidate = await loadCandidate((await params).id);
   const [t, baseCurrency, placements, totals] = await Promise.all([

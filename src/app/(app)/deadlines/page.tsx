@@ -2,7 +2,7 @@ import { CalendarClock } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { listCandidateOptions } from '@/features/candidates/service';
 import { DeadlineFilters } from '@/features/deadlines/DeadlineFilters';
 import { DeadlineFormButton } from '@/features/deadlines/DeadlineFormButton';
@@ -21,6 +21,7 @@ export async function generateMetadata() {
 }
 
 export default async function DeadlinesPage({ searchParams }: PageProps<'/deadlines'>) {
+  const db = await roomDb();
   await requireUser();
   const { horizon, source } = deadlineFilterSchema.parse(await searchParams);
   const todayDate = today();

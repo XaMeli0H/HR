@@ -1,9 +1,8 @@
-import { db } from '@/db';
 import { FILE_TOO_LARGE_ERROR, MAX_UPLOAD_BYTES } from '@/features/documents/files';
 import { uploadDocumentSchema } from '@/features/documents/schema';
 import { addDocument } from '@/features/documents/service';
 import { AppError, failure, parseInput, type ActionResult } from '@/lib/action';
-import { getCurrentUser } from '@/lib/auth';
+import { sessionRoom } from '@/lib/room';
 
 /** Room for multipart boundaries, part headers and the other form fields. */
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
@@ -37,8 +36,9 @@ function isCrossSite(request: Request): boolean {
  * shows errors like any other.
  */
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) return reply({ ok: false, error: 'common.errors.unauthorized' }, 401);
+  const session = await sessionRoom();
+  if (!session) return reply({ ok: false, error: 'common.errors.unauthorized' }, 401);
+  const { user, db } = session;
   if (isCrossSite(request)) return reply({ ok: false, error: 'common.errors.unauthorized' }, 403);
 
   const length = Number(request.headers.get('content-length'));

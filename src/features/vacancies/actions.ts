@@ -2,7 +2,6 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { db } from '@/db';
 import { authedAction } from '@/lib/action';
 import { createVacancySchema, idSchema, updateVacancySchema } from './schema';
 import { createVacancy, deleteVacancy, updateVacancy, type VacancyInput } from './service';
@@ -22,13 +21,13 @@ function toInput({ salary, commission, ...rest }: FormFields): VacancyInput {
   return { ...rest, salaryMinor: salary, defaultCommissionBps: commission };
 }
 
-export const createVacancyAction = authedAction(createVacancySchema, async (input) => {
+export const createVacancyAction = authedAction(createVacancySchema, async (input, _user, db) => {
   const { id } = await createVacancy(db, toInput(input));
   revalidateVacancies();
   return { id };
 });
 
-export const updateVacancyAction = authedAction(updateVacancySchema, async ({ id, ...input }) => {
+export const updateVacancyAction = authedAction(updateVacancySchema, async ({ id, ...input }, _user, db) => {
   await updateVacancy(db, id, toInput(input));
   revalidateVacancies();
   return { id };
@@ -38,7 +37,7 @@ export const updateVacancyAction = authedAction(updateVacancySchema, async ({ id
  * On success redirects to the list from the server, so the deleted card route
  * is never re-rendered (no 404 flash). `authedAction` lets the redirect through.
  */
-export const deleteVacancyAction = authedAction(idSchema, async ({ id }) => {
+export const deleteVacancyAction = authedAction(idSchema, async ({ id }, _user, db) => {
   await deleteVacancy(db, id);
   revalidateVacancies();
   redirect('/vacancies');

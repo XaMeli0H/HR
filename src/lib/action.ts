@@ -1,6 +1,8 @@
 import { unstable_rethrow } from 'next/navigation';
 import type { z } from 'zod';
-import { getCurrentUser, type User } from './auth';
+import type { Db } from '@/db';
+import { getCurrentUser, type SessionUser } from './auth';
+import { sessionRoom } from './room';
 
 /**
  * Result of every server action. `error` and `fieldErrors` values are full
@@ -67,16 +69,39 @@ export function failure(error: unknown): ActionResult<never> {
 }
 
 /**
- * Builds a server action that requires a signed-in user, validates the input
- * (plain object or FormData) with `schema` and calls `fn(input, user)`.
+ * Builds a server action for work inside a room: requires a signed-in user who is in a
+ * room, validates the input (plain object or FormData) with `schema` and calls
+ * `fn(input, user, db)`, where `db` is the database of that room.
  */
 export function authedAction<S extends z.ZodType, T>(
   schema: S,
-  fn: (input: z.output<S>, user: User) => Promise<T>,
+  fn: (input: z.output<S>, user: SessionUser, db: Db) => Promise<T>,
+): (input: z.input<S> | FormData) => Promise<ActionResult<T>> {
+  return async (raw) => {
+    const session = await sessionRoom();
+    if (!session) return { ok: false, error: 'common.errors.unauthorized' };
+
+    const parsed = parseInput(schema, raw);
+    if (!parsed.ok) return parsed;
+    try {
+      return { ok: true, data: await fn(parsed.data, session.user, session.db) };
+    } catch (error) {
+      return failure(error);
+    }
+  };
+}
+
+/**
+ * Builds a server action of the host (rooms and their management): requires a signed-in
+ * host and calls `fn(input, host)`.
+ */
+export function hostAction<S extends z.ZodType, T>(
+  schema: S,
+  fn: (input: z.output<S>, host: SessionUser) => Promise<T>,
 ): (input: z.input<S> | FormData) => Promise<ActionResult<T>> {
   return async (raw) => {
     const user = await getCurrentUser();
-    if (!user) return { ok: false, error: 'common.errors.unauthorized' };
+    if (!user?.isHost) return { ok: false, error: 'common.errors.unauthorized' };
 
     const parsed = parseInput(schema, raw);
     if (!parsed.ok) return parsed;

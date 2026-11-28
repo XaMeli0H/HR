@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { Badge, Card, PageHeader, Table, Td, Th } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { AddUserButton } from '@/features/settings/AddUserButton';
 import { BackupCard } from '@/features/settings/BackupCard';
 import { getBackupOverview } from '@/features/settings/backup-status';
@@ -18,6 +18,7 @@ export async function generateMetadata() {
 }
 
 export default async function SettingsPage() {
+  const db = await roomDb();
   const me = await requireUser();
   const [t, users, base, rates, backup] = await Promise.all([
     getTranslations('settings'),

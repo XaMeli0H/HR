@@ -1,10 +1,10 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { asc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Db } from '@/db';
-import { candidates, commissionAccruals, currencyRates, expenses, placements, stageHistory } from '@/db/schema';
+import { inRoom, type Db } from '@/db';
+import { candidates, commissionAccruals, expenses, placements, roomRates, stageHistory } from '@/db/schema';
 import { seed } from '@/db/seed';
 import { stageCounts } from '@/features/dashboard/service';
 import { listCandidateOptions, listCandidatesPage } from '@/features/candidates/service';
@@ -14,7 +14,7 @@ import { listExpensesPage } from '@/features/expenses/service';
 import { employersReport, paybackReport } from '@/features/reports/service';
 import { today } from '@/lib/dates';
 import { percentOf, toBase } from '@/lib/money';
-import { createTestDb } from '@/test/db';
+import { createBaseTestDb } from '@/test/db';
 
 /*
  * The system at the size the owner asked about: the demo data plus 2000 people
@@ -31,9 +31,11 @@ let seedMs = 0;
 
 beforeAll(async () => {
   dir = await mkdtemp(path.join(os.tmpdir(), 'hr-scale-'));
-  db = await createTestDb();
+  const base = await createBaseTestDb();
   const started = performance.now();
-  expect(await seed(db, dir, { bulk: BULK })).toEqual({ seeded: true, createdUser: true });
+  const result = await seed(base, dir, { bulk: BULK });
+  expect(result).toEqual({ seeded: true, createdUser: true, roomId: expect.any(Number) });
+  db = inRoom(base, result.roomId!);
   seedMs = performance.now() - started;
 }, 60_000);
 
@@ -50,7 +52,8 @@ async function timed<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function inactiveIds(): Promise<Set<number>> {
-  const rows = await db.select({ id: candidates.id, status: candidates.status }).from(candidates);
+  const rows = await db.select({ id: candidates.id, status: candidates.status }).from(candidates)
+    .where(eq(candidates.roomId, db.roomId));
   return new Set(rows.filter((r) => r.status !== 'active').map((r) => r.id));
 }
 
@@ -60,6 +63,7 @@ describe(`at ${BULK} past candidates`, () => {
     const byStatus = await db
       .select({ status: candidates.status, n: count() })
       .from(candidates)
+      .where(eq(candidates.roomId, db.roomId))
       .groupBy(candidates.status);
     const n = Object.fromEntries(byStatus.map((r) => [r.status, r.n]));
     expect(n.archived + n.rejected + n.withdrawn).toBeGreaterThanOrEqual(BULK);
@@ -70,25 +74,25 @@ describe(`at ${BULK} past candidates`, () => {
 
   it('the bulk rows keep every invariant the services enforce', async () => {
     expect(await db.all(sql`PRAGMA foreign_key_check`)).toEqual([]);
-    const rates = Object.fromEntries((await db.select().from(currencyRates)).map((r) => [r.currency, r.rateMicro]));
+    const rates = Object.fromEntries((await db.select().from(roomRates).where(eq(roomRates.roomId, db.roomId))).map((r) => [r.currency, r.rateMicro]));
     const rate = (c: string) => (c === 'MDL' ? 1_000_000 : rates[c]);
 
-    for (const e of await db.select().from(expenses)) {
+    for (const e of await db.select().from(expenses).where(eq(expenses.roomId, db.roomId))) {
       expect(Number.isSafeInteger(e.amountMinor) && e.amountMinor > 0).toBe(true);
       expect(e.baseAmountMinor).toBe(toBase(e.amountMinor, rate(e.currency)));
     }
-    for (const a of await db.select().from(commissionAccruals)) {
+    for (const a of await db.select().from(commissionAccruals).where(eq(commissionAccruals.roomId, db.roomId))) {
       expect(a.amountMinor).toBe(percentOf(a.baseMinor, a.commissionBps));
       expect(a.baseAmountMinor).toBe(toBase(a.amountMinor, rate(a.currency)));
       if (a.status === 'received') expect(a.receivedAt! <= today()).toBe(true);
     }
-    for (const p of await db.select().from(placements).where(eq(placements.status, 'ended'))) {
+    for (const p of await db.select().from(placements).where(and(eq(placements.roomId, db.roomId), eq(placements.status, 'ended')))) {
       expect(p.agreedAt <= p.startDate! && p.startDate! <= p.endDate! && p.endDate! <= today()).toBe(true);
     }
 
     // History: ascending per candidate (the demo data walks several stages within one ms), starts at search with no previous stage, ends at the current stage.
-    const history = await db.select().from(stageHistory).orderBy(asc(stageHistory.candidateId), asc(stageHistory.id));
-    const stageOf = new Map((await db.select({ id: candidates.id, stage: candidates.stage }).from(candidates)).map((c) => [c.id, c.stage]));
+    const history = await db.select().from(stageHistory).where(eq(stageHistory.roomId, db.roomId)).orderBy(asc(stageHistory.candidateId), asc(stageHistory.id));
+    const stageOf = new Map((await db.select({ id: candidates.id, stage: candidates.stage }).from(candidates).where(eq(candidates.roomId, db.roomId))).map((c) => [c.id, c.stage]));
     const last = new Map<number, (typeof history)[number]>();
     for (const h of history) {
       const prev = last.get(h.candidateId);
@@ -122,7 +126,7 @@ describe(`at ${BULK} past candidates`, () => {
     const [person] = await db
       .select({ id: candidates.id, lastName: candidates.lastName })
       .from(candidates)
-      .where(eq(candidates.status, 'archived'))
+      .where(and(eq(candidates.roomId, db.roomId), eq(candidates.status, 'archived')))
       .limit(1);
     const found = await timed(() => listCandidatesPage(db, { q: person.lastName.toLocaleUpperCase(), status: 'all' }));
     expect(found.rows.map((c) => c.id)).toContain(person.id);
@@ -142,9 +146,9 @@ describe(`at ${BULK} past candidates`, () => {
 
   it('the dashboard stage counters count active candidates only', async () => {
     const counters = await timed(() => stageCounts(db));
-    const [{ n }] = await db.select({ n: count() }).from(candidates).where(eq(candidates.status, 'active'));
+    const [{ n }] = await db.select({ n: count() }).from(candidates).where(and(eq(candidates.roomId, db.roomId), eq(candidates.status, 'active')));
     expect(Object.values(counters).reduce((a, b) => a + b, 0)).toBe(n);
-    const [{ all }] = await db.select({ all: count() }).from(candidates);
+    const [{ all }] = await db.select({ all: count() }).from(candidates).where(eq(candidates.roomId, db.roomId));
     expect(all).toBeGreaterThanOrEqual(BULK);
     expect(n).toBeLessThan(all);
   });
@@ -172,7 +176,7 @@ describe(`at ${BULK} past candidates`, () => {
     expect(report.rows.length).toBe(employers.total);
     const page = await timed(() => listExpensesPage(db, {}));
     expect(page.rows).toHaveLength(50);
-    const [{ total }] = await db.select({ total: sql<number>`sum(${expenses.baseAmountMinor})` }).from(expenses);
+    const [{ total }] = await db.select({ total: sql<number>`sum(${expenses.baseAmountMinor})` }).from(expenses).where(eq(expenses.roomId, db.roomId));
     expect(page.totalBaseMinor).toBe(Number(total));
   });
 });

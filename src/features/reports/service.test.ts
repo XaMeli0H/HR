@@ -9,7 +9,10 @@ import { addReimbursement } from '@/features/expenses/reimbursements';
 import { createPlacement, endPlacement, listPlacements } from '@/features/placements/service';
 import { createUser, setRate } from '@/features/settings/service';
 import { createVacancy } from '@/features/vacancies/service';
-import { createTestDb } from '@/test/db';
+import { addTestRoom, createBaseTestDb, createTestDb } from '@/test/db';
+import type { BaseDb } from '@/db';
+import { reportCsv } from './export';
+import { REPORT_IDS } from './filter';
 import { commissionReport, employersReport, expensesReport, funnelReport, paybackReport } from './service';
 
 /*
@@ -29,13 +32,21 @@ import { commissionReport, employersReport, expensesReport, funnelReport, paybac
  * Accruals up to 2026-05: A 03, 04, 05 (100000 each), B 04, 05 (50000 each).
  * Received: A 03 and B 05.
  */
+let base: BaseDb;
 let db: Db;
-let userId: number;
-const id: Record<string, number> = {};
+let id: Record<string, number> = {};
 
 beforeEach(async () => {
-  db = await createTestDb();
-  userId = (await createUser(db, { login: 'boss', name: 'Boss', password: 'password1' })).id;
+  base = await createBaseTestDb();
+  db = await addTestRoom(base, 'A');
+  id = await seed(db, 'boss');
+});
+
+/** Writes the shared data into a room (with its own user `login`); returns the ids by key. */
+async function seed(db: Db, login: string): Promise<Record<string, number>> {
+  const id: Record<string, number> = {};
+  const userId = (await createUser(db, { login, name: 'Boss', password: 'password1' })).id;
+  id.user = userId;
   await setRate(db, 'EUR', 20_000_000);
 
   const person = async (key: string, firstName: string, lastName: string) => {
@@ -90,7 +101,8 @@ beforeEach(async () => {
   };
   await accrual(id.A, '2026-03');
   await accrual(id.B, '2026-05');
-});
+  return id;
+}
 
 describe('funnelReport', () => {
   it('counts active candidates now and distinct candidates ever reached per stage', async () => {
@@ -282,5 +294,72 @@ describe('the "include inactive" switch of the per-person and per-employer repor
     expect(await commissionReport(db, { from: '2026-03-01', to: '2026-05-31' })).toEqual(before.commission);
     expect(await expensesForMonth(db, '2026-04')).toBe(before.monthExpenses);
     expect(await commissionForPeriod(db, '2026-05')).toEqual(before.monthCommission);
+  });
+});
+
+describe('rooms', () => {
+  const t = (key: string) => key;
+  const periods = [{}, { from: '2026-03-10', to: '2026-04-05' }, { from: '2026-04-01', to: '2026-05-31' }];
+
+  /** Every report and every CSV download of a room, with ids left out (they differ between rooms). */
+  async function everything(room: Db) {
+    const noIds = (value: unknown) =>
+      JSON.parse(JSON.stringify(value, (key, v) => (key === 'candidateId' || key === 'employerId' ? undefined : v)));
+    const csv: string[] = [];
+    for (const report of REPORT_IDS) {
+      for (const range of periods) {
+        for (const includeInactive of [false, true]) csv.push(await reportCsv(room, report, { ...range, includeInactive }, t));
+      }
+    }
+    return noIds({
+      funnel: await funnelReport(room),
+      expenses: await Promise.all(periods.map((p) => expensesReport(room, p))),
+      commission: await Promise.all(periods.map((p) => commissionReport(room, p))),
+      payback: [await paybackReport(room), await paybackReport(room, { onlyActive: true })],
+      employers: [await employersReport(room), await employersReport(room, { onlyActive: true })],
+      csv,
+    });
+  }
+
+  it('shows nothing of room A in room B, and B\'s own data does not change A\'s reports', async () => {
+    const beforeA = await everything(db);
+    // sanity: A really has money in every report
+    expect(beforeA.expenses[0].totalBaseMinor).toBe(4800);
+    expect(beforeA.commission[0].totals.accruedBaseMinor).toBe(400_000);
+    expect(beforeA.payback[0].rows).toHaveLength(3);
+    expect(beforeA.employers[0].rows).toHaveLength(3);
+
+    const b = await addTestRoom(base, 'B');
+    // an empty room: same as a database of its own with nothing in it
+    expect(await everything(b)).toEqual(await everything(await createTestDb()));
+    const funnelB = await funnelReport(b);
+    expect(funnelB.stages.every((s) => s.active === 0 && s.reached === 0)).toBe(true);
+    expect(funnelB.byStatus).toEqual({ active: 0, archived: 0, rejected: 0, withdrawn: 0 });
+    expect(funnelB.totals).toEqual({ active: 0 });
+    for (const range of periods) {
+      expect(await expensesReport(b, range)).toEqual({ totalBaseMinor: 0, byCategory: [], byCandidate: [] });
+      expect(await commissionReport(b, range)).toEqual({ rows: [], totals: { accruedBaseMinor: 0, receivedBaseMinor: 0 } });
+    }
+    const zeroPayback = { expensesBaseMinor: 0, reimbursedBaseMinor: 0, accruedBaseMinor: 0, receivedBaseMinor: 0, balanceMinor: 0 };
+    expect(await paybackReport(b)).toEqual({ rows: [], totals: zeroPayback });
+    expect(await paybackReport(b, { onlyActive: true })).toEqual({ rows: [], totals: zeroPayback });
+    const zeroEmployers = { openVacancies: 0, workingPlacements: 0, accruedBaseMinor: 0, receivedBaseMinor: 0 };
+    expect(await employersReport(b)).toEqual({ rows: [], totals: zeroEmployers });
+    expect(await employersReport(b, { onlyActive: true })).toEqual({ rows: [], totals: zeroEmployers });
+    expect(await everything(db)).toEqual(beforeA);
+
+    // B gets the same data of its own, plus one more expense: A does not change, B shows only its own
+    const idB = await seed(b, 'boss-b');
+    await addExpense(b, { candidateId: idB.D, category: 'visa', date: '2026-04-15', amountMinor: 700, currency: 'MDL' }, idB.user);
+    expect(await everything(db)).toEqual(beforeA);
+
+    const afterB = await everything(b);
+    expect(afterB.expenses[0].totalBaseMinor).toBe(4800 + 700);
+    expect(afterB.payback[0].rows).toHaveLength(4);
+    expect(afterB.commission).toEqual(beforeA.commission);
+    expect(afterB.funnel).toEqual(beforeA.funnel);
+    expect(afterB.employers).toEqual(beforeA.employers);
+    expect((await employersReport(b)).rows.map((r) => r.employerId)).toEqual([idB.acme, idB.beta, idB.gamma]);
+    expect((await paybackReport(b)).rows.map((r) => r.candidateId).sort()).toEqual([idB.A, idB.B, idB.C, idB.D].sort());
   });
 });

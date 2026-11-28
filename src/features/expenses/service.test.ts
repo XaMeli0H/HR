@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { AppError } from '@/lib/action';
-import { createTestDb } from '@/test/db';
+import { addTestRoom, createBaseTestDb, createTestDb } from '@/test/db';
 import { createCandidate, setStatus } from '@/features/candidates/service';
 import { createUser, setRate } from '@/features/settings/service';
 import { addReimbursement, deleteReimbursement, listReimbursements } from './reimbursements';
@@ -270,5 +270,104 @@ describe('listExpensesPage', () => {
     expect(last.rows).toHaveLength(20);
     expect(last.totalBaseMinor).toBe(expected);
     expect((await listExpensesPage(db, { q: 'petrova', from: '2026-03-01', to: '2026-03-31' })).total).toBe(60);
+  });
+});
+
+describe('rooms', () => {
+  let a: Db;
+  let b: Db;
+  let userA: number;
+  let userB: number;
+  let raviA: number;
+  let otherB: number;
+
+  beforeEach(async () => {
+    const base = await createBaseTestDb();
+    a = await addTestRoom(base, 'A');
+    b = await addTestRoom(base, 'B');
+    userA = (await createUser(a, { login: 'anna', name: 'Anna', password: 'password1' })).id;
+    userB = (await createUser(b, { login: 'ion', name: 'Ion', password: 'password1' })).id;
+    raviA = (await createCandidate(a, { firstName: 'Ravi', lastName: 'Kumar', country: 'IN' }, userA)).id;
+    otherB = (await createCandidate(b, { firstName: 'Sita', lastName: 'Rao', country: 'IN' }, userB)).id;
+    await setRate(a, 'EUR', 19_500_000);
+    await setRate(b, 'EUR', 20_000_000);
+  });
+
+  const snapshot = async (db: Db) => ({
+    expenses: await listExpenses(db),
+    reimbursements: await listReimbursements(db),
+    totals: await expenseTotals(db, raviA),
+  });
+
+  it('keeps the expenses and reimbursements of one room out of another, and refuses touching them', async () => {
+    const e = await addExpense(a, flight(raviA, { reimbursableBy: 'worker' }), userA);
+    const plain = await addExpense(a, flight(raviA, { category: 'visa', currency: 'MDL', amountMinor: 500 }), userA);
+    const r = await addReimbursement(
+      a,
+      { candidateId: raviA, payer: 'worker', date: '2026-04-01', amountMinor: 100, currency: 'EUR', expenseId: e.id },
+      userA,
+    );
+    const before = await snapshot(a);
+    expect(before.expenses).toHaveLength(2);
+    expect(before.totals.baseTotalMinor).toBe(877500 + 500);
+
+    expect(await listExpenses(b)).toEqual([]);
+    expect(await listExpenses(b, { candidateId: raviA })).toEqual([]);
+    expect(await listExpensesPage(b, {})).toMatchObject({ rows: [], total: 0, totalBaseMinor: 0 });
+    expect(await listReimbursements(b)).toEqual([]);
+    expect(await listReimbursements(b, { candidateId: raviA })).toEqual([]);
+    expect(await expenseTotals(b, raviA)).toEqual({
+      baseTotalMinor: 0,
+      byCategory: {},
+      reimbursableBaseMinor: 0,
+      reimbursedBaseMinor: 0,
+      outstandingBaseMinor: 0,
+    });
+
+    await expect(updateExpense(b, e.id, flight(raviA, { amountMinor: 1 }))).rejects.toMatchObject({
+      key: 'expenses.errors.notFound',
+    });
+    await expect(updateExpense(b, plain.id, flight(otherB))).rejects.toBeInstanceOf(AppError);
+    await expect(deleteExpense(b, plain.id)).rejects.toMatchObject({ key: 'expenses.errors.notFound' });
+    await expect(deleteExpense(b, e.id)).rejects.toBeInstanceOf(AppError);
+    await expect(deleteReimbursement(b, r.id)).rejects.toMatchObject({ key: 'expenses.errors.reimbursementNotFound' });
+
+    expect(await snapshot(a)).toEqual(before);
+  });
+
+  it('refuses an expense or reimbursement for a candidate of another room', async () => {
+    await expect(addExpense(b, flight(raviA), userB)).rejects.toMatchObject({ key: 'candidates.errors.notFound' });
+    await expect(
+      addReimbursement(b, { candidateId: raviA, payer: 'worker', date: '2026-04-01', amountMinor: 100, currency: 'MDL' }, userB),
+    ).rejects.toMatchObject({ key: 'candidates.errors.notFound' });
+    expect(await listExpenses(a)).toEqual([]);
+    expect(await listReimbursements(a)).toEqual([]);
+  });
+
+  it('refuses linking a reimbursement to an expense of another room', async () => {
+    const e = await addExpense(a, flight(raviA, { reimbursableBy: 'worker' }), userA);
+    await expect(
+      addReimbursement(
+        b,
+        { candidateId: otherB, payer: 'worker', date: '2026-04-01', amountMinor: 100, currency: 'MDL', expenseId: e.id },
+        userB,
+      ),
+    ).rejects.toMatchObject({ key: 'expenses.errors.expenseNotFound' });
+    expect(await listReimbursements(b)).toEqual([]);
+    // A can still delete it: nothing got linked to it
+    await deleteExpense(a, e.id);
+  });
+
+  it('uses the rate of its own room and counts its own rows only', async () => {
+    const ea = await addExpense(a, flight(raviA), userA);
+    const eb = await addExpense(b, flight(otherB), userB);
+    expect(ea.baseAmountMinor).toBe(877500);
+    expect(eb.baseAmountMinor).toBe(900000);
+    expect((await listExpenses(a)).map((x) => x.id)).toEqual([ea.id]);
+    expect((await listExpenses(b)).map((x) => x.id)).toEqual([eb.id]);
+    expect((await listExpensesPage(a, {})).totalBaseMinor).toBe(877500);
+    expect((await expenseTotals(b, otherB)).baseTotalMinor).toBe(900000);
+    await deleteExpense(b, eb.id);
+    expect((await listExpenses(a)).map((x) => x.id)).toEqual([ea.id]);
   });
 });

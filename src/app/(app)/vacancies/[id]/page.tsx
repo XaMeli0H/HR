@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { buttonClass, Card, PageHeader } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { getEmployer } from '@/features/employers/service';
 import { listPlacements } from '@/features/placements/service';
 import { DeleteVacancyButton } from '@/features/vacancies/DeleteVacancyButton';
@@ -20,6 +20,7 @@ export async function generateMetadata({ params }: PageProps<'/vacancies/[id]'>)
 }
 
 export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]'>) {
+  const db = await roomDb();
   await requireUser();
   const vacancy = await loadVacancy((await params).id);
   const [t, te, locale, employer, placements] = await Promise.all([

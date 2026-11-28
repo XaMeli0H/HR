@@ -30,7 +30,8 @@ export function assertAmount(amountMinor: number): void {
 }
 
 export async function assertCandidate(db: Db, candidateId: number): Promise<void> {
-  const [row] = await db.select({ id: candidates.id }).from(candidates).where(eq(candidates.id, candidateId));
+  const [row] = await db.select({ id: candidates.id }).from(candidates)
+    .where(and(eq(candidates.id, candidateId), eq(candidates.roomId, db.roomId)));
   if (!row) throw new AppError('candidates.errors.notFound');
 }
 
@@ -54,7 +55,7 @@ export async function addExpense(db: Db, input: ExpenseInput, userId: number): P
   const baseAmountMinor = toBase(input.amountMinor, await requireRate(db, input.currency));
   const [row] = await db
     .insert(expenses)
-    .values({ ...toRow(input), baseAmountMinor, createdByUserId: userId, createdAt: Date.now() })
+    .values({ ...toRow(input), roomId: db.roomId, baseAmountMinor, createdByUserId: userId, createdAt: Date.now() })
     .returning();
   return row;
 }
@@ -62,14 +63,17 @@ export async function addExpense(db: Db, input: ExpenseInput, userId: number): P
 /** Editing the amount or currency re-converts at the current rate; other edits keep the base amount. */
 export async function updateExpense(db: Db, id: number, input: ExpenseInput): Promise<Expense> {
   assertAmount(input.amountMinor);
-  const [current] = await db.select().from(expenses).where(eq(expenses.id, id));
+  const [current] = await db
+    .select()
+    .from(expenses)
+    .where(and(eq(expenses.id, id), eq(expenses.roomId, db.roomId)));
   if (!current) throw new AppError('expenses.errors.notFound');
   if (current.candidateId !== input.candidateId) throw new AppError('expenses.errors.notFound');
   if ((input.reimbursableBy ?? 'none') === 'none' && current.reimbursableBy !== 'none') {
     const [linked] = await db
       .select({ id: reimbursements.id })
       .from(reimbursements)
-      .where(eq(reimbursements.expenseId, id))
+      .where(and(eq(reimbursements.expenseId, id), eq(reimbursements.roomId, db.roomId)))
       .limit(1);
     if (linked) throw new AppError('expenses.errors.reimbursableLinked', 'reimbursableBy');
   }
@@ -80,20 +84,24 @@ export async function updateExpense(db: Db, id: number, input: ExpenseInput): Pr
   const [row] = await db
     .update(expenses)
     .set({ ...toRow(input), baseAmountMinor })
-    .where(eq(expenses.id, id))
+    .where(and(eq(expenses.id, id), eq(expenses.roomId, db.roomId)))
     .returning();
   return row;
 }
 
 export async function deleteExpense(db: Db, id: number): Promise<void> {
+  const roomId = db.roomId;
   await db.transaction(async (tx) => {
     const [linked] = await tx
       .select({ id: reimbursements.id })
       .from(reimbursements)
-      .where(eq(reimbursements.expenseId, id))
+      .where(and(eq(reimbursements.expenseId, id), eq(reimbursements.roomId, roomId)))
       .limit(1);
     if (linked) throw new AppError('expenses.errors.hasReimbursements');
-    const deleted = await tx.delete(expenses).where(eq(expenses.id, id)).returning({ id: expenses.id });
+    const deleted = await tx
+      .delete(expenses)
+      .where(and(eq(expenses.id, id), eq(expenses.roomId, roomId)))
+      .returning({ id: expenses.id });
     if (deleted.length === 0) throw new AppError('expenses.errors.notFound');
   });
 }
@@ -110,7 +118,7 @@ export type ExpenseListItem = Expense & { candidateName: string };
 
 /** Newest first; `from` and `to` are inclusive. `q` is matched in JS (SQLite folds only ASCII case). */
 export async function listExpenses(db: Db, filter: ExpenseFilter = {}): Promise<ExpenseListItem[]> {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(expenses.roomId, db.roomId)];
   if (filter.candidateId) conditions.push(eq(expenses.candidateId, filter.candidateId));
   if (filter.category) conditions.push(eq(expenses.category, filter.category));
   if (filter.from) conditions.push(gte(expenses.date, filter.from));
@@ -118,7 +126,7 @@ export async function listExpenses(db: Db, filter: ExpenseFilter = {}): Promise<
   const rows = await db
     .select({ expense: expenses, firstName: candidates.firstName, lastName: candidates.lastName })
     .from(expenses)
-    .innerJoin(candidates, eq(candidates.id, expenses.candidateId))
+    .innerJoin(candidates, and(eq(candidates.id, expenses.candidateId), eq(candidates.roomId, db.roomId)))
     .where(and(...conditions))
     .orderBy(desc(expenses.date), desc(expenses.id));
   const q = filter.q?.trim().toLocaleLowerCase();
@@ -159,16 +167,16 @@ export async function expenseTotals(db: Db, candidateId: number): Promise<Expens
   const perCategory = await db
     .select({ category: expenses.category, total: sum(expenses.baseAmountMinor) })
     .from(expenses)
-    .where(eq(expenses.candidateId, candidateId))
+    .where(and(eq(expenses.candidateId, candidateId), eq(expenses.roomId, db.roomId)))
     .groupBy(expenses.category);
   const [reimbursable] = await db
     .select({ total: sum(expenses.baseAmountMinor) })
     .from(expenses)
-    .where(and(eq(expenses.candidateId, candidateId), ne(expenses.reimbursableBy, 'none')));
+    .where(and(eq(expenses.candidateId, candidateId), eq(expenses.roomId, db.roomId), ne(expenses.reimbursableBy, 'none')));
   const [reimbursed] = await db
     .select({ total: sum(reimbursements.baseAmountMinor) })
     .from(reimbursements)
-    .where(eq(reimbursements.candidateId, candidateId));
+    .where(and(eq(reimbursements.candidateId, candidateId), eq(reimbursements.roomId, db.roomId)));
 
   const byCategory: Record<string, number> = {};
   for (const row of perCategory) byCategory[row.category] = Number(row.total ?? 0);

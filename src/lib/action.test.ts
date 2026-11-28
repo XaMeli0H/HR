@@ -1,16 +1,32 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-const currentUser = vi.hoisted(() => ({ value: null as null | { id: number; login: string; name: string } }));
-vi.mock('./auth', () => ({ getCurrentUser: async () => currentUser.value }));
+import type { Db } from '@/db';
+import type { SessionUser } from './auth';
 
-const { AppError, authedAction, parseInput } = await import('./action');
+type Session = { user: SessionUser; room: { id: number; name: string }; db: Db };
+
+const state = vi.hoisted(() => ({
+  session: null as unknown,
+  user: null as unknown,
+}));
+vi.mock('./room', () => ({ sessionRoom: async () => state.session }));
+vi.mock('./auth', () => ({ getCurrentUser: async () => state.user }));
+
+const { AppError, authedAction, hostAction, parseInput } = await import('./action');
+
+const employee: SessionUser = { id: 1, login: 'a', name: 'A', isHost: false, roomId: 5, roomName: 'Room' };
+const host: SessionUser = { id: 2, login: 'h', name: 'H', isHost: true, roomId: null, roomName: null };
+const roomDb = { roomId: 5 } as unknown as Db;
+const setSession = (user: SessionUser | null) => {
+  state.session = user && ({ user, room: { id: 5, name: 'Room' }, db: roomDb } satisfies Session);
+};
 
 const schema = z.object({ name: z.string().trim().min(1), count: z.coerce.number().int() });
 
 describe('authedAction', () => {
   it('refuses without a signed-in user and does not call fn', async () => {
-    currentUser.value = null;
+    setSession(null);
     const fn = vi.fn();
     const result = await authedAction(schema, fn)({ name: 'x', count: 1 });
     expect(result).toEqual({ ok: false, error: 'common.errors.unauthorized' });
@@ -18,7 +34,7 @@ describe('authedAction', () => {
   });
 
   it('returns field errors for invalid input', async () => {
-    currentUser.value = { id: 1, login: 'a', name: 'A' };
+    setSession(employee);
     const fn = vi.fn();
     const result = await authedAction(schema, fn)({ name: ' ', count: 'x' });
     expect(result).toEqual({
@@ -29,18 +45,17 @@ describe('authedAction', () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
-  it('parses FormData and passes the user to fn', async () => {
-    const user = { id: 1, login: 'a', name: 'A' };
-    currentUser.value = user;
+  it('parses FormData and passes the user and the room database to fn', async () => {
+    setSession(employee);
     const form = new FormData();
     form.set('name', ' Bob ');
     form.set('count', '3');
-    const result = await authedAction(schema, async (input, u) => ({ input, u }))(form);
-    expect(result).toEqual({ ok: true, data: { input: { name: 'Bob', count: 3 }, u: user } });
+    const result = await authedAction(schema, async (input, u, d) => ({ input, u, d }))(form);
+    expect(result).toEqual({ ok: true, data: { input: { name: 'Bob', count: 3 }, u: employee, d: roomDb } });
   });
 
   it('turns AppError into an error key', async () => {
-    currentUser.value = { id: 1, login: 'a', name: 'A' };
+    setSession(employee);
     const result = await authedAction(schema, async () => {
       throw new AppError('settings.errors.loginTaken', 'login');
     })({ name: 'x', count: 1 });
@@ -48,6 +63,50 @@ describe('authedAction', () => {
       ok: false,
       error: 'settings.errors.loginTaken',
       fieldErrors: { login: 'settings.errors.loginTaken' },
+    });
+  });
+});
+
+describe('hostAction', () => {
+  it('refuses without a signed-in user and does not call fn', async () => {
+    state.user = null;
+    const fn = vi.fn();
+    expect(await hostAction(schema, fn)({ name: 'x', count: 1 })).toEqual({
+      ok: false,
+      error: 'common.errors.unauthorized',
+    });
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('refuses an employee of a room and does not call fn', async () => {
+    state.user = employee;
+    const fn = vi.fn();
+    expect(await hostAction(schema, fn)({ name: 'x', count: 1 })).toEqual({
+      ok: false,
+      error: 'common.errors.unauthorized',
+    });
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('calls fn with the parsed input and the host', async () => {
+    state.user = host;
+    const result = await hostAction(schema, async (input, h) => ({ input, h }))({ name: ' Bob ', count: '3' });
+    expect(result).toEqual({ ok: true, data: { input: { name: 'Bob', count: 3 }, h: host } });
+  });
+
+  it('returns field errors and turns AppError into an error key', async () => {
+    state.user = host;
+    expect(await hostAction(schema, vi.fn())({ name: ' ', count: 1 })).toMatchObject({
+      ok: false,
+      fieldErrors: { name: 'common.errors.required' },
+    });
+    const result = await hostAction(schema, async () => {
+      throw new AppError('rooms.errors.nameTaken', 'name');
+    })({ name: 'x', count: 1 });
+    expect(result).toEqual({
+      ok: false,
+      error: 'rooms.errors.nameTaken',
+      fieldErrors: { name: 'rooms.errors.nameTaken' },
     });
   });
 });

@@ -26,10 +26,11 @@ describe('database', () => {
 
     const [candidate] = await db
       .insert(candidates)
-      .values({ firstName: 'A', lastName: 'B', country: 'NP' })
+      .values({ roomId: db.roomId, firstName: 'A', lastName: 'B', country: 'NP' })
       .returning();
     await expect(
       db.insert(stageHistory).values({
+        roomId: db.roomId,
         candidateId: candidate.id,
         toStage: 'search',
         at: Date.now(),

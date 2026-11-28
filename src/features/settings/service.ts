@@ -1,15 +1,7 @@
-import { and, asc, eq, exists, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import type { Db } from '@/db';
-import {
-  commissionAccruals,
-  currencyRates,
-  expenses,
-  reimbursements,
-  sessions,
-  settings,
-  users,
-} from '@/db/schema';
+import type { BaseDb, Db } from '@/db';
+import { commissionAccruals, expenses, reimbursements, roomRates, roomSettings, sessions, users } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { hashPassword, normalizeLogin, userColumns, type User } from '@/lib/auth';
 import { CURRENCIES, isRateInRange, type Currency } from '@/lib/money';
@@ -19,7 +11,10 @@ const DEFAULT_BASE_CURRENCY: Currency = 'MDL';
 export const BASE_RATE_MICRO = 1_000_000;
 
 export async function getBaseCurrency(db: Db): Promise<Currency> {
-  const [row] = await db.select().from(settings).where(eq(settings.key, BASE_CURRENCY_KEY));
+  const [row] = await db
+    .select()
+    .from(roomSettings)
+    .where(and(eq(roomSettings.roomId, db.roomId), eq(roomSettings.key, BASE_CURRENCY_KEY)));
   const value = row?.value as Currency | undefined;
   return value && CURRENCIES.includes(value) ? value : DEFAULT_BASE_CURRENCY;
 }
@@ -30,7 +25,7 @@ export async function getBaseCurrency(db: Db): Promise<Currency> {
  */
 export async function getRates(db: Db): Promise<Record<Currency, number>> {
   const base = await getBaseCurrency(db);
-  const rows = await db.select().from(currencyRates);
+  const rows = await db.select().from(roomRates).where(eq(roomRates.roomId, db.roomId));
   const rates = Object.fromEntries(CURRENCIES.map((c) => [c, 0])) as Record<Currency, number>;
   for (const row of rows) rates[row.currency] = row.rateMicro;
   rates[base] = BASE_RATE_MICRO;
@@ -48,17 +43,17 @@ export async function setRate(db: Db, currency: Currency, rateMicro: number): Pr
   if (currency === (await getBaseCurrency(db))) throw new AppError('settings.errors.baseRate');
   if (!isRateInRange(rateMicro)) throw new AppError('settings.errors.rateInvalid', 'rate');
   await db
-    .insert(currencyRates)
-    .values({ currency, rateMicro })
-    .onConflictDoUpdate({ target: currencyRates.currency, set: { rateMicro } });
+    .insert(roomRates)
+    .values({ roomId: db.roomId, currency, rateMicro })
+    .onConflictDoUpdate({ target: [roomRates.roomId, roomRates.currency], set: { rateMicro } });
 }
 
-/** True once any amount has been converted to the base currency and stored. */
+/** True once any amount of this room has been converted to the base currency and stored. */
 async function hasBaseAmounts(db: Db): Promise<boolean> {
   const [row] = await db.all<{ used: number }>(sql`
-    SELECT EXISTS (SELECT 1 FROM ${expenses})
-        OR EXISTS (SELECT 1 FROM ${reimbursements})
-        OR EXISTS (SELECT 1 FROM ${commissionAccruals}) AS used`);
+    SELECT EXISTS (SELECT 1 FROM ${expenses} WHERE ${expenses.roomId} = ${db.roomId})
+        OR EXISTS (SELECT 1 FROM ${reimbursements} WHERE ${reimbursements.roomId} = ${db.roomId})
+        OR EXISTS (SELECT 1 FROM ${commissionAccruals} WHERE ${commissionAccruals.roomId} = ${db.roomId}) AS used`);
   return row.used === 1;
 }
 
@@ -71,26 +66,43 @@ export async function setBaseCurrency(db: Db, currency: Currency): Promise<void>
   if (await hasBaseAmounts(db)) throw new AppError('settings.errors.baseCurrencyInUse');
   await db.batch([
     db
-      .insert(settings)
-      .values({ key: BASE_CURRENCY_KEY, value: currency })
-      .onConflictDoUpdate({ target: settings.key, set: { value: currency } }),
-    db.delete(currencyRates),
+      .insert(roomSettings)
+      .values({ roomId: db.roomId, key: BASE_CURRENCY_KEY, value: currency })
+      .onConflictDoUpdate({ target: [roomSettings.roomId, roomSettings.key], set: { value: currency } }),
+    db.delete(roomRates).where(eq(roomRates.roomId, db.roomId)),
   ]);
 }
 
 export type UserListItem = User & { createdAt: number; disabledAt: number | null };
 
-/** All users, deactivated ones included (they stay valid as historical authors). */
+/**
+ * The employees of the room, deactivated ones included (they stay valid as historical
+ * authors). Hosts are not employees of any room and are never listed.
+ */
 export async function listUsers(db: Db): Promise<UserListItem[]> {
   return db
     .select({ ...userColumns, createdAt: users.createdAt, disabledAt: users.disabledAt })
     .from(users)
+    .where(eq(users.roomId, db.roomId))
     .orderBy(asc(users.name));
 }
 
 /** Users who can sign in, for choosing someone to assign new work to. */
 export async function listActiveUsers(db: Db): Promise<UserListItem[]> {
   return (await listUsers(db)).filter((u) => u.disabledAt === null);
+}
+
+/**
+ * Refuses a user id that may not be named in this room's records (a responsible person, an
+ * assignee): only an employee of the room or a host may be. Somebody from another room is
+ * "not found", exactly like an id that does not exist.
+ */
+export async function assertRoomUser(db: Db, userId: number): Promise<void> {
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, userId), or(eq(users.roomId, db.roomId), isNull(users.roomId))));
+  if (!row) throw new AppError('settings.errors.userNotFound');
 }
 
 export const PASSWORD_MIN_LENGTH = 8;
@@ -101,30 +113,43 @@ function checkPassword(password: string): void {
   if (password.length > PASSWORD_MAX_LENGTH) throw new AppError('common.errors.invalid', 'password');
 }
 
+/** An employee of this room; a host or somebody from another room is "not found" here. */
 async function requireUserRow(db: Db, userId: number) {
   const [row] = await db
     .select({ id: users.id, disabledAt: users.disabledAt })
     .from(users)
-    .where(eq(users.id, userId));
+    .where(and(eq(users.id, userId), eq(users.roomId, db.roomId)));
   if (!row) throw new AppError('settings.errors.userNotFound');
   return row;
 }
 
-/** Sets a new password and ends all sessions of that user (they sign in again). */
+/** Sets a new password of an employee of this room and ends all their sessions (they sign in again). */
 export async function setPassword(db: Db, userId: number, password: string): Promise<void> {
   checkPassword(password);
   await requireUserRow(db, userId);
   const passwordHash = await hashPassword(password);
   await db.batch([
-    db.update(users).set({ passwordHash }).where(eq(users.id, userId)),
+    db.update(users).set({ passwordHash }).where(and(eq(users.id, userId), eq(users.roomId, db.roomId))),
     db.delete(sessions).where(eq(sessions.userId, userId)),
   ]);
 }
 
+/** A host changes their own password. Their sessions stay open (the one that asks is among them). */
+export async function setHostPassword(db: BaseDb, hostId: number, password: string): Promise<void> {
+  checkPassword(password);
+  const passwordHash = await hashPassword(password);
+  const updated = await db
+    .update(users)
+    .set({ passwordHash })
+    .where(and(eq(users.id, hostId), isNull(users.roomId)))
+    .returning({ id: users.id });
+  if (updated.length === 0) throw new AppError('settings.errors.userNotFound');
+}
+
 /**
- * Deactivates a user (a departed employee): they can no longer sign in and their
- * sessions end. Refused for yourself, by an acting user who is no longer active,
- * and for the last active user. One conditional UPDATE decides, so two people
+ * Deactivates an employee of this room (a departed one): they can no longer sign in and
+ * their sessions end. Refused for yourself, by an acting user who is no longer active,
+ * and for the last active user. The acting user may be a host working in the room. One conditional UPDATE decides, so two people
  * deactivating each other at the same moment cannot both succeed; the reason of
  * a refusal is read afterwards.
  */
@@ -139,6 +164,7 @@ export async function deactivateUser(db: Db, userId: number, actingUserId: numbe
     .where(
       and(
         eq(users.id, userId),
+        eq(users.roomId, db.roomId),
         isNull(users.disabledAt),
         exists(
           db
@@ -170,14 +196,15 @@ export async function deactivateUser(db: Db, userId: number, actingUserId: numbe
 
 export async function reactivateUser(db: Db, userId: number): Promise<void> {
   await requireUserRow(db, userId);
-  await db.update(users).set({ disabledAt: null }).where(eq(users.id, userId));
+  await db.update(users).set({ disabledAt: null }).where(and(eq(users.id, userId), eq(users.roomId, db.roomId)));
 }
 
-export async function hasUsers(db: Db): Promise<boolean> {
+export async function hasUsers(db: BaseDb): Promise<boolean> {
   const [row] = await db.select({ id: users.id }).from(users).limit(1);
   return row !== undefined;
 }
 
+/** Adds an employee to this room. Logins are unique across all rooms: one sign-in page serves everybody. */
 export async function createUser(
   db: Db,
   input: { login: string; name: string; password: string },
@@ -188,17 +215,18 @@ export async function createUser(
   if (taken) throw new AppError('settings.errors.loginTaken', 'login');
   const [user] = await db
     .insert(users)
-    .values({ login, name: input.name.trim(), passwordHash: await hashPassword(input.password) })
+    .values({ login, name: input.name.trim(), passwordHash: await hashPassword(input.password), roomId: db.roomId })
     .returning(userColumns);
   return user;
 }
 
 /**
- * Creates the very first user. The insert only happens while the users table
- * is empty (one atomic statement), so concurrent setups cannot both succeed.
+ * Creates the very first user: the host (no room; they create the rooms). The insert only
+ * happens while the users table is empty (one atomic statement), so concurrent setups
+ * cannot both succeed.
  */
 export async function createFirstUser(
-  db: Db,
+  db: BaseDb,
   input: { login: string; name: string; password: string },
 ): Promise<User> {
   const passwordHash = await hashPassword(input.password);

@@ -2,7 +2,7 @@ import { Building, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Badge, buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination, Table, Td, Th } from '@/components/ui';
-import { db } from '@/db';
+import { roomDb } from '@/lib/room';
 import { EmployerFilters } from '@/features/employers/EmployerFilters';
 import { employerFilterSchema } from '@/features/employers/schema';
 import { listEmployersPage } from '@/features/employers/service';
@@ -14,6 +14,7 @@ export async function generateMetadata() {
 }
 
 export default async function EmployersPage({ searchParams }: PageProps<'/employers'>) {
+  const db = await roomDb();
   await requireUser();
   const filter = employerFilterSchema.parse(await searchParams);
   const [t, list] = await Promise.all([getTranslations('employers'), listEmployersPage(db, filter)]);

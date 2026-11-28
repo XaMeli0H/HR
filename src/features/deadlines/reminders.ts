@@ -60,7 +60,13 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
           passportExpiry: candidates.passportExpiry,
         })
         .from(candidates)
-        .where(and(eq(candidates.status, 'active'), candidateId ? eq(candidates.id, candidateId) : undefined))
+        .where(
+          and(
+            eq(candidates.roomId, db.roomId),
+            eq(candidates.status, 'active'),
+            candidateId ? eq(candidates.id, candidateId) : undefined,
+          ),
+        )
     ).map((c) => [c.id, c]),
   );
   const nameOf = (id: number | null) => {
@@ -78,7 +84,13 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
   const manual = await db
     .select()
     .from(deadlines)
-    .where(and(isNull(deadlines.doneAt), candidateId ? eq(deadlines.candidateId, candidateId) : undefined))
+    .where(
+      and(
+        eq(deadlines.roomId, db.roomId),
+        isNull(deadlines.doneAt),
+        candidateId ? eq(deadlines.candidateId, candidateId) : undefined,
+      ),
+    )
     .orderBy(asc(deadlines.id));
   for (const d of manual) {
     if (d.candidateId !== null && !active.has(d.candidateId)) continue;
@@ -97,7 +109,13 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
   const docs = await db
     .select()
     .from(documents)
-    .where(and(isNotNull(documents.expiresAt), candidateId ? eq(documents.candidateId, candidateId) : undefined))
+    .where(
+      and(
+        eq(documents.roomId, db.roomId),
+        isNotNull(documents.expiresAt),
+        candidateId ? eq(documents.candidateId, candidateId) : undefined,
+      ),
+    )
     .orderBy(asc(documents.id));
   const kept: (typeof docs)[number][] = [];
   const latest = new Map<string, (typeof docs)[number]>();
@@ -161,9 +179,9 @@ export async function listCandidateReminders(db: Db, candidateId: number, today:
   const rows = await db
     .select({ d: deadlines, userName: users.name, firstName: candidates.firstName, lastName: candidates.lastName })
     .from(deadlines)
-    .innerJoin(candidates, eq(candidates.id, deadlines.candidateId))
+    .innerJoin(candidates, and(eq(candidates.id, deadlines.candidateId), eq(candidates.roomId, db.roomId)))
     .leftJoin(users, eq(users.id, deadlines.assignedUserId))
-    .where(and(eq(deadlines.candidateId, candidateId), isNull(deadlines.doneAt)));
+    .where(and(eq(deadlines.roomId, db.roomId), eq(deadlines.candidateId, candidateId), isNull(deadlines.doneAt)));
   const manual: Reminder[] = rows.map(({ d, userName, firstName, lastName }) => {
     const daysLeft = daysBetween(today, d.dueDate);
     return {

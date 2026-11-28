@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import type { Db } from '@/db';
 import type { DocumentType } from '@/db/enums';
 import { documents, users } from '@/db/schema';
@@ -45,6 +45,7 @@ export async function addDocument(db: Db, input: NewDocument, userId: number): P
     const [row] = await db
       .insert(documents)
       .values({
+        roomId: db.roomId,
         candidateId: input.candidateId,
         type: input.type,
         title: input.title?.trim() || null,
@@ -72,19 +73,25 @@ export async function listDocuments(db: Db, candidateId: number): Promise<Docume
     .select({ document: documents, uploadedByName: users.name })
     .from(documents)
     .innerJoin(users, eq(users.id, documents.uploadedByUserId))
-    .where(eq(documents.candidateId, candidateId))
+    .where(and(eq(documents.roomId, db.roomId), eq(documents.candidateId, candidateId)))
     .orderBy(desc(documents.createdAt), desc(documents.id));
   return rows.map((r) => ({ ...r.document, uploadedByName: r.uploadedByName }));
 }
 
 export async function getDocument(db: Db, id: number): Promise<Document | null> {
-  const [row] = await db.select().from(documents).where(eq(documents.id, id));
+  const [row] = await db
+    .select()
+    .from(documents)
+    .where(and(eq(documents.id, id), eq(documents.roomId, db.roomId)));
   return row ?? null;
 }
 
 /** Deletes the row, then the file; a file already missing on disk does not fail the deletion. */
 export async function deleteDocument(db: Db, id: number): Promise<void> {
-  const [row] = await db.delete(documents).where(eq(documents.id, id)).returning();
+  const [row] = await db
+    .delete(documents)
+    .where(and(eq(documents.id, id), eq(documents.roomId, db.roomId)))
+    .returning();
   if (!row) throw new AppError('documents.errors.notFound');
   try {
     await storage.remove(row.storedPath);

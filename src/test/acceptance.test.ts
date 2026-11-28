@@ -2,11 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDb, type Db } from '@/db';
+import { createDb, inRoom, type BaseDb, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import { expenses } from '@/db/schema';
 import { changeStage, createCandidate, getCandidate, listStageHistory } from '@/features/candidates/service';
 import { commissionTotals, generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
+import { createRoom } from '@/features/rooms/service';
 import { createEmployer } from '@/features/employers/service';
 import { addReimbursement } from '@/features/expenses/reimbursements';
 import { addExpense, expenseTotals } from '@/features/expenses/service';
@@ -18,16 +19,18 @@ import { addMonths, monthOf, today } from '@/lib/dates';
 import { STAGES } from '@/lib/stages';
 
 let dir: string;
+let base: BaseDb;
 let db: Db;
 
 beforeAll(async () => {
   dir = await mkdtemp(path.join(os.tmpdir(), 'hr-acceptance-'));
-  db = createDb('file:' + path.join(dir, 'acceptance.db'));
-  await migrate(db);
+  base = createDb('file:' + path.join(dir, 'acceptance.db'));
+  await migrate(base);
+  db = inRoom(base, (await createRoom(base, 'Приёмка')).id);
 });
 
 afterAll(async () => {
-  (db as unknown as { $client: { close(): void } }).$client.close();
+  (base as unknown as { $client: { close(): void } }).$client.close();
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -126,6 +129,7 @@ describe('один кандидат проходит все этапы, расх
     const user = await createUser(db, { login: 'fk', name: 'FK', password: 'password123' });
     await expect(
       db.insert(expenses).values({
+        roomId: db.roomId,
         candidateId: 9999,
         category: 'other',
         date: today(),
