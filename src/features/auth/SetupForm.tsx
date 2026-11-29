@@ -9,7 +9,8 @@ export function SetupForm() {
   const { onSubmit, pending, formError, fieldError } = useActionForm(setup);
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    // POST even before the page's scripts run: a plain GET would put the password in the address.
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
       <FormError message={formError} />
       <Field label={t('fields.name')} htmlFor="name" error={fieldError('name')}>
         <Input id="name" name="name" autoComplete="name" required autoFocus />

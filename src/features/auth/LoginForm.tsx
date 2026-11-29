@@ -9,7 +9,8 @@ export function LoginForm() {
   const { onSubmit, pending, formError } = useActionForm(login);
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    // POST even before the page's scripts run: a plain GET would put the password in the address.
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
       <FormError message={formError} />
       <Field label={t('fields.login')} htmlFor="login">
         <Input id="login" name="login" autoComplete="username" required autoFocus />
