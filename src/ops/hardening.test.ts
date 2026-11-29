@@ -73,7 +73,9 @@ describe('upload command in its own process group', () => {
     const pidFile = path.join(root, 'sleep.pid');
     const wrapper = await script('upload.sh', `sleep 60 &\necho $! > "${pidFile}"\nwait`);
     const started = Date.now();
-    const result = await runBackup(options({ uploadCommand: `${wrapper} {file}`, uploadTimeoutMs: 500 }));
+    // 2 s, not less: the wrapper must have time to start its child and write the
+    // pid file even while the rest of the suite loads the machine.
+    const result = await runBackup(options({ uploadCommand: `${wrapper} {file}`, uploadTimeoutMs: 2000 }));
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(result.ok).toBe(false);
     expect(result.status).toMatchObject({ uploaded: false });
