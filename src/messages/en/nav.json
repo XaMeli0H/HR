@@ -19,5 +19,7 @@
   "scale": "Scale",
   "language": "Language",
   "signOut": "Sign out",
-  "overdue": "Overdue deadlines: {count}"
+  "overdue": "Overdue deadlines: {count}",
+  "openMenu": "Open menu",
+  "closeMenu": "Close menu"
 }

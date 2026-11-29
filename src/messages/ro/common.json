@@ -39,5 +39,7 @@
     "searchHint": "Începeți să tastați numele",
     "tooMany": "Se afișează primii {shown, number} din {count, number} — precizați căutarea",
     "noMatches": "Nu s-a găsit nimeni"
-  }
+  },
+  "filters": "Filtre",
+  "filtersActive": "Filtre: {count}"
 }

@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Button, buttonClass, Input, Select } from '@/components/ui';
+import { Button, buttonClass, FilterToggle, Input, Select } from '@/components/ui';
 import { VACANCY_STATUSES } from '@/db/enums';
 import type { VacancyPageFilter } from './service';
 
@@ -17,6 +17,8 @@ type VacancyFiltersProps = {
 export function VacancyFilters({ filter, employers, hidden = 0, showAllHref }: VacancyFiltersProps) {
   const t = useTranslations('vacancies');
   const active = Object.values(filter).some(Boolean);
+  // Set controls behind the phone's "Filters" button (everything but the search field).
+  const setCount = [filter.status, filter.employerId, filter.includeArchived].filter(Boolean).length;
   return (
     <form method="get" action="/vacancies" className="mb-4 flex flex-wrap items-center gap-2">
       <Input
@@ -25,43 +27,45 @@ export function VacancyFilters({ filter, employers, hidden = 0, showAllHref }: V
         defaultValue={filter.q ?? ''}
         placeholder={t('filters.qPlaceholder')}
         aria-label={t('filters.q')}
-        className="w-64"
+        className="min-w-0 flex-1 sm:w-64 sm:flex-none"
       />
-      <Select name="status" defaultValue={filter.status ?? ''} aria-label={t('fields.status')} className="w-auto">
-        <option value="">{t('filters.anyStatus')}</option>
-        {VACANCY_STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {t(`statuses.${s}`)}
-          </option>
-        ))}
-      </Select>
-      <Select name="employerId" defaultValue={filter.employerId ?? ''} aria-label={t('fields.employer')} className="w-56">
-        <option value="">{t('filters.anyEmployer')}</option>
-        {employers.map((e) => (
-          <option key={e.id} value={e.id}>
-            {e.archived ? t('archivedEmployer', { name: e.name }) : e.name}
-          </option>
-        ))}
-      </Select>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="archived"
-          value="1"
-          defaultChecked={filter.includeArchived}
-          className="accent-accent size-4"
-        />
-        {t('filters.includeArchived')}
-      </label>
-      <Button type="submit" variant="secondary">
-        <Search className="size-4" aria-hidden />
-        {t('filters.apply')}
-      </Button>
-      {active && (
-        <Link href="/vacancies" className={buttonClass('ghost')}>
-          {t('filters.reset')}
-        </Link>
-      )}
+      <FilterToggle activeCount={setCount}>
+        <Select name="status" defaultValue={filter.status ?? ''} aria-label={t('fields.status')} className="sm:w-auto">
+          <option value="">{t('filters.anyStatus')}</option>
+          {VACANCY_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t(`statuses.${s}`)}
+            </option>
+          ))}
+        </Select>
+        <Select name="employerId" defaultValue={filter.employerId ?? ''} aria-label={t('fields.employer')} className="sm:w-56">
+          <option value="">{t('filters.anyEmployer')}</option>
+          {employers.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.archived ? t('archivedEmployer', { name: e.name }) : e.name}
+            </option>
+          ))}
+        </Select>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="archived"
+            value="1"
+            defaultChecked={filter.includeArchived}
+            className="accent-accent size-4"
+          />
+          {t('filters.includeArchived')}
+        </label>
+        <Button type="submit" variant="secondary">
+          <Search className="size-4" aria-hidden />
+          {t('filters.apply')}
+        </Button>
+        {active && (
+          <Link href="/vacancies" className={buttonClass('ghost')}>
+            {t('filters.reset')}
+          </Link>
+        )}
+      </FilterToggle>
       {hidden > 0 && showAllHref && (
         <Link href={showAllHref} className="text-muted hover:text-fg text-sm underline-offset-2 hover:underline">
           {t('filters.hiddenArchived', { count: hidden })}

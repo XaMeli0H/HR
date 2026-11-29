@@ -67,10 +67,10 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
                       {e.archivedAt !== null && <Badge>{t('archived')}</Badge>}
                     </span>
                   </Td>
-                  <Td className="text-muted">{e.idno ?? t('notSet')}</Td>
-                  <Td>{e.contactName ?? t('notSet')}</Td>
-                  <Td className="text-muted">{e.contactPhone ?? t('notSet')}</Td>
-                  <Td>{e.vacancyCount}</Td>
+                  <Td label={t('fields.idno')} className="text-muted">{e.idno ?? t('notSet')}</Td>
+                  <Td label={t('fields.contactName')}>{e.contactName ?? t('notSet')}</Td>
+                  <Td label={t('fields.contactPhone')} className="text-muted">{e.contactPhone ?? t('notSet')}</Td>
+                  <Td label={t('fields.vacancies')}>{e.vacancyCount}</Td>
                 </tr>
               ))}
             </tbody>

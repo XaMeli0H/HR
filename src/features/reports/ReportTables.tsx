@@ -34,7 +34,7 @@ export function FunnelTable({ report }: { report: FunnelReport }) {
   return (
     <div className="grid gap-4">
       <Card>
-        <Table>
+        <Table stack={false}>
           <thead>
             <tr>
               <Th>{t('reports.columns.stage')}</Th>
@@ -83,7 +83,7 @@ export function ExpensesTables({ report, baseCurrency, pager }: { report: Expens
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card title={t('reports.expenses.byCategory')}>
-        <Table>
+        <Table stack={false}>
           <tbody>
             {report.byCategory.map((c) => (
               <tr key={c.category}>
@@ -99,7 +99,7 @@ export function ExpensesTables({ report, baseCurrency, pager }: { report: Expens
         </Table>
       </Card>
       <Card title={t('reports.expenses.byCandidate')}>
-        <Table>
+        <Table stack={false}>
           <tbody>
             {report.byCandidate.map((c) => (
               <tr key={c.candidateId}>
@@ -125,7 +125,7 @@ export function CommissionTable({ report, baseCurrency }: { report: CommissionRe
   if (report.rows.length === 0) return <Card><EmptyState title={t('reports.emptyPeriod')} /></Card>;
   return (
     <Card>
-      <Table>
+      <Table stack={false}>
         <thead>
           <tr>
             <Th>{t('reports.columns.period')}</Th>
@@ -175,20 +175,20 @@ export function PaybackTable({ report, baseCurrency, pager }: { report: PaybackR
           {report.rows.map((r) => (
             <tr key={r.candidateId}>
               <Td>{r.name}</Td>
-              <Td className={num}>{money(r.expensesBaseMinor)}</Td>
-              <Td className={num}>{money(r.reimbursedBaseMinor)}</Td>
-              <Td className={num}>{money(r.accruedBaseMinor)}</Td>
-              <Td className={num}>{money(r.receivedBaseMinor)}</Td>
-              <Td className={`${num} font-medium ${balanceTone(r.balanceMinor)}`}>{money(r.balanceMinor)}</Td>
+              <Td label={t('reports.columns.expenses')} className={num}>{money(r.expensesBaseMinor)}</Td>
+              <Td label={t('reports.columns.reimbursed')} className={num}>{money(r.reimbursedBaseMinor)}</Td>
+              <Td label={t('reports.columns.accrued')} className={num}>{money(r.accruedBaseMinor)}</Td>
+              <Td label={t('reports.columns.received')} className={num}>{money(r.receivedBaseMinor)}</Td>
+              <Td label={t('reports.columns.balance')} className={`${num} font-medium ${balanceTone(r.balanceMinor)}`}>{money(r.balanceMinor)}</Td>
             </tr>
           ))}
           <tr className={totalRow}>
             <Td>{t('reports.total')}</Td>
-            <Td className={num}>{money(report.totals.expensesBaseMinor)}</Td>
-            <Td className={num}>{money(report.totals.reimbursedBaseMinor)}</Td>
-            <Td className={num}>{money(report.totals.accruedBaseMinor)}</Td>
-            <Td className={num}>{money(report.totals.receivedBaseMinor)}</Td>
-            <Td className={`${num} ${balanceTone(report.totals.balanceMinor)}`}>{money(report.totals.balanceMinor)}</Td>
+            <Td label={t('reports.columns.expenses')} className={num}>{money(report.totals.expensesBaseMinor)}</Td>
+            <Td label={t('reports.columns.reimbursed')} className={num}>{money(report.totals.reimbursedBaseMinor)}</Td>
+            <Td label={t('reports.columns.accrued')} className={num}>{money(report.totals.accruedBaseMinor)}</Td>
+            <Td label={t('reports.columns.received')} className={num}>{money(report.totals.receivedBaseMinor)}</Td>
+            <Td label={t('reports.columns.balance')} className={`${num} ${balanceTone(report.totals.balanceMinor)}`}>{money(report.totals.balanceMinor)}</Td>
           </tr>
         </tbody>
       </Table>
@@ -219,18 +219,18 @@ export function EmployersTable({ report, baseCurrency, pager }: { report: Employ
           {rows.map((r) => (
             <tr key={r.employerId}>
               <Td>{r.name}</Td>
-              <Td className={num}>{r.openVacancies}</Td>
-              <Td className={num}>{r.workingPlacements}</Td>
-              <Td className={num}>{money(r.accruedBaseMinor)}</Td>
-              <Td className={num}>{money(r.receivedBaseMinor)}</Td>
+              <Td label={t('reports.columns.openVacancies')} className={num}>{r.openVacancies}</Td>
+              <Td label={t('reports.columns.workingPlacements')} className={num}>{r.workingPlacements}</Td>
+              <Td label={t('reports.columns.accrued')} className={num}>{money(r.accruedBaseMinor)}</Td>
+              <Td label={t('reports.columns.received')} className={num}>{money(r.receivedBaseMinor)}</Td>
             </tr>
           ))}
           <tr className={totalRow}>
             <Td>{t('reports.total')}</Td>
-            <Td className={num}>{totals.openVacancies}</Td>
-            <Td className={num}>{totals.workingPlacements}</Td>
-            <Td className={num}>{money(totals.accruedBaseMinor)}</Td>
-            <Td className={num}>{money(totals.receivedBaseMinor)}</Td>
+            <Td label={t('reports.columns.openVacancies')} className={num}>{totals.openVacancies}</Td>
+            <Td label={t('reports.columns.workingPlacements')} className={num}>{totals.workingPlacements}</Td>
+            <Td label={t('reports.columns.accrued')} className={num}>{money(totals.accruedBaseMinor)}</Td>
+            <Td label={t('reports.columns.received')} className={num}>{money(totals.receivedBaseMinor)}</Td>
           </tr>
         </tbody>
       </Table>

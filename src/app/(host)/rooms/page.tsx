@@ -47,9 +47,9 @@ export default async function RoomsPage() {
                       {room.demo === 'started' && <Badge tone="danger">{t('demoBroken')}</Badge>}
                     </span>
                   </Td>
-                  <Td>{room.candidates}</Td>
-                  <Td>{room.employees}</Td>
-                  <Td>{formatDay(room.createdAt)}</Td>
+                  <Td label={t('candidates')}>{room.candidates}</Td>
+                  <Td label={t('employees')}>{room.employees}</Td>
+                  <Td label={t('createdAt')}>{formatDay(room.createdAt)}</Td>
                   <Td actions>
                     <RoomRowActions
                       id={room.id}
@@ -65,7 +65,7 @@ export default async function RoomsPage() {
         <p className="text-muted mt-4 text-sm">{t('staffHint')}</p>
       </Card>
       <Card className="mt-6" title={t('hosts.title')} actions={<AddHostButton />}>
-        <Table>
+        <Table stack={false}>
           <thead>
             <tr>
               <Th>{t('name')}</Th>

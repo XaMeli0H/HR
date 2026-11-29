@@ -13,22 +13,23 @@ export default async function HostLayout({ children }: { children: ReactNode }) 
   const [t, { theme }] = await Promise.all([getTranslations(), getPreferences()]);
   return (
     <div className="bg-surface flex min-h-dvh flex-col">
-      <header className="bg-bg flex max-w-full min-w-0 flex-wrap items-center gap-3 border-b px-4 py-2">
+      <header className="bg-bg flex max-w-full min-w-0 flex-wrap items-center gap-1.5 border-b px-3 py-2 sm:gap-3 sm:px-4">
         <p className="text-accent mr-auto font-semibold">{t('common.appName')}</p>
         <ThemeSwitcher initial={theme} />
         <LocaleSwitcher />
-        <span className="ml-2 text-sm font-medium">{host.name}</span>
+        {/* On a phone the bar keeps one row: no name, the sign-out button shows only its icon. */}
+        <span className="ml-2 hidden text-sm font-medium sm:inline">{host.name}</span>
         <form action={logout}>
           <button
             type="submit"
-            className="text-muted hover:text-fg hover:bg-surface-hover flex items-center gap-1.5 rounded-md px-2 py-1 text-sm"
+            className="text-muted hover:text-fg hover:bg-surface-hover flex items-center gap-1.5 rounded-md p-2 text-sm sm:px-2 sm:py-1"
           >
             <LogOut className="size-4" aria-hidden />
-            {t('nav.signOut')}
+            <span className="max-sm:sr-only">{t('nav.signOut')}</span>
           </button>
         </form>
       </header>
-      <main className="mx-auto w-full max-w-4xl flex-1 p-4 md:p-6">{children}</main>
+      <main className="mx-auto w-full max-w-4xl flex-1 p-3 sm:p-4 md:p-6">{children}</main>
     </div>
   );
 }

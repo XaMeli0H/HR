@@ -66,8 +66,8 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
               {done.map((d) => (
                 <tr key={d.id}>
                   <Td className="text-muted whitespace-nowrap">{formatDate(d.dueDate)}</Td>
-                  <Td className="text-muted">{d.title}</Td>
-                  <Td className="text-muted">
+                  <Td label={t('fields.title')} className="text-muted">{d.title}</Td>
+                  <Td label={t('fields.candidate')} className="text-muted">
                     {d.candidateId === null ? (
                       t('noCandidate')
                     ) : (
@@ -76,7 +76,7 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
                       </Link>
                     )}
                   </Td>
-                  <Td className="text-muted">{d.assignedUserName ?? t('noAssignee')}</Td>
+                  <Td label={t('fields.assignee')} className="text-muted">{d.assignedUserName ?? t('noAssignee')}</Td>
                   <Td actions>
                     <div className="flex justify-end">
                       <DeadlineRowActions id={d.id} done />

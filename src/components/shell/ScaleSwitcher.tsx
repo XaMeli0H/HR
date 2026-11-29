@@ -24,7 +24,7 @@ export function ScaleSwitcher({ initial }: { initial: Scale }) {
       <select
         value={scale}
         onChange={(e) => choose(e.target.value)}
-        className="text-fg rounded-md border bg-transparent px-1.5 py-1"
+        className="text-fg rounded-md border bg-transparent px-1.5 py-1.5 max-sm:text-base sm:py-1"
       >
         {SCALES.map((s) => (
           <option key={s} value={s}>

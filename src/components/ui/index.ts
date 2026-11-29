@@ -5,6 +5,7 @@ export { ConfirmButton } from './ConfirmButton';
 export { Dialog } from './Dialog';
 export { EmptyState } from './EmptyState';
 export { Field } from './Field';
+export { FilterToggle } from './FilterToggle';
 export { FormError } from './FormError';
 export { Input } from './Input';
 export { MoneyInput } from './MoneyInput';

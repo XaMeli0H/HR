@@ -39,5 +39,7 @@
     "searchHint": "Start typing a name",
     "tooMany": "Showing the first {shown, number} of {count, number} — refine the search",
     "noMatches": "Nobody found"
-  }
+  },
+  "filters": "Filters",
+  "filtersActive": "Filters: {count}"
 }

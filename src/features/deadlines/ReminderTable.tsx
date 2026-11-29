@@ -55,7 +55,7 @@ export function ReminderTable({ reminders, showCandidate = true, actions = true 
                   {r.overdue ? t('deadlines.overdueBy', { days: -r.daysLeft }) : t('deadlines.daysLeft', { days: r.daysLeft })}
                 </span>
               </Td>
-              <Td className="font-medium">
+              <Td label={t('deadlines.fields.title')} className="font-medium">
                 {href ? (
                   <Link href={href} className="hover:text-accent">
                     {titleOf(r)}
@@ -72,7 +72,7 @@ export function ReminderTable({ reminders, showCandidate = true, actions = true 
                 )}
               </Td>
               {showCandidate && (
-                <Td>
+                <Td label={t('deadlines.fields.candidate')}>
                   {r.candidateId !== null ? (
                     <Link href={`/candidates/${r.candidateId}`} className="hover:text-accent">
                       {r.candidateName}
@@ -82,12 +82,16 @@ export function ReminderTable({ reminders, showCandidate = true, actions = true 
                   )}
                 </Td>
               )}
-              <Td>
+              <Td label={t('deadlines.fields.source')}>
                 <Badge tone={r.source === 'manual' ? 'neutral' : 'accent'}>{t(`deadlines.sources.${r.source}`)}</Badge>
               </Td>
               {actions && (
                 <Td actions>
-                  <div className="flex justify-end">{r.source === 'manual' && <DeadlineRowActions id={r.id} />}</div>
+                  {r.source === 'manual' && (
+                    <div className="flex justify-end">
+                      <DeadlineRowActions id={r.id} />
+                    </div>
+                  )}
                 </Td>
               )}
             </tr>

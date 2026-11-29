@@ -53,11 +53,11 @@ export default async function CandidateDocumentsPage({ params }: PageProps<'/can
             {documents.map((d) => (
               <tr key={d.id}>
                 <Td className="whitespace-nowrap">{t(`types.${d.type}`)}</Td>
-                <Td>
+                <Td label={t('fields.title')}>
                   {d.title ?? <span className="text-muted">—</span>}
                   {d.notes && <span className="text-muted block text-xs">{d.notes}</span>}
                 </Td>
-                <Td>
+                <Td label={t('fields.file')}>
                   <a
                     href={`/api/files/${d.id}`}
                     target="_blank"
@@ -68,11 +68,11 @@ export default async function CandidateDocumentsPage({ params }: PageProps<'/can
                     {d.fileName}
                   </a>
                 </Td>
-                <Td className="text-muted whitespace-nowrap">{d.issuedAt ? formatDate(d.issuedAt) : '—'}</Td>
-                <Td className="text-muted whitespace-nowrap">{d.expiresAt ? formatDate(d.expiresAt) : '—'}</Td>
-                <Td>{status(documentStatus(d.expiresAt, todayDate))}</Td>
-                <Td className="text-muted text-right whitespace-nowrap">{size(d.sizeBytes)}</Td>
-                <Td className="text-muted">{d.uploadedByName}</Td>
+                <Td label={t('fields.issuedAt')} className="text-muted whitespace-nowrap">{d.issuedAt ? formatDate(d.issuedAt) : '—'}</Td>
+                <Td label={t('fields.expiresAt')} className="text-muted whitespace-nowrap">{d.expiresAt ? formatDate(d.expiresAt) : '—'}</Td>
+                <Td label={t('fields.status')}>{status(documentStatus(d.expiresAt, todayDate))}</Td>
+                <Td label={t('fields.size')} className="text-muted text-right whitespace-nowrap">{size(d.sizeBytes)}</Td>
+                <Td label={t('fields.uploadedBy')} className="text-muted">{d.uploadedByName}</Td>
                 <Td actions>
                   <div className="flex justify-end">
                     <DeleteDocumentButton id={d.id} fileName={d.fileName} />

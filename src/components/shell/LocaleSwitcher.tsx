@@ -22,13 +22,13 @@ export function LocaleSwitcher() {
 
   return (
     <label className="text-muted flex items-center gap-1 text-sm">
-      <Languages className="size-4" aria-hidden />
+      <Languages className="size-4 max-sm:hidden" aria-hidden />
       <span className="sr-only">{t('language')}</span>
       <select
         value={locale}
         disabled={pending}
         onChange={(e) => choose(e.target.value)}
-        className="text-fg rounded-md border bg-transparent px-1.5 py-1"
+        className="text-fg rounded-md border bg-transparent px-1.5 py-1.5 max-sm:text-base sm:py-1"
       >
         {LOCALES.map((l) => (
           <option key={l} value={l} lang={l}>

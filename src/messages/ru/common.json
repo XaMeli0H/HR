@@ -39,5 +39,7 @@
     "searchHint": "Начните вводить имя",
     "tooMany": "Показаны первые {shown, number} из {count, number} — уточните поиск",
     "noMatches": "Никого не нашли"
-  }
+  },
+  "filters": "Фильтры",
+  "filtersActive": "Фильтры: {count}"
 }

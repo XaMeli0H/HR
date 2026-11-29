@@ -60,14 +60,14 @@ export default async function ExpensesPage({ searchParams }: PageProps<'/expense
               {rows.map((e) => (
                 <tr key={e.id}>
                   <Td className="text-muted whitespace-nowrap">{formatDate(e.date)}</Td>
-                  <Td className="font-medium">
+                  <Td label={t('expenses.fields.candidate')} className="font-medium">
                     <Link href={`/candidates/${e.candidateId}/expenses`} className="hover:text-accent">
                       {e.candidateName}
                     </Link>
                   </Td>
-                  <Td>{t(`expenses.categories.${e.category}`)}</Td>
-                  <Td className="text-muted">{e.stage ? t(`stages.${e.stage}`) : t('expenses.noStage')}</Td>
-                  <Td className="text-right whitespace-nowrap">
+                  <Td label={t('expenses.fields.category')}>{t(`expenses.categories.${e.category}`)}</Td>
+                  <Td label={t('expenses.fields.stage')} className="text-muted">{e.stage ? t(`stages.${e.stage}`) : t('expenses.noStage')}</Td>
+                  <Td label={t('expenses.fields.amount')} className="text-right whitespace-nowrap">
                     {formatMoney(e.amountMinor, e.currency, locale)}
                     {e.currency !== baseCurrency && (
                       <span className="text-muted block text-xs">
@@ -75,7 +75,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<'/expense
                       </span>
                     )}
                   </Td>
-                  <Td className="text-muted">{t(`expenses.reimbursableBy.${e.reimbursableBy}`)}</Td>
+                  <Td label={t('expenses.fields.reimbursableBy')} className="text-muted">{t(`expenses.reimbursableBy.${e.reimbursableBy}`)}</Td>
                 </tr>
               ))}
             </tbody>

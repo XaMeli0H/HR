@@ -94,3 +94,97 @@
     outline-offset: 0.125rem;
   }
 }
+
+/*
+ * Phone-sized tables (`.table-stack`, the default of <Table>): below `sm` every
+ * row becomes a card and every cell a line "label … value", the label taken from
+ * the cell's `data-label` (<Td label>). A cell without a label (the row's name)
+ * is the card's heading, row buttons sit at its bottom. Unlayered on purpose: it
+ * must win over the utility classes cells carry for the wide layout
+ * (`whitespace-nowrap`, `text-right`, `w-0`, `border-b`).
+ */
+@media (width < 40rem) {
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tfoot {
+    display: block;
+  }
+
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table-stack tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table-stack tbody tr:first-child {
+    padding-top: 0;
+  }
+
+  .table-stack tbody:last-child tr:last-child,
+  .table-stack tfoot tr:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .table-stack td,
+  .table-stack th {
+    display: flow-root;
+    width: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table-stack td[data-label] {
+    text-align: right;
+  }
+
+  .table-stack td[data-label]::before {
+    content: attr(data-label);
+    float: left;
+    margin-right: 0.75rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    text-align: left;
+    overflow-wrap: normal;
+  }
+
+  /* Empty cells only add noise to a card. */
+  .table-stack td:empty {
+    display: none;
+  }
+
+  .table-stack td[data-actions] {
+    padding-top: 0.25rem;
+    text-align: right;
+  }
+
+  /* A row with its own background (overdue deadline, totals) is a tinted card with inner padding. */
+  .table-stack :is(tbody, tfoot) tr:is([class^='bg-'], [class*=' bg-']) {
+    margin-top: 0.25rem;
+    padding: 0.625rem 0.75rem;
+    border-bottom: 0;
+    border-radius: 0.375rem;
+  }
+}
+
+/* Fields scrolled into view (focus, validation) must not end up under the sticky phone bar. */
+@media (width < 48rem) {
+  html {
+    scroll-padding-top: 4rem;
+  }
+}

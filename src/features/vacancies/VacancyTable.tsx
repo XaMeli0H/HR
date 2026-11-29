@@ -32,17 +32,17 @@ export function VacancyTable({ vacancies, showEmployer = true }: { vacancies: Va
               </Link>
             </Td>
             {showEmployer && (
-              <Td>
+              <Td label={t('fields.employer')}>
                 <Link href={`/employers/${v.employerId}`} className="hover:text-accent">
                   {v.employerArchived ? t('archivedEmployer', { name: v.employerName }) : v.employerName}
                 </Link>
               </Td>
             )}
-            <Td className="text-muted">{v.location ?? t('notSet')}</Td>
-            <Td>{v.headcount}</Td>
-            <Td>{v.salaryMinor == null ? t('notSet') : formatMoney(v.salaryMinor, v.salaryCurrency, locale)}</Td>
-            <Td>{v.defaultCommissionBps == null ? t('notSet') : `${bpsToPercentInput(v.defaultCommissionBps)} %`}</Td>
-            <Td>
+            <Td label={t('fields.location')} className="text-muted">{v.location ?? t('notSet')}</Td>
+            <Td label={t('fields.headcount')}>{v.headcount}</Td>
+            <Td label={t('fields.salary')}>{v.salaryMinor == null ? t('notSet') : formatMoney(v.salaryMinor, v.salaryCurrency, locale)}</Td>
+            <Td label={t('fields.commission')}>{v.defaultCommissionBps == null ? t('notSet') : `${bpsToPercentInput(v.defaultCommissionBps)} %`}</Td>
+            <Td label={t('fields.status')}>
               <VacancyStatusBadge status={v.status} />
             </Td>
           </tr>

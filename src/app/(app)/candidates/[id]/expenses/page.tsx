@@ -29,7 +29,7 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
   const money = (minor: number, currency: Currency = baseCurrency) => formatMoney(minor, currency, locale);
   /** Original amount, with the base amount below it when they differ. */
   const amountCell = (r: { amountMinor: number; currency: Currency; baseAmountMinor: number }) => (
-    <Td className="text-right whitespace-nowrap">
+    <Td label={t('expenses.fields.amount')} className="text-right whitespace-nowrap">
       {money(r.amountMinor, r.currency)}
       {r.currency !== baseCurrency && <span className="text-muted block text-xs">{money(r.baseAmountMinor)}</span>}
     </Td>
@@ -71,11 +71,11 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
               {expenses.map((e) => (
                 <tr key={e.id}>
                   <Td className="text-muted whitespace-nowrap">{formatDate(e.date)}</Td>
-                  <Td>{t(`expenses.categories.${e.category}`)}</Td>
-                  <Td className="text-muted">{e.stage ? t(`stages.${e.stage}`) : t('expenses.noStage')}</Td>
+                  <Td label={t('expenses.fields.category')}>{t(`expenses.categories.${e.category}`)}</Td>
+                  <Td label={t('expenses.fields.stage')} className="text-muted">{e.stage ? t(`stages.${e.stage}`) : t('expenses.noStage')}</Td>
                   {amountCell(e)}
-                  <Td className="text-muted">{t(`expenses.reimbursableBy.${e.reimbursableBy}`)}</Td>
-                  <Td className="text-muted">{e.description}</Td>
+                  <Td label={t('expenses.fields.reimbursableBy')} className="text-muted">{t(`expenses.reimbursableBy.${e.reimbursableBy}`)}</Td>
+                  <Td label={t('expenses.fields.description')} className="text-muted">{e.description}</Td>
                   <Td actions>
                     <div className="flex items-start justify-end gap-1">
                       <ExpenseFormButton
@@ -146,12 +146,12 @@ export default async function CandidateExpensesPage({ params }: PageProps<'/cand
               {reimbursements.map((r) => (
                 <tr key={r.id}>
                   <Td className="text-muted whitespace-nowrap">{formatDate(r.date)}</Td>
-                  <Td>{t(`expenses.payers.${r.payer}`)}</Td>
+                  <Td label={t('expenses.fields.payer')}>{t(`expenses.payers.${r.payer}`)}</Td>
                   {amountCell(r)}
-                  <Td className="text-muted">
+                  <Td label={t('expenses.fields.expense')} className="text-muted">
                     {r.expenseId ? (labels.get(r.expenseId) ?? t('expenses.noExpense')) : t('expenses.noExpense')}
                   </Td>
-                  <Td className="text-muted">{r.notes}</Td>
+                  <Td label={t('expenses.fields.notes')} className="text-muted">{r.notes}</Td>
                   <Td actions>
                     <div className="flex justify-end">
                       <DeleteRecordButton kind="reimbursement" id={r.id} />

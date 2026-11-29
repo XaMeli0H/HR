@@ -32,7 +32,7 @@ export function ThemeSwitcher({ initial }: { initial: Theme }) {
             aria-label={t(value)}
             onClick={() => choose(value)}
             className={cn(
-              'rounded p-1.5',
+              'rounded p-2 sm:p-1.5',
               theme === value ? 'bg-surface-hover text-fg' : 'text-muted hover:text-fg',
             )}
           >

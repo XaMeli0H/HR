@@ -72,15 +72,15 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                       {c.firstName} {c.lastName}
                     </Link>
                   </Td>
-                  <Td>{countryName(c.country, locale)}</Td>
-                  <Td>
+                  <Td label={t('candidates.fields.country')}>{countryName(c.country, locale)}</Td>
+                  <Td label={t('candidates.fields.stage')}>
                     <StageStrip stage={c.stage} />
                   </Td>
-                  <Td className="text-muted">{c.status === 'active' ? daysOnStageText(t, daysOnStage(c.stageSince, now)) : t('candidates.notSet')}</Td>
-                  <Td>
+                  <Td label={t('candidates.fields.daysOnStage')} className="text-muted">{c.status === 'active' ? daysOnStageText(t, daysOnStage(c.stageSince, now)) : t('candidates.notSet')}</Td>
+                  <Td label={t('candidates.fields.status')}>
                     <StatusBadge status={c.status} stage={c.stage} />
                   </Td>
-                  <Td className="text-muted">{c.passportNumber ?? t('candidates.notSet')}</Td>
+                  <Td label={t('candidates.fields.passportNumber')} className="text-muted">{c.passportNumber ?? t('candidates.notSet')}</Td>
                 </tr>
               ))}
             </tbody>

@@ -48,9 +48,9 @@ export default async function SettingsPage() {
               {users.map((user) => (
                 <tr key={user.id}>
                   <Td className={user.disabledAt === null ? 'font-medium' : 'text-muted font-medium'}>{user.name}</Td>
-                  <Td className="text-muted">{user.login}</Td>
-                  <Td className="text-muted">{formatDay(user.createdAt)}</Td>
-                  <Td>
+                  <Td label={t('users.login')} className="text-muted">{user.login}</Td>
+                  <Td label={t('users.createdAt')} className="text-muted">{formatDay(user.createdAt)}</Td>
+                  <Td label={t('users.status')}>
                     {user.disabledAt === null ? (
                       <Badge tone="success">{t('users.active')}</Badge>
                     ) : (

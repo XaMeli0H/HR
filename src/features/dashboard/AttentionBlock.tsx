@@ -39,9 +39,10 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="relative overflow-x-auto">
-            <ul className="flex gap-1">
+            {/* A phone shows the stages as a 3 × 3 grid instead of a row to scroll. */}
+            <ul className="grid grid-cols-3 gap-1 sm:flex">
               {STAGES.map((stage) => (
-                <li key={stage} className="min-w-[4.25rem] flex-1">
+                <li key={stage} className="sm:min-w-[4.25rem] sm:flex-1">
                   <Link
                     href={`/candidates?stage=${stage}&status=active`}
                     className={cn(
@@ -82,10 +83,11 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
                         </Link>
                         <span className="text-muted block text-xs font-normal">{countryName(r.country, locale)}</span>
                       </Td>
-                      <Td>
+                      <Td label={t('candidates.fields.stage')}>
                         <StageStrip stage={r.stage} />
                       </Td>
                       <Td
+                        label={t('candidates.fields.daysOnStage')}
                         className={cn(
                           'whitespace-nowrap',
                           r.daysOnStage >= STAGE_DANGER_DAYS
@@ -97,7 +99,7 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
                       >
                         {daysOnStageText(t, r.daysOnStage)}
                       </Td>
-                      <Td>
+                      <Td label={t('dashboard.attention.nextReminder')}>
                         {r.nextReminder ? (
                           <span className={cn(r.nextReminder.overdue && 'text-danger')}>
                             <span className="whitespace-nowrap">{formatDate(r.nextReminder.dueDate)}</span>
@@ -107,7 +109,7 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
                           <span className="text-muted">{t('candidates.notSet')}</span>
                         )}
                       </Td>
-                      <Td className={cn(!r.responsibleName && 'text-muted')}>{r.responsibleName ?? t('candidates.notSet')}</Td>
+                      <Td label={t('candidates.fields.responsibleUserId')} className={cn(!r.responsibleName && 'text-muted')}>{r.responsibleName ?? t('candidates.notSet')}</Td>
                     </tr>
                   ))}
                 </tbody>

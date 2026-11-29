@@ -53,8 +53,8 @@ export default async function CandidateDeadlinesPage({ params }: PageProps<'/can
               {done.map((d) => (
                 <tr key={d.id}>
                   <Td className="text-muted whitespace-nowrap">{formatDate(d.dueDate)}</Td>
-                  <Td className="text-muted">{d.title}</Td>
-                  <Td className="text-muted">{d.assignedUserName}</Td>
+                  <Td label={t('fields.title')} className="text-muted">{d.title}</Td>
+                  <Td label={t('fields.assignee')} className="text-muted">{d.assignedUserName}</Td>
                   <Td actions>
                     <div className="flex justify-end">
                       <DeadlineRowActions id={d.id} done />

@@ -20,7 +20,7 @@ export function Tabs({ items }: { items: TabItem[] }) {
             href={item.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              '-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap',
+              '-mb-px border-b-2 px-3 py-2.5 text-sm whitespace-nowrap sm:py-2',
               active ? 'border-accent text-fg font-medium' : 'text-muted hover:text-fg border-transparent',
             )}
           >

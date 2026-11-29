@@ -19,5 +19,7 @@
   "scale": "Масштаб",
   "language": "Язык",
   "signOut": "Выйти",
-  "overdue": "Просрочено сроков: {count}"
+  "overdue": "Просрочено сроков: {count}",
+  "openMenu": "Открыть меню",
+  "closeMenu": "Закрыть меню"
 }

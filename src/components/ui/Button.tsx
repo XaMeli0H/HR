@@ -9,8 +9,9 @@ const VARIANTS = {
 } as const;
 
 const SIZES = {
-  sm: 'h-8 px-2.5 text-sm gap-1.5',
-  md: 'h-9 px-3.5 text-sm gap-2',
+  // A finger needs a bit more than a mouse: one step taller below `sm`.
+  sm: 'h-9 sm:h-8 px-2.5 text-sm gap-1.5',
+  md: 'h-10 sm:h-9 px-3.5 text-sm gap-2',
 } as const;
 
 export type ButtonVariant = keyof typeof VARIANTS;

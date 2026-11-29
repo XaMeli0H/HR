@@ -36,12 +36,12 @@ export function PlacedCandidates({ placements }: { placements: PlacementListItem
                     {p.candidateName}
                   </Link>
                 </Td>
-                <Td>
+                <Td label={tp('fields.status')}>
                   <PlacementStatusBadge status={p.status} />
                 </Td>
-                <Td className="text-muted whitespace-nowrap">{p.startDate ? formatDate(p.startDate) : tp('notSet')}</Td>
-                <Td className="text-right whitespace-nowrap">{formatMoney(p.salaryMinor, p.currency, locale)}</Td>
-                <Td className="text-right whitespace-nowrap">{formatPercent(p.commissionBps, locale)}</Td>
+                <Td label={tp('fields.startDate')} className="text-muted whitespace-nowrap">{p.startDate ? formatDate(p.startDate) : tp('notSet')}</Td>
+                <Td label={tp('fields.salary')} className="text-right whitespace-nowrap">{formatMoney(p.salaryMinor, p.currency, locale)}</Td>
+                <Td label={tp('fields.commission')} className="text-right whitespace-nowrap">{formatPercent(p.commissionBps, locale)}</Td>
               </tr>
             ))}
           </tbody>
