@@ -59,6 +59,9 @@ export type AttentionRow = {
     overdue: boolean;
     source: ReminderSource;
     documentType?: DocumentType;
+    /** a housing reminder's bed, needed for its text */
+    place?: Reminder['place'];
+    leaseEnd?: string;
   } | null;
   responsibleName: string | null;
 };
@@ -124,6 +127,8 @@ export async function attentionList(
               overdue: r.overdue,
               source: r.source,
               ...(r.documentType ? { documentType: r.documentType } : {}),
+              ...(r.place ? { place: r.place } : {}),
+              ...(r.leaseEnd ? { leaseEnd: r.leaseEnd } : {}),
             }
           : null,
         responsibleName: row.responsibleName,

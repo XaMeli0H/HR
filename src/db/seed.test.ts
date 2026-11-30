@@ -27,6 +27,7 @@ import { housingOverview } from '@/features/housing/queries';
 import { daysOnStage } from '@/features/candidates/tracker';
 import { attentionList } from '@/features/dashboard/service';
 import { listReminders } from '@/features/deadlines/reminders';
+import { reminderTitle } from '@/features/deadlines/reminderTitle';
 import { createEmployer, listEmployers } from '@/features/employers/service';
 import { paybackReport } from '@/features/reports/service';
 import { createFirstUser } from '@/features/settings/service';
@@ -167,6 +168,12 @@ describe('loadDemoHousing', () => {
     expect(overview.locations).toHaveLength(2);
     expect(overview.total.total).toBeGreaterThan(DORMITORY_BEDS);
     expect(overview.total.occupied).toBeGreaterThan(0);
+
+    // The dashboard shows housing reminders with their bed (a reminder without it broke the page).
+    const rows = await attentionList(room, { now: NOWS[0], today: dayOf(NOWS[0]), limit: 20 });
+    const housing = rows.flatMap((r) => (r.nextReminder && r.nextReminder.source !== 'manual' && r.nextReminder.place ? [r.nextReminder] : []));
+    expect(housing.length).toBeGreaterThan(0);
+    for (const r of rows) if (r.nextReminder) expect(reminderTitle((key) => key, r.nextReminder)).toBeTruthy();
 
     expect(await loadDemoHousing(base, room.roomId, host.id, NOWS[0])).toBe('hasHousing');
     expect((await housingOverview(room, dayOf(NOWS[0]), 14, {})).total.total).toBe(overview.total.total);
