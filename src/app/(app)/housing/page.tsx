@@ -1,12 +1,24 @@
 import { BedDouble, CalendarRange, History, Search, Upload, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Badge, Button, buttonClass, Card, EmptyState, Field, Input, PageHeader, Select, Table, Td, Th } from '@/components/ui';
+import { Button, buttonClass, Card, EmptyState, Field, Input, PageHeader, Select } from '@/components/ui';
 import { HOUSING_UNIT_KINDS } from '@/db/enums';
+import { listCandidateOptions } from '@/features/candidates/service';
+import { listEmployerOptions } from '@/features/employers/service';
+import { GroupBooking } from '@/features/housing/GroupBooking';
 import { countUnreadHousingEvents, listHousingEvents } from '@/features/housing/events';
 import { LocationFormButton, PropertyFormButton } from '@/features/housing/HousingForms';
 import { MarkEventsRead } from '@/features/housing/MarkEventsRead';
-import { findPlaces, getSoonDays, housingOverview, listLocations, type BedView } from '@/features/housing/queries';
+import { housingEconomics } from '@/features/housing/economics';
+import { BarLegend, LocationCards, MoneyRow, OverviewFilters, StayLists } from '@/features/housing/OverviewParts';
+import {
+  findPlaces,
+  getSoonDays,
+  housingOverview,
+  listLocations,
+  listPropertyOptions,
+  type OverviewFilter,
+} from '@/features/housing/queries';
 import { overviewParamsSchema } from '@/features/housing/schema';
 import { BED_STATUSES, SOON_DAYS_CHOICES, type StatusCounts } from '@/features/housing/status';
 import { listUsers } from '@/features/settings/service';
@@ -38,9 +50,17 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
   const date = params.date ?? todayDate;
   const days = params.days ?? (await getSoonDays(db));
   const searching = params.count !== undefined;
-  const [t, overview, locations, users, places, events, unread] = await Promise.all([
+  const filter: OverviewFilter = {
+    locationId: params.inLocation,
+    propertyId: params.property,
+    ownership: params.ownership,
+    kind: params.gender,
+    status: params.status,
+    employerId: params.employer,
+  };
+  const [t, overview, locations, users, places, events, unread, candidates, properties, employers] = await Promise.all([
     getTranslations('housing'),
-    housingOverview(db, date, days),
+    housingOverview(db, date, days, filter),
     listLocations(db),
     listUsers(db),
     searching
@@ -54,21 +74,29 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
       : Promise.resolve(null),
     listHousingEvents(db, user.id),
     countUnreadHousingEvents(db, user.id),
+    searching ? listCandidateOptions(db) : Promise.resolve([]),
+    listPropertyOptions(db),
+    listEmployerOptions(db),
   ]);
+  const economics = await housingEconomics(db, overview.propertyBeds, date);
+  const filterParams = {
+    inLocation: params.inLocation,
+    property: params.property,
+    ownership: params.ownership,
+    gender: params.gender,
+    status: params.status,
+    employer: params.employer,
+  };
+  const searchParamsKept = { count: params.count, from: params.from, to: params.to, location: params.location, kind: params.kind };
   const href = (next: Record<string, string | number | undefined>) => {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ date: params.date, days: params.days, ...next })) {
+    for (const [k, v] of Object.entries({ date: params.date, days: params.days, ...filterParams, ...next })) {
       if (v !== undefined) q.set(k, String(v));
     }
     const s = q.toString();
     return s ? `/housing?${s}` : '/housing';
   };
   const counts: StatusCounts & { overdue: number } = { ...overview.total, overdue: overview.overdue.length };
-  const place = (v: BedView) => (
-    <Link href={`/housing/properties/${v.propertyId}`} className="hover:text-accent">
-      {v.propertyName} · {t('unit.title', { number: v.unitNumber })} · {t('bed.short', { number: v.bedNumber })}
-    </Link>
-  );
 
   return (
     <>
@@ -100,6 +128,9 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
       />
 
       <form className="mb-4 flex flex-wrap items-end gap-3" action="/housing">
+        {Object.entries({ ...filterParams, ...searchParamsKept }).map(([k, v]) =>
+          v === undefined ? null : <input key={k} type="hidden" name={k} value={v} />,
+        )}
         <Field label={t('onDate')} htmlFor="housing-date">
           <Input id="housing-date" name="date" type="date" defaultValue={date} />
         </Field>
@@ -117,6 +148,15 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
         </Button>
       </form>
 
+      <OverviewFilters
+        action="/housing"
+        filter={filter}
+        keep={{ date: params.date, days: params.days, ...searchParamsKept }}
+        locations={locations}
+        properties={properties}
+        employers={employers}
+      />
+
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
         {(['total', ...BED_STATUSES, 'overdue'] as const).map((k) => (
           <div key={k} className="bg-surface rounded-lg border p-3">
@@ -126,10 +166,13 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
         ))}
       </div>
 
+      <MoneyRow economics={economics} propertyNames={new Map(properties.map((p) => [p.id, p.name]))} />
+
       <Card title={t('search.title')} className="mb-4">
         <form action="/housing" className="flex flex-wrap items-end gap-3">
           {params.date && <input type="hidden" name="date" value={params.date} />}
           {params.days && <input type="hidden" name="days" value={params.days} />}
+          {Object.entries(filterParams).map(([k, v]) => (v === undefined ? null : <input key={k} type="hidden" name={k} value={v} />))}
           <Field label={t('search.count')} htmlFor="search-count">
             <Input id="search-count" name="count" type="number" min={1} max={100} required defaultValue={params.count ?? 1} className="w-24" />
           </Field>
@@ -169,44 +212,13 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
             {places.length === 0 ? (
               <p className="text-muted text-sm">{t('search.nothing')}</p>
             ) : (
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>{t('fields.property')}</Th>
-                    <Th>{t('search.freeBeds')}</Th>
-                    <Th>{t('search.units')}</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {places.map((p) => (
-                    <tr key={p.propertyId}>
-                      <Td className="font-medium">
-                        <Link href={`/housing/properties/${p.propertyId}`} className="hover:text-accent">
-                          {p.propertyName}
-                        </Link>
-                        <span className="text-muted ml-2 text-xs">{p.locationName}</span>
-                      </Td>
-                      <Td label={t('search.freeBeds')}>
-                        <span className="flex items-center gap-2">
-                          {p.free}
-                          {p.oneUnit ? (
-                            <Badge tone="success">{t('search.oneUnit')}</Badge>
-                          ) : p.free >= params.count! ? (
-                            <Badge tone="accent">{t('search.fits')}</Badge>
-                          ) : (
-                            <Badge tone="warning">{t('search.partly')}</Badge>
-                          )}
-                        </span>
-                      </Td>
-                      <Td label={t('search.units')} className="text-muted text-sm">
-                        {p.units
-                          .map((u) => `${t('unit.title', { number: u.unitNumber })}: ${u.bedNumbers.join(', ')}`)
-                          .join(' · ')}
-                      </Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
+              <GroupBooking
+                places={places}
+                candidates={candidates}
+                fromDate={params.from ?? todayDate}
+                toDate={params.to ?? null}
+                count={params.count!}
+              />
             )}
           </div>
         )}
@@ -217,51 +229,12 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
           <EmptyState icon={<BedDouble className="size-8" aria-hidden />} title={t('empty')} />
         </Card>
       ) : (
-        <div className="mb-4 flex flex-col gap-4">
-          {overview.locations.map((l) => (
-            <Card
-              key={l.id}
-              title={l.name}
-              actions={
-                <span className="text-muted text-sm">
-                  {l.managerName ? t('location.managerIs', { name: l.managerName }) : t('location.noManager')}
-                </span>
-              }
-            >
-              {l.properties.length === 0 ? (
-                <p className="text-muted text-sm">{t('property.none')}</p>
-              ) : (
-                <Table>
-                  <thead>
-                    <tr>
-                      <Th>{t('fields.property')}</Th>
-                      <Th>{t('status.occupied')}</Th>
-                      <Th>{t('status.soon_free')}</Th>
-                      <Th>{t('status.free')}</Th>
-                      <Th>{t('kpi.total')}</Th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {l.properties.map((p) => (
-                      <tr key={p.id} className="hover:bg-surface-hover">
-                        <Td className="font-medium">
-                          <Link href={`/housing/properties/${p.id}${params.date ? `?date=${params.date}` : ''}`} className="hover:text-accent">
-                            {p.name}
-                          </Link>
-                          <span className="text-muted ml-2 text-xs">{t(`ownership.${p.ownership}`)}</span>
-                        </Td>
-                        <Td label={t('status.occupied')}>{p.counts.occupied}</Td>
-                        <Td label={t('status.soon_free')} className="text-warning">{p.counts.soon_free}</Td>
-                        <Td label={t('status.free')} className="text-success">{p.counts.free}</Td>
-                        <Td label={t('kpi.total')}>{p.counts.total}</Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              )}
-            </Card>
-          ))}
-        </div>
+        <>
+          <div className="mb-2">
+            <BarLegend />
+          </div>
+          <LocationCards locations={overview.locations} dateQuery={params.date ? `?date=${params.date}` : ''} />
+        </>
       )}
 
       <Card
@@ -298,57 +271,7 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
         )}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title={t('lists.overdue', { count: overview.overdue.length })}>
-          {overview.overdue.length === 0 ? (
-            <p className="text-muted text-sm">{t('lists.none')}</p>
-          ) : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {overview.overdue.map((v) => (
-                <li key={v.bedId}>
-                  <Link href={`/candidates/${v.stay!.candidateId}/work`} className="font-medium hover:text-accent">
-                    {v.stay!.candidateName}
-                  </Link>{' '}
-                  <span className="text-danger">{t('lists.plannedWas', { date: formatDate(v.stay!.plannedCheckOutDate!) })}</span>
-                  <div className="text-muted">{place(v)}</div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card title={t('lists.leaving', { days })}>
-          {overview.leaving.length === 0 ? (
-            <p className="text-muted text-sm">{t('lists.none')}</p>
-          ) : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {overview.leaving.map((v) => (
-                <li key={v.bedId}>
-                  <span className="font-medium">{formatDate(v.stay!.plannedCheckOutDate!)}</span> ·{' '}
-                  <Link href={`/candidates/${v.stay!.candidateId}/work`} className="hover:text-accent">
-                    {v.stay!.candidateName}
-                  </Link>
-                  {v.nextBooking && <Badge tone="accent">{t('lists.nextBooked', { name: v.nextBooking.name })}</Badge>}
-                  <div className="text-muted">{place(v)}</div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card title={t('lists.arriving', { days })}>
-          {overview.arriving.length === 0 ? (
-            <p className="text-muted text-sm">{t('lists.none')}</p>
-          ) : (
-            <ul className="flex flex-col gap-2 text-sm">
-              {overview.arriving.map((v) => (
-                <li key={v.bedId}>
-                  <span className="font-medium">{formatDate(v.nextBooking!.fromDate)}</span> · {v.nextBooking!.name}
-                  <div className="text-muted">{place(v)}</div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+      <StayLists overdue={overview.overdue} leaving={overview.leaving} arriving={overview.arriving} days={days} />
       {params.date && (
         <p className="text-muted mt-4 text-sm">
           <Link href={href({ date: undefined })} className="hover:text-accent">

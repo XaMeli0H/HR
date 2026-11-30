@@ -21,6 +21,7 @@ import {
   checkIn,
   checkOut,
   createBooking,
+  createBookings,
   createLocation,
   createProperty,
   createUnit,
@@ -412,6 +413,39 @@ describe('review fixes', () => {
     await createBooking(db, { bedId: bed2, candidateId: anna, fromDate: '2046-01-01' }, userId);
     await expect(deleteCandidate(db, ravi)).rejects.toThrow('candidates.errors.hasRecords');
     await expect(deleteCandidate(db, anna)).rejects.toThrow('candidates.errors.hasRecords');
+  });
+});
+
+describe('booking several beds at once', () => {
+  it('books all the picked beds for the same days', async () => {
+    const booked = await createBookings(
+      db,
+      { fromDate: '2046-03-01', toDate: null, items: [{ bedId: bed1, candidateId: ravi }, { bedId: bed2, guestName: 'Гость' }] },
+      userId,
+    );
+    expect(booked.map((b) => [b.bedId, b.candidateId, b.guestName])).toEqual([
+      [bed1, ravi, null],
+      [bed2, null, 'Гость'],
+    ]);
+  });
+
+  it('books none when one bed is taken, and names that bed', async () => {
+    await checkIn(db, { bedId: bed2, candidateId: anna, checkInDate: '2046-01-01' }, userId);
+    await expect(
+      createBookings(
+        db,
+        { fromDate: '2046-03-01', items: [{ bedId: bed1, candidateId: ravi }, { bedId: bed2, guestName: 'Гость' }] },
+        userId,
+      ),
+    ).rejects.toMatchObject({ field: `bed_${bed2}` });
+    expect(await db.select().from(housingBookings).where(eq(housingBookings.roomId, db.roomId))).toEqual([]);
+  });
+
+  it('refuses one person on two beds, and an empty pick', async () => {
+    await expect(
+      createBookings(db, { fromDate: '2046-03-01', items: [{ bedId: bed1, candidateId: ravi }, { bedId: bed2, candidateId: ravi }] }, userId),
+    ).rejects.toMatchObject({ key: 'housing.errors.candidateHasBooking', field: `candidate_${bed2}` });
+    await expect(createBookings(db, { fromDate: '2046-03-01', items: [] }, userId)).rejects.toThrow('housing.errors.bookingNone');
   });
 });
 

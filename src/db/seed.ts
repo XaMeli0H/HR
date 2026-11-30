@@ -559,6 +559,59 @@ async function seedHousing(ctx: Ctx): Promise<void> {
   await checkOut(db, left.stay.id, day(-60), userId);
   await createBooking(db, { bedId: h2b, guestName: 'Новый сварщик', fromDate: day(5), toDate: day(370) }, userId);
   await addBlock(db, { bedId: h1c, fromDate: day(-3), toDate: day(10), reason: 'Ремонт кровати' }, userId);
+  await seedDormitory(ctx, chisinau.id);
+}
+
+/**
+ * A large dormitory so the dashboard, the timeline and the search show their real size:
+ * 4 floors × 10 rooms × 6 beds = 240 beds. Crews are booked by guest name for different
+ * spans, a few beds are closed; the pattern is fixed, so the demo is the same every time.
+ */
+export const DORMITORY_BEDS = 240;
+
+async function seedDormitory(ctx: Ctx, locationId: number): Promise<void> {
+  const { db, userId } = ctx;
+  const day = (n: number) => daysFromToday(ctx, n);
+  const dorm = await createProperty(
+    db,
+    { locationId, name: 'Общежитие на Мунчештской', address: 'ул. Мунчештская, 140', ownership: 'own' },
+    userId,
+  );
+  await addCost(
+    db,
+    { propertyId: dorm.id, period: monthOf(day(0)), category: 'utilities', amountMinor: 2_400_000, currency: 'MDL' },
+    userId,
+  );
+  for (let floor = 1; floor <= 4; floor++) {
+    for (let room = 1; room <= 10; room++) {
+      const n = (floor - 1) * 10 + room;
+      const unit = await createUnit(
+        db,
+        { propertyId: dorm.id, floor: String(floor), number: `${floor}${String(room).padStart(2, '0')}`, kind: n % 3 === 0 ? 'female' : 'male', bedCount: 6 },
+        userId,
+      );
+      const beds = (
+        await db
+          .select({ id: housingBeds.id })
+          .from(housingBeds)
+          .where(and(eq(housingBeds.roomId, db.roomId), eq(housingBeds.unitId, unit.id)))
+          .orderBy(asc(housingBeds.id))
+      ).map((b) => b.id);
+      if (n % 13 === 0) {
+        await addBlock(db, { bedId: beds[0], fromDate: day(-5), toDate: day(25), reason: 'Ремонт комнаты' }, userId);
+        continue;
+      }
+      // Rooms fill from the top: room n holds a crew on (n % 7) of its beds, arriving soon and staying months.
+      const taken = n % 7;
+      for (let b = 0; b < taken; b++) {
+        await createBooking(
+          db,
+          { bedId: beds[b], guestName: `Бригада ${floor}-${(room % 4) + 1}`, fromDate: day(1 + (n % 9)), toDate: day(60 + 10 * (n % 12)) },
+          userId,
+        );
+      }
+    }
+  }
 }
 
 export type DemoResult = 'loaded' | 'notEmpty' | 'notFound';

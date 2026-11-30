@@ -10,9 +10,12 @@ import {
   housingProperties,
   housingStays,
   housingUnits,
+  placements,
   roomSettings,
   users,
+  vacancies,
 } from '@/db/schema';
+import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import type { HousingOwnership, HousingUnitKind } from '@/db/enums';
 import { housingToday as currentDay } from './clock';
 import {
@@ -252,14 +255,43 @@ export type LocationSummary = {
   properties: PropertySummary[];
 };
 
+/** What the dashboard (and a location page) is narrowed to; every field is optional. */
+export type OverviewFilter = {
+  locationId?: number;
+  propertyId?: number;
+  ownership?: HousingOwnership;
+  kind?: HousingUnitKind;
+  status?: BedStatus;
+  /** beds whose resident works (agreed or working) for this employer */
+  employerId?: number;
+};
+
+const isFiltered = (f: OverviewFilter) => Object.values(f).some((v) => v !== undefined);
+
+/** Candidates with an agreed or working placement at the employer. */
+async function workersOf(db: Db, employerId: number): Promise<Set<number>> {
+  const rows = await db
+    .select({ candidateId: placements.candidateId })
+    .from(placements)
+    .innerJoin(vacancies, and(eq(vacancies.id, placements.vacancyId), eq(vacancies.roomId, db.roomId)))
+    .where(
+      and(
+        eq(placements.roomId, db.roomId),
+        eq(vacancies.employerId, employerId),
+        inArray(placements.status, [...ACTIVE_PLACEMENT_STATUSES]),
+      ),
+    );
+  return new Set(rows.map((r) => r.candidateId));
+}
+
 /**
  * The dashboard on `date`: counts per location and property (sums of the same beds, so they
  * add up), who leaves soon, who arrives soon and who is past the planned check-out.
  */
-export async function housingOverview(db: Db, date: string, soonDays: number) {
+export async function housingOverview(db: Db, date: string, soonDays: number, filter: OverviewFilter = {}) {
   const roomId = db.roomId;
-  const [views, locations, properties] = await Promise.all([
-    bedViews(db, date, soonDays),
+  const [allViews, locations, properties, workers] = await Promise.all([
+    bedViews(db, date, soonDays, { locationId: filter.locationId, propertyId: filter.propertyId }),
     db
       .select({ id: housingLocations.id, name: housingLocations.name, managerName: users.name })
       .from(housingLocations)
@@ -277,7 +309,15 @@ export async function housingOverview(db: Db, date: string, soonDays: number) {
       .from(housingProperties)
       .where(and(eq(housingProperties.roomId, roomId), isNull(housingProperties.archivedAt)))
       .orderBy(asc(housingProperties.name)),
+    filter.employerId === undefined ? null : workersOf(db, filter.employerId),
   ]);
+  const views = allViews.filter(
+    (v) =>
+      (filter.ownership === undefined || v.ownership === filter.ownership) &&
+      (filter.kind === undefined || v.unitKind === filter.kind) &&
+      (filter.status === undefined || v.status === filter.status) &&
+      (workers === null || (v.stay !== null && workers.has(v.stay.candidateId))),
+  );
 
   const total = emptyCounts();
   const byLocation = new Map<number, LocationSummary>(
@@ -304,7 +344,18 @@ export async function housingOverview(db: Db, date: string, soonDays: number) {
   // Past the planned check-out and not checked out: on today's dashboard these need a decision.
   const overdue = views.filter((v) => v.overdue);
 
-  return { total, locations: [...byLocation.values()], leaving, arriving, overdue };
+  // Narrowed: only what has matching beds (or is the location / property asked for).
+  const filtered = isFiltered(filter);
+  const shown = (p: PropertySummary) => !filtered || p.counts.total > 0 || p.id === filter.propertyId;
+  const locationList = [...byLocation.values()]
+    .map((l) => ({ ...l, properties: l.properties.filter(shown) }))
+    .filter((l) => !filtered || l.properties.length > 0 || l.id === filter.locationId);
+
+  // Every bed of the properties shown, whatever the status / kind / employer filter: money is per property.
+  const shownIds = new Set(locationList.flatMap((l) => l.properties.map((p) => p.id)));
+  const propertyBeds = allViews.filter((v) => shownIds.has(v.propertyId));
+
+  return { total, locations: locationList, leaving, arriving, overdue, views, propertyBeds };
 }
 
 
@@ -510,4 +561,19 @@ export async function listLocations(db: Db) {
     .from(housingLocations)
     .where(and(eq(housingLocations.roomId, db.roomId), isNull(housingLocations.archivedAt)))
     .orderBy(asc(housingLocations.name));
+}
+
+/** Properties for a filter, by name; optionally of one location. */
+export async function listPropertyOptions(db: Db, locationId?: number) {
+  return db
+    .select({ id: housingProperties.id, name: housingProperties.name, locationId: housingProperties.locationId })
+    .from(housingProperties)
+    .where(
+      and(
+        eq(housingProperties.roomId, db.roomId),
+        isNull(housingProperties.archivedAt),
+        locationId === undefined ? undefined : eq(housingProperties.locationId, locationId),
+      ),
+    )
+    .orderBy(asc(housingProperties.name));
 }

@@ -6,7 +6,7 @@ import {
   HOUSING_UNIT_KINDS,
 } from '@/db/enums';
 import { CURRENCIES, parseMoney } from '@/lib/money';
-import { SOON_DAYS_CHOICES } from './status';
+import { BED_STATUSES, SOON_DAYS_CHOICES } from './status';
 
 const id = z.coerce.number().int().positive();
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -80,6 +80,26 @@ export const bookingSchema = z.object({
   fromDate: date,
   toDate: optionalDate,
 });
+/** Several beds picked in the search: `bedIds` lists them, `candidate_<id>` / `guest_<id>` say who. */
+export const groupBookingSchema = z.preprocess(
+  (raw) => {
+    if (!raw || typeof raw !== 'object' || !('bedIds' in raw)) return raw;
+    const form = raw as Record<string, unknown>;
+    const bedIds = String(form.bedIds ?? '')
+      .split(',')
+      .filter(Boolean);
+    return {
+      fromDate: form.fromDate,
+      toDate: form.toDate,
+      items: bedIds.map((bedId) => ({ bedId, candidateId: form[`candidate_${bedId}`], guestName: form[`guest_${bedId}`] })),
+    };
+  },
+  z.object({
+    fromDate: date,
+    toDate: optionalDate,
+    items: z.array(z.object({ bedId: id, candidateId: optionalId, guestName: optionalText(200) })).max(100),
+  }),
+);
 export const cancelBookingSchema = z.object({ id, reason: optionalText(500) });
 
 export const blockSchema = z.object({ bedId: id, fromDate: date, toDate: optionalDate, reason: text(500) });
@@ -122,6 +142,13 @@ export const overviewParamsSchema = z.object({
   to: optionalParam(date),
   location: optionalParam(id),
   kind: optionalParam(z.enum(HOUSING_UNIT_KINDS)),
+  /** overview narrowing (names differ from the search ones) */
+  inLocation: optionalParam(id),
+  property: optionalParam(id),
+  ownership: optionalParam(z.enum(HOUSING_OWNERSHIPS)),
+  gender: optionalParam(z.enum(HOUSING_UNIT_KINDS)),
+  status: optionalParam(z.enum(BED_STATUSES)),
+  employer: optionalParam(id),
 });
 
 export const planParamsSchema = z.object({

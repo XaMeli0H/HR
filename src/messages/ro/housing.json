@@ -67,7 +67,8 @@
     "name": "Denumire (oraș, cartier)",
     "manager": "Responsabil",
     "noManager": "Fără responsabil",
-    "managerIs": "Responsabil: {name}"
+    "managerIs": "Responsabil: {name}",
+    "beds": "Paturi"
   },
   "property": {
     "new": "Obiect nou",
@@ -178,7 +179,14 @@
     "units": "Unde",
     "oneUnit": "toți într-o cameră",
     "fits": "încap toți",
-    "partly": "nu toți"
+    "partly": "nu toți",
+    "group": {
+      "pick": "Bifați paturile ca să le rezervați pentru aceste date dintr-o dată.",
+      "picked": "Alese: {count} din {need}",
+      "book": "Rezervați cele alese ({count})",
+      "booked": "Paturi rezervate: {count}.",
+      "bed": "{unit} · pat {bed}"
+    }
   },
   "lists": {
     "overdue": "Plecare întârziată ({count})",
@@ -213,7 +221,8 @@
     "bookingWho": "Alegeți un candidat sau scrieți numele oaspetelui.",
     "candidateHasBooking": "Candidatul are deja o rezervare în aceste date.",
     "bookingNotFound": "Rezervarea nu a fost găsită.",
-    "bookingClosed": "Rezervarea a fost deja anulată sau transformată în cazare."
+    "bookingClosed": "Rezervarea a fost deja anulată sau transformată în cazare.",
+    "bookingNone": "Niciun pat ales."
   },
   "timeline": {
     "title": "Grafic de ocupare",
@@ -350,5 +359,21 @@
       "monthly": "Tarif lunar",
       "currency": "Moneda"
     }
+  },
+  "filter": {
+    "all": "Toate",
+    "status": "Starea patului",
+    "employer": "Angajatorul locatarului"
+  },
+  "money": {
+    "title": "Bani pentru {month}",
+    "occupancy": "Ocupare în lună",
+    "bedDays": "Zile-pat libere: {free}, închise: {closed}",
+    "place": "Cost pe loc pe lună",
+    "losses": "Pierderi pe locuri goale",
+    "leases": "Contracte care expiră",
+    "noCosts": "Fără chirie sau costuri în lună",
+    "notice": "notificare până la {date}",
+    "more": "și încă {count}"
   }
 }

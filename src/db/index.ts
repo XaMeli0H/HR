@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { createClient } from '@libsql/client';
+import { createClient, type Client, type Transaction, type TransactionMode } from '@libsql/client';
 import { sql } from 'drizzle-orm';
 import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
 import { onVercel, type EnvLike } from '@/lib/hosting';
@@ -55,12 +55,82 @@ export function dbConfig(env: EnvLike = process.env): DbConfig {
  */
 export const ALL_ROOMS = sql.raw('/* all rooms */ 1 = 1');
 
+/** How long a statement waits while another process (backup, a script) holds the database file. */
+export const BUSY_TIMEOUT_MS = 5000;
+
+/**
+ * Lets one transaction at a time run in this process, and statements outside a transaction
+ * wait for it to end. The local driver gives each transaction its own pooled connection, so two
+ * requests writing at once made the second fail at once with SQLITE_BUSY; and since the driver
+ * is synchronous, a busy wait inside one process would only freeze it. Here the second request
+ * waits in line instead. Statements run on the transaction object itself do not wait.
+ */
+export function serializeTransactions(client: Client): Client {
+  let tail: Promise<void> = Promise.resolve();
+  const turn = (): Promise<() => void> => {
+    let release!: () => void;
+    const mine = new Promise<void>((resolve) => (release = resolve));
+    const ready = tail.then(() => release);
+    tail = tail.then(() => mine);
+    return ready;
+  };
+  const once = async <T>(run: () => Promise<T>): Promise<T> => {
+    const release = await turn();
+    try {
+      return await run();
+    } finally {
+      release();
+    }
+  };
+  const execute = client.execute.bind(client) as (...args: unknown[]) => Promise<unknown>;
+  const batch = client.batch.bind(client) as (...args: unknown[]) => Promise<unknown>;
+  const executeMultiple = client.executeMultiple.bind(client);
+  const migrate = client.migrate.bind(client);
+  const transaction = client.transaction.bind(client);
+  client.execute = ((...args: unknown[]) => once(() => execute(...args))) as Client['execute'];
+  client.batch = ((...args: unknown[]) => once(() => batch(...args))) as Client['batch'];
+  client.executeMultiple = (text) => once(() => executeMultiple(text));
+  client.migrate = (stmts) => once(() => migrate(stmts));
+  client.transaction = (async (mode?: TransactionMode) => {
+    const release = await turn();
+    let tx: Transaction;
+    try {
+      tx = await transaction(mode);
+    } catch (e) {
+      release();
+      throw e;
+    }
+    let done = false;
+    const finish = () => {
+      if (!done) {
+        done = true;
+        release();
+      }
+    };
+    const commit = tx.commit.bind(tx);
+    const rollback = tx.rollback.bind(tx);
+    const close = tx.close.bind(tx);
+    tx.commit = () => commit().finally(finish);
+    tx.rollback = () => rollback().finally(finish);
+    tx.close = () => {
+      try {
+        close();
+      } finally {
+        finish();
+      }
+    };
+    return tx;
+  }) as Client['transaction'];
+  return client;
+}
+
 /** Opens a database; for `file:` URLs the parent folder is created if missing. */
 export function createDb(url: string, authToken?: string): BaseDb {
   if (url.startsWith('file:')) {
     mkdirSync(path.dirname(url.slice('file:'.length)), { recursive: true });
   }
-  return drizzle(createClient({ url, authToken }), { schema });
+  const client = createClient({ url, authToken, timeout: BUSY_TIMEOUT_MS });
+  return drizzle(url.startsWith('file:') ? serializeTransactions(client) : client, { schema });
 }
 
 /** Closes the connection of a database opened with `createDb` (command-line scripts). */

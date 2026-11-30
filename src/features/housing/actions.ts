@@ -13,6 +13,7 @@ import {
   bedIdSchema,
   blockSchema,
   bookingSchema,
+  groupBookingSchema,
   cancelBookingSchema,
   chargeSchema,
   checkInSchema,
@@ -38,6 +39,7 @@ import {
   checkIn,
   checkOut,
   createBooking,
+  createBookings,
   createLocation,
   createProperty,
   createUnit,
@@ -147,6 +149,12 @@ export const setChargeAction = authedAction(chargeSchema, async (input, user, db
 export const createBookingAction = authedAction(bookingSchema, async (input, user, db) => {
   await createBooking(db, input, user.id);
   revalidateHousing();
+});
+
+export const createBookingsAction = authedAction(groupBookingSchema, async (input, user, db) => {
+  const booked = await createBookings(db, input, user.id);
+  revalidateHousing();
+  return { count: booked.length };
 });
 
 export const cancelBookingAction = authedAction(cancelBookingSchema, async ({ id, reason }, user, db) => {

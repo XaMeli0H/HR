@@ -15,6 +15,11 @@ import { employersReport, paybackReport } from '@/features/reports/service';
 import { today } from '@/lib/dates';
 import { percentOf, toBase } from '@/lib/money';
 import { createBaseTestDb } from '@/test/db';
+import { DORMITORY_BEDS } from '@/db/seed';
+import { housingEconomics } from '@/features/housing/economics';
+import { findPlaces, housingOverview } from '@/features/housing/queries';
+import { housingTimeline } from '@/features/housing/timeline';
+import { addDays } from '@/features/housing/status';
 
 /*
  * The system at the size the owner asked about: the demo data plus 2000 people
@@ -189,5 +194,19 @@ describe(`at ${BULK} past candidates`, () => {
     expect(page.rows).toHaveLength(50);
     const [{ total }] = await db.select({ total: sql<number>`sum(${expenses.baseAmountMinor})` }).from(expenses).where(eq(expenses.roomId, db.roomId));
     expect(page.totalBaseMinor).toBe(Number(total));
+  });
+
+  it('housing: the dashboard and the search over 200+ beds answer well under a minute', async () => {
+    const date = today();
+    const overview = await timed(() => housingOverview(db, date, 30));
+    expect(overview.total.total).toBeGreaterThanOrEqual(DORMITORY_BEDS);
+    expect(overview.total.reserved + overview.total.free).toBeGreaterThan(100);
+    await timed(() => housingEconomics(db, overview.views, date));
+    const places = await timed(() => findPlaces(db, { count: 12, fromDate: addDays(date, 3), toDate: addDays(date, 90), kind: 'male' }));
+    expect(places.reduce((n, p) => n + p.free, 0)).toBeGreaterThanOrEqual(12);
+    const filtered = await timed(() => housingOverview(db, date, 30, { status: 'free', ownership: 'own' }));
+    expect(filtered.total.total).toBe(filtered.total.free);
+    const timeline = await timed(() => housingTimeline(db, date, 60));
+    expect(timeline.rows.length).toBeGreaterThanOrEqual(DORMITORY_BEDS);
   });
 });

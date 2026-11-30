@@ -67,7 +67,8 @@
     "name": "Name (city, district)",
     "manager": "Responsible person",
     "noManager": "No responsible person",
-    "managerIs": "Responsible: {name}"
+    "managerIs": "Responsible: {name}",
+    "beds": "Beds"
   },
   "property": {
     "new": "New property",
@@ -178,7 +179,14 @@
     "units": "Where",
     "oneUnit": "all in one room",
     "fits": "everyone fits",
-    "partly": "not everyone"
+    "partly": "not everyone",
+    "group": {
+      "pick": "Tick beds to book them for these dates in one go.",
+      "picked": "Picked: {count} of {need}",
+      "book": "Book the picked ({count})",
+      "booked": "Beds booked: {count}.",
+      "bed": "{unit} · bed {bed}"
+    }
   },
   "lists": {
     "overdue": "Overdue check-out ({count})",
@@ -213,7 +221,8 @@
     "bookingWho": "Choose a candidate or type the guest's name.",
     "candidateHasBooking": "The candidate already has a booking on these dates.",
     "bookingNotFound": "Booking not found.",
-    "bookingClosed": "The booking has already been cancelled or turned into a stay."
+    "bookingClosed": "The booking has already been cancelled or turned into a stay.",
+    "bookingNone": "No bed picked."
   },
   "timeline": {
     "title": "Occupancy timeline",
@@ -350,5 +359,21 @@
       "monthly": "Monthly rate",
       "currency": "Currency"
     }
+  },
+  "filter": {
+    "all": "All",
+    "status": "Bed status",
+    "employer": "Resident's employer"
+  },
+  "money": {
+    "title": "Money for {month}",
+    "occupancy": "Occupancy this month",
+    "bedDays": "Free bed-days: {free}, closed: {closed}",
+    "place": "Cost per place per month",
+    "losses": "Losses on empty places",
+    "leases": "Leases ending",
+    "noCosts": "No rent or costs this month",
+    "notice": "give notice by {date}",
+    "more": "and {count} more"
   }
 }

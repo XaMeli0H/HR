@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
-import type { Db } from '@/db';
+import { inRoom, type BaseDb, type Db } from '@/db';
 import {
   auditLog,
   candidates,
@@ -942,6 +942,42 @@ export async function createBooking(
     });
     return { booking, warnings: candidate ? genderWarning(bed.unitKind, candidate.gender) : [] };
   }, IMMEDIATE);
+}
+
+export type GroupBookingItem = { bedId: number; candidateId?: number | null; guestName?: string | null };
+
+/**
+ * Books several beds for the same days at once, as picked in the search: all of them or none.
+ * An error names the line of its bed (`candidate_<bedId>`, `guest_<bedId>` or `bed_<bedId>`),
+ * so the form can show it there.
+ */
+export async function createBookings(
+  db: Db,
+  input: { fromDate: string; toDate?: string | null; items: GroupBookingItem[] },
+  userId: number,
+): Promise<Booking[]> {
+  if (input.items.length === 0) throw new AppError('housing.errors.bookingNone');
+  return db.transaction(async (tx) => {
+    const inTx = inRoom(tx as unknown as BaseDb, db.roomId);
+    const booked: Booking[] = [];
+    for (const item of input.items) {
+      try {
+        booked.push((await createBooking(inTx, { ...item, fromDate: input.fromDate, toDate: input.toDate }, userId)).booking);
+      } catch (e) {
+        if (!(e instanceof AppError)) throw e;
+        const field =
+          e.field === 'candidateId'
+            ? `candidate_${item.bedId}`
+            : e.field === 'guestName'
+              ? `guest_${item.bedId}`
+              : e.field === 'fromDate' || e.field === 'toDate'
+                ? e.field
+                : `bed_${item.bedId}`;
+        throw new AppError(e.key, field);
+      }
+    }
+    return booked;
+  });
 }
 
 export async function cancelBooking(db: Db, bookingId: number, reason: string | null, userId: number): Promise<void> {
