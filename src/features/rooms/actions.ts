@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { db } from '@/db';
-import { loadDemo } from '@/db/seed';
+import { loadDemo, loadDemoHousing } from '@/db/seed';
 import { userSchema } from '@/features/settings/schema';
 import { createHost, setHostPassword } from '@/features/settings/service';
 import { AppError, hostAction } from '@/lib/action';
@@ -30,6 +30,15 @@ export const createRoomAction = hostAction(createRoomSchema, async ({ name, demo
 export const loadDemoAction = hostAction(roomIdSchema, async ({ id }, host) => {
   await demoInto(id, host.id);
   revalidatePath('/rooms');
+});
+
+export const loadDemoHousingAction = hostAction(roomIdSchema, async ({ id }, host) => {
+  const result = await loadDemoHousing(db, id, host.id);
+  if (result === 'notFound') throw new AppError('rooms.errors.notFound');
+  if (result === 'hasHousing') throw new AppError('rooms.errors.hasHousing');
+  if (result === 'fewPeople') throw new AppError('rooms.errors.fewPeople');
+  revalidatePath('/rooms');
+  revalidatePath('/housing');
 });
 
 export const renameRoomAction = hostAction(renameRoomSchema, async ({ id, name }) => {

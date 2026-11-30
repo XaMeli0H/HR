@@ -55,6 +55,7 @@ export default async function RoomsPage() {
                       id={room.id}
                       name={room.name}
                       canLoadDemo={room.demo === null && room.candidates === 0}
+                      canLoadHousing={room.candidates >= 6 && room.housingLocations === 0}
                     />
                   </Td>
                 </tr>

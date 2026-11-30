@@ -29,7 +29,9 @@
     "notFound": "The room was not found: it may have been deleted already",
     "nameTaken": "A room with this name already exists",
     "notEmpty": "Demo data can only be loaded into an empty room",
-    "switched": "You entered another room in another tab. Reload the page, check which room you are in and try again."
+    "switched": "You entered another room in another tab. Reload the page, check which room you are in and try again.",
+    "hasHousing": "The room already has housing — demo housing goes only into a room without locations.",
+    "fewPeople": "Demo housing needs at least 6 candidates in the room."
   },
   "hosts": {
     "title": "Hosts",
@@ -37,5 +39,7 @@
     "login": "Login",
     "hint": "A host sees every room, creates and deletes them. Add only people you trust with full access.",
     "addHint": "The new host gets the same rights as you: every room, creating and deleting them."
-  }
+  },
+  "loadHousing": "Add demo housing",
+  "loadHousingConfirm": "Add demo housing to “{name}”: two locations, a house and a flat with residents from the first six candidates, and a 240-bed dormitory? The data is fictional."
 }

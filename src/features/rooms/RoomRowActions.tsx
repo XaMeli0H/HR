@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import { Button, ConfirmButton, Dialog, Field, FormError, Input, useActionForm } from '@/components/ui';
-import { deleteRoomAction, enterRoomAction, loadDemoAction, renameRoomAction } from './actions';
+import { deleteRoomAction, enterRoomAction, loadDemoAction, loadDemoHousingAction, renameRoomAction } from './actions';
 import { ROOM_NAME_MAX_LENGTH } from './limits';
 
 function RenameForm({ id, name, onDone }: { id: number; name: string; onDone: () => void }) {
@@ -29,7 +29,17 @@ function RenameForm({ id, name, onDone }: { id: number; name: string; onDone: ()
 }
 
 /** Enter, rename, load demo data and delete for one row of the rooms page. */
-export function RoomRowActions({ id, name, canLoadDemo }: { id: number; name: string; canLoadDemo: boolean }) {
+export function RoomRowActions({
+  id,
+  name,
+  canLoadDemo,
+  canLoadHousing,
+}: {
+  id: number;
+  name: string;
+  canLoadDemo: boolean;
+  canLoadHousing: boolean;
+}) {
   const t = useTranslations();
   const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState<string>();
@@ -57,6 +67,16 @@ export function RoomRowActions({ id, name, canLoadDemo }: { id: number; name: st
             onConfirm={() => run(loadDemoAction)}
           >
             {t('rooms.loadDemo')}
+          </ConfirmButton>
+        )}
+        {canLoadHousing && (
+          <ConfirmButton
+            size="sm"
+            confirmVariant="primary"
+            message={t('rooms.loadHousingConfirm', { name })}
+            onConfirm={() => run(loadDemoHousingAction)}
+          >
+            {t('rooms.loadHousing')}
           </ConfirmButton>
         )}
         <ConfirmButton size="sm" message={t('rooms.deleteConfirm', { name })} onConfirm={() => run(deleteRoomAction)}>

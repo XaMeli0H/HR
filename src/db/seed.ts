@@ -1,10 +1,10 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, count, eq } from 'drizzle-orm';
 import { pathToFileURL } from 'node:url';
 import { closeDb, createDb, dbConfig, inRoom, type BaseDb, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import { seedBulk } from '@/db/seed-bulk';
 import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
-import { candidates, housingBeds, stageHistory } from '@/db/schema';
+import { candidates, housingBeds, housingLocations, stageHistory } from '@/db/schema';
 import { changeStage, createCandidate, setStatus, type Candidate, type CandidateInput } from '@/features/candidates/service';
 import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
 import { completeDeadline, createDeadline } from '@/features/deadlines/service';
@@ -431,6 +431,24 @@ export type SeedOptions = {
   /** The host account a fresh installation gets (default: `demo` / `demo12345`, for a private computer only). */
   user?: SeedUser;
 };
+
+export type DemoHousingResult = 'loaded' | 'notFound' | 'hasHousing' | 'fewPeople';
+
+/**
+ * Adds the demo housing (two locations, a house and a flat with residents from the first six
+ * candidates of the room, the dormitory) to a room that already has people but no housing yet.
+ */
+export async function loadDemoHousing(base: BaseDb, roomId: number, userId: number, now = Date.now()): Promise<DemoHousingResult> {
+  if (!(await getRoom(base, roomId))) return 'notFound';
+  const db = inRoom(base, roomId);
+  const [{ n: locations }] = await db.select({ n: count() }).from(housingLocations).where(eq(housingLocations.roomId, roomId));
+  if (locations > 0) return 'hasHousing';
+  const [{ n: people }] = await db.select({ n: count() }).from(candidates).where(eq(candidates.roomId, roomId));
+  if (people < 6) return 'fewPeople';
+  const ctx: Ctx = { db, userId, now, today: dayOf(now) };
+  await withToday(ctx.today, () => seedHousing(ctx));
+  return 'loaded';
+}
 
 /**
  * Fills an empty room with the demo data, through the services, as the work of `userId`

@@ -41,7 +41,7 @@ import { ROOM_NAME_MAX_LENGTH } from './limits';
  */
 
 export type Room = typeof rooms.$inferSelect;
-export type RoomListItem = Room & { candidates: number; employees: number };
+export type RoomListItem = Room & { candidates: number; employees: number; housingLocations: number };
 
 type RoomTable = SQLiteTable & { roomId: SQLiteColumn };
 
@@ -99,14 +99,21 @@ async function assertNameFree(db: BaseDb, name: string, exceptId?: number): Prom
  * drops table qualifiers inside `sql`, which would compare a table's columns with themselves.
  */
 export async function listRooms(db: BaseDb): Promise<RoomListItem[]> {
-  const [list, byCandidates, byEmployees] = await Promise.all([
+  const [list, byCandidates, byEmployees, byLocations] = await Promise.all([
     db.select().from(rooms).orderBy(asc(rooms.id)),
     db.select({ roomId: candidates.roomId, n: count() }).from(candidates).groupBy(candidates.roomId),
     db.select({ roomId: users.roomId, n: count() }).from(users).where(isNotNull(users.roomId)).groupBy(users.roomId),
+    db.select({ roomId: housingLocations.roomId, n: count() }).from(housingLocations).groupBy(housingLocations.roomId),
   ]);
   const candidatesOf = new Map(byCandidates.map((row) => [row.roomId, row.n]));
   const employeesOf = new Map(byEmployees.map((row) => [row.roomId, row.n]));
-  return list.map((room) => ({ ...room, candidates: candidatesOf.get(room.id) ?? 0, employees: employeesOf.get(room.id) ?? 0 }));
+  const locationsOf = new Map(byLocations.map((row) => [row.roomId, row.n]));
+  return list.map((room) => ({
+    ...room,
+    candidates: candidatesOf.get(room.id) ?? 0,
+    employees: employeesOf.get(room.id) ?? 0,
+    housingLocations: locationsOf.get(room.id) ?? 0,
+  }));
 }
 
 export async function getRoom(db: BaseDb, id: number): Promise<Room | null> {

@@ -29,7 +29,9 @@
     "notFound": "Camera nu a fost găsită: poate a fost deja ștearsă",
     "nameTaken": "Există deja o cameră cu această denumire",
     "notEmpty": "Datele demonstrative se încarcă doar într-o cameră goală",
-    "switched": "Ați trecut în altă cameră într-o altă filă. Reîncărcați pagina, verificați în ce cameră sunteți și repetați."
+    "switched": "Ați trecut în altă cameră într-o altă filă. Reîncărcați pagina, verificați în ce cameră sunteți și repetați.",
+    "hasHousing": "Camera are deja cazare — cazarea demo se adaugă doar într-o cameră fără locații.",
+    "fewPeople": "Pentru cazarea demo camera are nevoie de cel puțin 6 candidați."
   },
   "hosts": {
     "title": "Gazde",
@@ -37,5 +39,7 @@
     "login": "Login",
     "hint": "O gazdă vede toate camerele, le creează și le șterge. Adăugați doar persoane cărora le încredințați accesul complet.",
     "addHint": "Noua gazdă va avea aceleași drepturi ca dvs.: toate camerele, crearea și ștergerea lor."
-  }
+  },
+  "loadHousing": "Adaugă cazare demo",
+  "loadHousingConfirm": "Adăugați cazare demo în „{name}”: două locații, o casă și un apartament cu locatari dintre primii șase candidați și un cămin cu 240 de paturi? Datele sunt fictive."
 }

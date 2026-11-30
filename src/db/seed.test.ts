@@ -5,7 +5,7 @@ import { and, asc, count, eq, isNotNull } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inRoom, type BaseDb, type Db } from '@/db';
-import { bulkCount, DEMO_ROOM_NAME, loadDemo, seed } from '@/db/seed';
+import { bulkCount, DEMO_ROOM_NAME, DORMITORY_BEDS, loadDemo, loadDemoHousing, seed } from '@/db/seed';
 import {
   candidates,
   commissionAccruals,
@@ -22,7 +22,8 @@ import {
   users,
   vacancies,
 } from '@/db/schema';
-import { listCandidates } from '@/features/candidates/service';
+import { createCandidate, listCandidates } from '@/features/candidates/service';
+import { housingOverview } from '@/features/housing/queries';
 import { daysOnStage } from '@/features/candidates/tracker';
 import { attentionList } from '@/features/dashboard/service';
 import { listReminders } from '@/features/deadlines/reminders';
@@ -146,6 +147,32 @@ describe('seed', () => {
     expect(await base.select().from(users)).toEqual([]);
     expect(await base.select().from(rooms)).toHaveLength(1);
     expect(await isRoomEmpty(inRoom(base, room.id))).toBe(true);
+  });
+});
+
+describe('loadDemoHousing', () => {
+  it('adds the demo housing to a room with people and no housing, once', async () => {
+    const base = await createBaseTestDb();
+    const host = await createFirstUser(base, { name: 'Хост', login: 'host', password: 'password123' });
+    const room = await addTestRoom(base, 'С людьми');
+    for (let i = 0; i < 5; i++) {
+      await createCandidate(room, { firstName: `Person${i}`, lastName: 'X', country: 'IN' }, host.id);
+    }
+    expect(await loadDemoHousing(base, room.roomId, host.id, NOWS[0])).toBe('fewPeople');
+    await createCandidate(room, { firstName: 'Person5', lastName: 'X', country: 'IN' }, host.id);
+    expect(await loadDemoHousing(base, 9999, host.id)).toBe('notFound');
+
+    expect(await loadDemoHousing(base, room.roomId, host.id, NOWS[0])).toBe('loaded');
+    const overview = await housingOverview(room, dayOf(NOWS[0]), 14, {});
+    expect(overview.locations).toHaveLength(2);
+    expect(overview.total.total).toBeGreaterThan(DORMITORY_BEDS);
+    expect(overview.total.occupied).toBeGreaterThan(0);
+
+    expect(await loadDemoHousing(base, room.roomId, host.id, NOWS[0])).toBe('hasHousing');
+    expect((await housingOverview(room, dayOf(NOWS[0]), 14, {})).total.total).toBe(overview.total.total);
+    // The rest of the room is left alone.
+    expect(await listCandidates(room)).toHaveLength(6);
+    expect((await getRoom(base, room.roomId))?.demo).toBeNull();
   });
 });
 
