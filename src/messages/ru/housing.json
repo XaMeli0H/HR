@@ -23,7 +23,13 @@
   },
   "kpi": {
     "total": "Всего коек",
-    "overdue": "Просрочен выезд"
+    "overdue": "Просрочен выезд",
+    "beds": "{count, plural, one {койка} few {койки} other {коек}}",
+    "overdueN": "Просрочен выезд: {count}",
+    "unavailableN": "Недоступно: {count}",
+    "allBeds": "Всего мест",
+    "plusClosed": "+{count} недоступно",
+    "withinDays": "в пределах {count, plural, one {# дня} other {# дней}}"
   },
   "status": {
     "occupied": "Занята",
@@ -68,7 +74,13 @@
     "manager": "Ответственный",
     "noManager": "Ответственный не назначен",
     "managerIs": "Ответственный: {name}",
-    "beds": "Койки"
+    "beds": "Койки",
+    "propertiesN": "{count, plural, one {# объект} few {# объекта} other {# объектов}}",
+    "managerShort": "отв. {name}",
+    "occupiedOf": "занято {busy} из {total}",
+    "freeN": "свободно {count}",
+    "soonN": "скоро {count}",
+    "bookedN": "бронь {count}"
   },
   "property": {
     "new": "Новый объект",
@@ -194,7 +206,8 @@
     "arriving": "Заезжают в ближайшие {days} дн.",
     "none": "Никого.",
     "plannedWas": "должен был выехать {date}",
-    "nextBooked": "дальше: {name}"
+    "nextBooked": "дальше: {name}",
+    "more": "Ещё {count} — на шкале"
   },
   "candidate": {
     "title": "Жильё",
@@ -227,18 +240,36 @@
   "timeline": {
     "title": "Шкала занятости",
     "open": "Шкала",
-    "weeks": "Период",
-    "weeksN": "{count, plural, one {# неделя} few {# недели} other {# недель}}",
     "prev": "Раньше",
     "next": "Позже",
     "today": "Сегодня",
-    "legendStay": "Проживание",
-    "legendOverdue": "Просрочен выезд",
-    "legendBooking": "Бронь",
-    "legendBlock": "Закрыта",
     "bed": "Койка",
     "noBeds": "Нет коек для показа.",
-    "openEnded": "без даты выезда"
+    "openEnded": "без даты выезда",
+    "scale": {
+      "1": "1 мес · по дням",
+      "3": "3 мес",
+      "6": "6 мес",
+      "12": "12 мес · по неделям"
+    },
+    "booking": "бронь: {name}",
+    "freeWindow": "Свободное окно",
+    "emptyBedDays": "Пустых койко-дней в периоде",
+    "anyProperty": "Все объекты",
+    "month": {
+      "1": "янв",
+      "2": "фев",
+      "3": "мар",
+      "4": "апр",
+      "5": "май",
+      "6": "июн",
+      "7": "июл",
+      "8": "авг",
+      "9": "сен",
+      "10": "окт",
+      "11": "ноя",
+      "12": "дек"
+    }
   },
   "events": {
     "title": "События",
@@ -363,7 +394,10 @@
   "filter": {
     "all": "Все",
     "status": "Статус койки",
-    "employer": "Работодатель жильца"
+    "employer": "Работодатель жильца",
+    "more": "Ещё фильтры",
+    "moreSet": "Ещё фильтры · {count}",
+    "reset": "Сбросить"
   },
   "money": {
     "title": "Деньги за {month}",
@@ -375,5 +409,46 @@
     "noCosts": "Нет аренды и затрат за месяц",
     "notice": "уведомить до {date}",
     "more": "и ещё {count}"
+  },
+  "more": "Ещё",
+  "tabs": {
+    "overview": "Обзор",
+    "search": "Подбор мест",
+    "money": "Деньги",
+    "events": "События"
+  },
+  "plan": {
+    "floor": "Этаж {floor}",
+    "noFloor": "Без этажа",
+    "beds": "{count, plural, one {# место} few {# места} other {# мест}}",
+    "full": "полная",
+    "out": "выезд {date}",
+    "overdue": "просрочен выезд {date}",
+    "booked": "бронь с {date}",
+    "closedUntil": "закрыта до {date} ({reason})",
+    "pick": "Нажмите на койку — под планом откроется её карточка.",
+    "close": "Закрыть"
+  },
+  "card": {
+    "where": "Где",
+    "lives": "Живёт",
+    "since": "Заехал",
+    "livesFor": "живёт у нас {time}",
+    "planned": "Выезд (план)",
+    "next": "Следом",
+    "years": "{count} г.",
+    "months": "{count} мес.",
+    "days": "{count} дн."
+  },
+  "propertyTabs": {
+    "plan": "План",
+    "timeline": "Шкала",
+    "lease": "Договор и расходы",
+    "audit": "Журнал"
+  },
+  "head": {
+    "leaseUntil": "договор до {date}",
+    "noticeBy": "сообщить о расторжении до {date}",
+    "perMonth": "{amount}/мес"
   }
 }

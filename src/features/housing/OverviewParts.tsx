@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Badge, Button, Card, Field, Select, Table, Td, Th } from '@/components/ui';
-import { HOUSING_OWNERSHIPS, HOUSING_UNIT_KINDS } from '@/db/enums';
+import { Badge, Card, Table, Td, Th } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatDate, formatPeriod } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import { BED_BG } from './bedStyle';
 import type { HousingEconomics } from './economics';
-import type { BedView, LocationSummary, OverviewFilter } from './queries';
+import type { BedView, LocationSummary } from './queries';
 import { BED_STATUSES, type StatusCounts } from './status';
 
 /*
@@ -15,19 +15,23 @@ import { BED_STATUSES, type StatusCounts } from './status';
  */
 
 const BAR: Record<(typeof BED_STATUSES)[number], string> = {
-  occupied: 'bg-fg/70',
-  soon_free: 'bg-warning',
-  reserved: 'bg-accent',
-  free: 'bg-success',
-  unavailable: 'bg-muted/40',
+  occupied: BED_BG.occupied,
+  soon_free: cn(BED_BG.soon_free, 'stripes'),
+  reserved: cn(BED_BG.reserved, 'stripes'),
+  free: BED_BG.free,
+  unavailable: cn(BED_BG.unavailable, 'stripes'),
 };
 
 /** One bar split by status, as wide as the beds it counts. */
-export async function StatusBar({ counts }: { counts: StatusCounts }) {
+export async function StatusBar({ counts, thick = false }: { counts: StatusCounts; thick?: boolean }) {
   const t = await getTranslations('housing');
   if (counts.total === 0) return null;
   return (
-    <div className="flex h-2 w-full min-w-24 overflow-hidden rounded-full" role="img" aria-label={BED_STATUSES.map((s) => `${t(`status.${s}`)}: ${counts[s]}`).join(', ')}>
+    <div
+      className={cn('flex w-full min-w-24 gap-px overflow-hidden rounded-full', thick ? 'h-3' : 'h-2')}
+      role="img"
+      aria-label={BED_STATUSES.map((s) => `${t(`status.${s}`)}: ${counts[s]}`).join(', ')}
+    >
       {BED_STATUSES.map((s) =>
         counts[s] > 0 ? (
           <div key={s} className={BAR[s]} style={{ width: `${(counts[s] / counts.total) * 100}%` }} title={`${t(`status.${s}`)}: ${counts[s]}`} />
@@ -46,6 +50,80 @@ export async function BarLegend() {
           <span className={cn('inline-block size-2.5 rounded-full', BAR[s])} aria-hidden />
           {t(`status.${s}`)}
         </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Five numbers in a row, each with a line in its status colour: all beds, occupied (with the
+ * share), free (closed beds noted under it), leaving soon, booked. An overdue checkout shows
+ * as a red note under "occupied" only when there is one.
+ */
+export async function StatSummary({ counts, overdue, days }: { counts: StatusCounts; overdue: number; days: number }) {
+  const t = await getTranslations('housing');
+  const busy = counts.occupied + counts.soon_free;
+  const share = counts.total > 0 ? Math.round((busy / counts.total) * 100) : 0;
+  const tiles = [
+    { key: 'total', label: t('kpi.allBeds'), value: counts.total, note: null, line: 'bg-fg/80' },
+    {
+      key: 'occupied',
+      label: t('status.occupied'),
+      value: busy,
+      note: overdue > 0 ? <span className="text-danger">{t('kpi.overdueN', { count: overdue })}</span> : `${share}%`,
+      line: BAR.occupied,
+    },
+    {
+      key: 'free',
+      label: t('status.free'),
+      value: counts.free,
+      note: counts.unavailable > 0 ? t('kpi.plusClosed', { count: counts.unavailable }) : null,
+      line: BAR.free,
+    },
+    { key: 'soon_free', label: t('status.soon_free'), value: counts.soon_free, note: t('kpi.withinDays', { count: days }), line: BAR.soon_free },
+    { key: 'reserved', label: t('status.reserved'), value: counts.reserved, note: null, line: BAR.reserved },
+  ];
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {tiles.map((x) => (
+        <div key={x.key} className="bg-surface flex flex-col rounded-xl border p-4">
+          <span className="text-muted text-sm">{x.label}</span>
+          <span className="text-3xl font-bold tabular-nums">{x.value}</span>
+          <span className="text-muted min-h-5 text-sm">{x.note}</span>
+          <span className={cn('mt-3 h-1.5 rounded-full', x.line)} aria-hidden />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The overview: one small card per location with its bar and numbers; a card opens the location. */
+export async function LocationTiles({ locations, dateQuery }: { locations: LocationSummary[]; dateQuery: string }) {
+  const t = await getTranslations('housing');
+  return (
+    <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {locations.map((l) => (
+        <Link
+          key={l.id}
+          href={`/housing/locations/${l.id}${dateQuery}`}
+          className="bg-surface hover:border-accent flex flex-col gap-3 rounded-xl border p-4 transition-colors"
+        >
+          <div>
+            <div className="text-lg font-semibold">{l.name}</div>
+            <div className="text-muted text-sm">
+              {t('location.propertiesN', { count: l.properties.length })}
+              {l.managerName && ` · ${t('location.managerShort', { name: l.managerName })}`}
+            </div>
+          </div>
+          <StatusBar counts={l.counts} thick />
+          <p className="text-sm">
+            <span className="font-semibold">{t('location.occupiedOf', { busy: l.counts.occupied + l.counts.soon_free, total: l.counts.total })}</span>
+            <span className="text-muted">
+              {' · '}
+              {t('location.freeN', { count: l.counts.free })} · {t('location.soonN', { count: l.counts.soon_free })} · {t('location.bookedN', { count: l.counts.reserved })}
+            </span>
+          </p>
+        </Link>
       ))}
     </div>
   );
@@ -123,6 +201,9 @@ export async function LocationCards({ locations, dateQuery, linkTitle = true }: 
 }
 
 /** Past the planned check-out, leaving soon, arriving soon. */
+/** How many people each list shows before "N more". */
+const SHOWN = 6;
+
 export async function StayLists({
   overdue,
   leaving,
@@ -135,19 +216,26 @@ export async function StayLists({
   days: number;
 }) {
   const t = await getTranslations('housing');
+  // Long lists end with a link to the timeline, where every bed is on its row.
+  const more = (n: number) =>
+    n > SHOWN ? (
+      <li>
+        <Link href="/housing/timeline" className="text-accent hover:underline">
+          {t('lists.more', { count: n - SHOWN })}
+        </Link>
+      </li>
+    ) : null;
   const place = (v: BedView) => (
     <Link href={`/housing/properties/${v.propertyId}`} className="hover:text-accent">
       {v.propertyName} · {t('unit.title', { number: v.unitNumber })} · {t('bed.short', { number: v.bedNumber })}
     </Link>
   );
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Card title={t('lists.overdue', { count: overdue.length })}>
-        {overdue.length === 0 ? (
-          <p className="text-muted text-sm">{t('lists.none')}</p>
-        ) : (
+    <div className={cn('grid gap-4', overdue.length > 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
+      {overdue.length > 0 && (
+        <Card title={t('lists.overdue', { count: overdue.length })}>
           <ul className="flex flex-col gap-2 text-sm">
-            {overdue.map((v) => (
+            {overdue.slice(0, SHOWN).map((v) => (
               <li key={v.bedId}>
                 <Link href={`/candidates/${v.stay!.candidateId}/work`} className="font-medium hover:text-accent">
                   {v.stay!.candidateName}
@@ -156,15 +244,16 @@ export async function StayLists({
                 <div className="text-muted">{place(v)}</div>
               </li>
             ))}
+            {more(overdue.length)}
           </ul>
-        )}
-      </Card>
+        </Card>
+      )}
       <Card title={t('lists.leaving', { days })}>
         {leaving.length === 0 ? (
           <p className="text-muted text-sm">{t('lists.none')}</p>
         ) : (
           <ul className="flex flex-col gap-2 text-sm">
-            {leaving.map((v) => (
+            {leaving.slice(0, SHOWN).map((v) => (
               <li key={v.bedId}>
                 <span className="font-medium">{formatDate(v.stay!.plannedCheckOutDate!)}</span> ·{' '}
                 <Link href={`/candidates/${v.stay!.candidateId}/work`} className="hover:text-accent">
@@ -174,6 +263,7 @@ export async function StayLists({
                 <div className="text-muted">{place(v)}</div>
               </li>
             ))}
+            {more(leaving.length)}
           </ul>
         )}
       </Card>
@@ -182,12 +272,13 @@ export async function StayLists({
           <p className="text-muted text-sm">{t('lists.none')}</p>
         ) : (
           <ul className="flex flex-col gap-2 text-sm">
-            {arriving.map((v) => (
+            {arriving.slice(0, SHOWN).map((v) => (
               <li key={v.bedId}>
                 <span className="font-medium">{formatDate(v.nextBooking!.fromDate)}</span> · {v.nextBooking!.name}
                 <div className="text-muted">{place(v)}</div>
               </li>
             ))}
+            {more(arriving.length)}
           </ul>
         )}
       </Card>
@@ -255,94 +346,5 @@ export async function MoneyRow({ economics, propertyNames }: { economics: Housin
         </div>
       </div>
     </Card>
-  );
-}
-
-/** Narrowing of the overview. Hidden fields keep the date and horizon. */
-export async function OverviewFilters({
-  action,
-  filter,
-  keep,
-  locations,
-  properties,
-  employers,
-}: {
-  action: string;
-  filter: OverviewFilter;
-  keep: Record<string, string | number | undefined>;
-  locations?: { id: number; name: string }[];
-  properties: { id: number; name: string }[];
-  employers: { id: number; name: string }[];
-}) {
-  const t = await getTranslations('housing');
-  return (
-    <form action={action} className="mb-4 flex flex-wrap items-end gap-3">
-      {Object.entries(keep).map(([k, v]) => (v === undefined ? null : <input key={k} type="hidden" name={k} value={v} />))}
-      {locations && (
-        <Field label={t('fields.location')} htmlFor="f-location">
-          <Select id="f-location" name="inLocation" defaultValue={filter.locationId ?? ''}>
-            <option value="">{t('filter.all')}</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      )}
-      <Field label={t('fields.property')} htmlFor="f-property">
-        <Select id="f-property" name="property" defaultValue={filter.propertyId ?? ''}>
-          <option value="">{t('filter.all')}</option>
-          {properties.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={t('property.ownership')} htmlFor="f-ownership">
-        <Select id="f-ownership" name="ownership" defaultValue={filter.ownership ?? ''}>
-          <option value="">{t('filter.all')}</option>
-          {HOUSING_OWNERSHIPS.map((o) => (
-            <option key={o} value={o}>
-              {t(`ownership.${o}`)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={t('unit.kind')} htmlFor="f-kind">
-        <Select id="f-kind" name="gender" defaultValue={filter.kind ?? ''}>
-          <option value="">{t('filter.all')}</option>
-          {HOUSING_UNIT_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {t(`kind.${k}`)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={t('filter.status')} htmlFor="f-status">
-        <Select id="f-status" name="status" defaultValue={filter.status ?? ''}>
-          <option value="">{t('filter.all')}</option>
-          {BED_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {t(`status.${s}`)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={t('filter.employer')} htmlFor="f-employer">
-        <Select id="f-employer" name="employer" defaultValue={filter.employerId ?? ''}>
-          <option value="">{t('filter.all')}</option>
-          {employers.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <Button type="submit" variant="secondary">
-        {t('actions.show')}
-      </Button>
-    </form>
   );
 }

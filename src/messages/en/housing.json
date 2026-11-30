@@ -23,7 +23,13 @@
   },
   "kpi": {
     "total": "Total beds",
-    "overdue": "Overdue check-out"
+    "overdue": "Overdue check-out",
+    "beds": "{count, plural, one {bed} other {beds}}",
+    "overdueN": "Overdue checkout: {count}",
+    "unavailableN": "Unavailable: {count}",
+    "allBeds": "All beds",
+    "plusClosed": "+{count} closed",
+    "withinDays": "within {count, plural, one {# day} other {# days}}"
   },
   "status": {
     "occupied": "Occupied",
@@ -68,7 +74,13 @@
     "manager": "Responsible person",
     "noManager": "No responsible person",
     "managerIs": "Responsible: {name}",
-    "beds": "Beds"
+    "beds": "Beds",
+    "propertiesN": "{count, plural, one {# property} other {# properties}}",
+    "managerShort": "mgr. {name}",
+    "occupiedOf": "{busy} of {total} occupied",
+    "freeN": "{count} free",
+    "soonN": "{count} soon",
+    "bookedN": "{count} booked"
   },
   "property": {
     "new": "New property",
@@ -194,7 +206,8 @@
     "arriving": "Arriving in the next {days} days",
     "none": "Nobody.",
     "plannedWas": "was due to leave {date}",
-    "nextBooked": "next: {name}"
+    "nextBooked": "next: {name}",
+    "more": "{count} more — on the timeline"
   },
   "candidate": {
     "title": "Housing",
@@ -227,18 +240,36 @@
   "timeline": {
     "title": "Occupancy timeline",
     "open": "Timeline",
-    "weeks": "Period",
-    "weeksN": "{count, plural, one {# week} other {# weeks}}",
     "prev": "Earlier",
     "next": "Later",
     "today": "Today",
-    "legendStay": "Stay",
-    "legendOverdue": "Overdue check-out",
-    "legendBooking": "Booking",
-    "legendBlock": "Closed",
     "bed": "Bed",
     "noBeds": "No beds to show.",
-    "openEnded": "no check-out date"
+    "openEnded": "no check-out date",
+    "scale": {
+      "1": "1 mo · by day",
+      "3": "3 mo",
+      "6": "6 mo",
+      "12": "12 mo · by week"
+    },
+    "booking": "booked: {name}",
+    "freeWindow": "Free window",
+    "emptyBedDays": "Empty bed-days in the period",
+    "anyProperty": "All properties",
+    "month": {
+      "1": "Jan",
+      "2": "Feb",
+      "3": "Mar",
+      "4": "Apr",
+      "5": "May",
+      "6": "Jun",
+      "7": "Jul",
+      "8": "Aug",
+      "9": "Sep",
+      "10": "Oct",
+      "11": "Nov",
+      "12": "Dec"
+    }
   },
   "events": {
     "title": "Events",
@@ -363,7 +394,10 @@
   "filter": {
     "all": "All",
     "status": "Bed status",
-    "employer": "Resident's employer"
+    "employer": "Resident's employer",
+    "more": "More filters",
+    "moreSet": "More filters · {count}",
+    "reset": "Reset"
   },
   "money": {
     "title": "Money for {month}",
@@ -375,5 +409,46 @@
     "noCosts": "No rent or costs this month",
     "notice": "give notice by {date}",
     "more": "and {count} more"
+  },
+  "more": "More",
+  "tabs": {
+    "overview": "Overview",
+    "search": "Find places",
+    "money": "Money",
+    "events": "Events"
+  },
+  "plan": {
+    "floor": "Floor {floor}",
+    "noFloor": "No floor",
+    "beds": "{count, plural, one {# bed} other {# beds}}",
+    "full": "full",
+    "out": "checkout {date}",
+    "overdue": "checkout overdue {date}",
+    "booked": "booked from {date}",
+    "closedUntil": "closed until {date} ({reason})",
+    "pick": "Click a bed to open its card below the plan.",
+    "close": "Close"
+  },
+  "card": {
+    "where": "Where",
+    "lives": "Lives here",
+    "since": "Moved in",
+    "livesFor": "with us for {time}",
+    "planned": "Checkout (plan)",
+    "next": "Next",
+    "years": "{count} y",
+    "months": "{count} mo",
+    "days": "{count} d"
+  },
+  "propertyTabs": {
+    "plan": "Plan",
+    "timeline": "Timeline",
+    "lease": "Lease and costs",
+    "audit": "Log"
+  },
+  "head": {
+    "leaseUntil": "lease until {date}",
+    "noticeBy": "give notice by {date}",
+    "perMonth": "{amount}/mo"
   }
 }

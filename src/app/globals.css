@@ -22,6 +22,13 @@
   --success-soft: light-dark(#e6f5ed, #173226);
   --warning: light-dark(#9a6200, #f0b54d);
   --warning-soft: light-dark(#fdf3e1, #3a2c12);
+  /* Bed statuses: the same colours on the plan, the timeline and the overview bars. */
+  --bed-occupied: light-dark(#2f6fe4, #3b82f6);
+  --bed-free: light-dark(#16a34a, #22c55e);
+  --bed-soon: light-dark(#ea6c0c, #f97316);
+  --bed-reserved: light-dark(#9333ea, #a855f7);
+  --bed-closed: light-dark(#7b8494, #64748b);
+  --bed-overdue: light-dark(#dc2626, #ef4444);
 }
 
 [data-theme='light'] {
@@ -49,6 +56,26 @@
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-bed-occupied: var(--bed-occupied);
+  --color-bed-free: var(--bed-free);
+  --color-bed-soon: var(--bed-soon);
+  --color-bed-reserved: var(--bed-reserved);
+  --color-bed-closed: var(--bed-closed);
+  --color-bed-overdue: var(--bed-overdue);
+}
+
+/* Diagonal stripes over a filled bed status (soon free, booked, closed). */
+@utility stripes {
+  background-image: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.22) 0 5px, transparent 5px 10px);
+}
+
+/* A free window on the timeline: thin green upright hatching. */
+@utility hatch-free {
+  background-image: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bed-free) 45%, transparent) 0 2px,
+    transparent 2px 7px
+  );
 }
 
 @layer base {

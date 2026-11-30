@@ -2,14 +2,14 @@ import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { Button, Field, Input, PageHeader, Select } from '@/components/ui';
+import { PageHeader } from '@/components/ui';
 import { listEmployerOptions } from '@/features/employers/service';
 import { housingEconomics } from '@/features/housing/economics';
 import { PropertyFormButton } from '@/features/housing/HousingForms';
-import { BarLegend, LocationCards, MoneyRow, OverviewFilters, StayLists } from '@/features/housing/OverviewParts';
+import { HousingFilterBar } from '@/features/housing/HousingFilterBar';
+import { BarLegend, LocationCards, MoneyRow, StayLists } from '@/features/housing/OverviewParts';
 import { getSoonDays, housingOverview, listLocations, listPropertyOptions, type OverviewFilter } from '@/features/housing/queries';
 import { overviewParamsSchema } from '@/features/housing/schema';
-import { SOON_DAYS_CHOICES } from '@/features/housing/status';
 import { requireUser } from '@/lib/auth';
 import { today } from '@/lib/dates';
 import { roomDb } from '@/lib/room';
@@ -22,7 +22,8 @@ export default async function LocationPage({ params, searchParams }: PageProps<'
   if (!Number.isInteger(id) || id <= 0) notFound();
   const query = overviewParamsSchema.parse(await searchParams);
   const date = query.date ?? today();
-  const days = query.days ?? (await getSoonDays(db));
+  const defaultDays = await getSoonDays(db);
+  const days = query.days ?? defaultDays;
   const filter: OverviewFilter = {
     locationId: id,
     propertyId: query.property,
@@ -41,7 +42,6 @@ export default async function LocationPage({ params, searchParams }: PageProps<'
   const location = overview.locations.find((l) => l.id === id);
   if (!location) notFound();
   const economics = await housingEconomics(db, overview.propertyBeds, date);
-  const self = `/housing/locations/${id}`;
 
   return (
     <>
@@ -58,25 +58,12 @@ export default async function LocationPage({ params, searchParams }: PageProps<'
         actions={<PropertyFormButton locations={locations} />}
       />
 
-      <form className="mb-4 flex flex-wrap items-end gap-3" action={self}>
-        <Field label={t('onDate')} htmlFor="location-date">
-          <Input id="location-date" name="date" type="date" defaultValue={date} />
-        </Field>
-        <Field label={t('soonDays')} htmlFor="location-days">
-          <Select id="location-days" name="days" defaultValue={String(days)}>
-            {SOON_DAYS_CHOICES.map((d) => (
-              <option key={d} value={d}>
-                {t('daysN', { count: d })}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Button type="submit" variant="secondary">
-          {t('actions.show')}
-        </Button>
-      </form>
-
-      <OverviewFilters action={self} filter={filter} keep={{ date: query.date, days: query.days }} properties={properties} employers={employers} />
+      <HousingFilterBar
+        values={{ date, days, ...filter, property: filter.propertyId, gender: filter.kind, employer: filter.employerId }}
+        defaults={{ date: today(), days: defaultDays }}
+        properties={properties}
+        employers={employers}
+      />
       <MoneyRow economics={economics} propertyNames={new Map(properties.map((p) => [p.id, p.name]))} />
       <div className="mb-2">
         <BarLegend />

@@ -23,7 +23,13 @@
   },
   "kpi": {
     "total": "Total paturi",
-    "overdue": "Plecare întârziată"
+    "overdue": "Plecare întârziată",
+    "beds": "{count, plural, one {pat} few {paturi} other {de paturi}}",
+    "overdueN": "Plecare întârziată: {count}",
+    "unavailableN": "Indisponibile: {count}",
+    "allBeds": "Total locuri",
+    "plusClosed": "+{count} indisponibile",
+    "withinDays": "în {count, plural, one {# zi} other {# zile}}"
   },
   "status": {
     "occupied": "Ocupat",
@@ -68,7 +74,13 @@
     "manager": "Responsabil",
     "noManager": "Fără responsabil",
     "managerIs": "Responsabil: {name}",
-    "beds": "Paturi"
+    "beds": "Paturi",
+    "propertiesN": "{count, plural, one {# imobil} other {# imobile}}",
+    "managerShort": "resp. {name}",
+    "occupiedOf": "ocupate {busy} din {total}",
+    "freeN": "libere {count}",
+    "soonN": "curând {count}",
+    "bookedN": "rezervate {count}"
   },
   "property": {
     "new": "Obiect nou",
@@ -194,7 +206,8 @@
     "arriving": "Sosesc în următoarele {days} zile",
     "none": "Nimeni.",
     "plannedWas": "trebuia să plece pe {date}",
-    "nextBooked": "urmează: {name}"
+    "nextBooked": "urmează: {name}",
+    "more": "Încă {count} — pe cronologie"
   },
   "candidate": {
     "title": "Cazare",
@@ -227,18 +240,36 @@
   "timeline": {
     "title": "Grafic de ocupare",
     "open": "Grafic",
-    "weeks": "Perioadă",
-    "weeksN": "{count, plural, one {# săptămână} few {# săptămâni} other {# de săptămâni}}",
     "prev": "Mai devreme",
     "next": "Mai târziu",
     "today": "Azi",
-    "legendStay": "Cazare",
-    "legendOverdue": "Plecare întârziată",
-    "legendBooking": "Rezervare",
-    "legendBlock": "Închis",
     "bed": "Pat",
     "noBeds": "Nu sunt paturi de afișat.",
-    "openEnded": "fără dată de plecare"
+    "openEnded": "fără dată de plecare",
+    "scale": {
+      "1": "1 lună · pe zile",
+      "3": "3 luni",
+      "6": "6 luni",
+      "12": "12 luni · pe săptămâni"
+    },
+    "booking": "rezervare: {name}",
+    "freeWindow": "Fereastră liberă",
+    "emptyBedDays": "Zile-pat goale în perioadă",
+    "anyProperty": "Toate obiectele",
+    "month": {
+      "1": "ian",
+      "2": "feb",
+      "3": "mar",
+      "4": "apr",
+      "5": "mai",
+      "6": "iun",
+      "7": "iul",
+      "8": "aug",
+      "9": "sep",
+      "10": "oct",
+      "11": "noi",
+      "12": "dec"
+    }
   },
   "events": {
     "title": "Evenimente",
@@ -363,7 +394,10 @@
   "filter": {
     "all": "Toate",
     "status": "Starea patului",
-    "employer": "Angajatorul locatarului"
+    "employer": "Angajatorul locatarului",
+    "more": "Mai multe filtre",
+    "moreSet": "Mai multe filtre · {count}",
+    "reset": "Resetează"
   },
   "money": {
     "title": "Bani pentru {month}",
@@ -375,5 +409,46 @@
     "noCosts": "Fără chirie sau costuri în lună",
     "notice": "notificare până la {date}",
     "more": "și încă {count}"
+  },
+  "more": "Mai mult",
+  "tabs": {
+    "overview": "Prezentare",
+    "search": "Caută locuri",
+    "money": "Bani",
+    "events": "Evenimente"
+  },
+  "plan": {
+    "floor": "Etajul {floor}",
+    "noFloor": "Fără etaj",
+    "beds": "{count, plural, one {# loc} few {# locuri} other {# de locuri}}",
+    "full": "plină",
+    "out": "plecare {date}",
+    "overdue": "plecare întârziată {date}",
+    "booked": "rezervat din {date}",
+    "closedUntil": "închis până la {date} ({reason})",
+    "pick": "Apăsați pe un pat — fișa lui se deschide sub plan.",
+    "close": "Închide"
+  },
+  "card": {
+    "where": "Unde",
+    "lives": "Locuiește",
+    "since": "S-a mutat",
+    "livesFor": "la noi de {time}",
+    "planned": "Plecare (plan)",
+    "next": "Urmează",
+    "years": "{count} ani",
+    "months": "{count} luni",
+    "days": "{count} zile"
+  },
+  "propertyTabs": {
+    "plan": "Plan",
+    "timeline": "Cronologie",
+    "lease": "Contract și cheltuieli",
+    "audit": "Jurnal"
+  },
+  "head": {
+    "leaseUntil": "contract până la {date}",
+    "noticeBy": "anunțați rezilierea până la {date}",
+    "perMonth": "{amount}/lună"
   }
 }

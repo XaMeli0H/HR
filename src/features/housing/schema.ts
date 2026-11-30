@@ -131,7 +131,11 @@ const optionalParam = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (Array.isArray(v) ? v[0] : v) || undefined, schema.optional()).catch(undefined);
 
 /** Dashboard and search parameters from the URL; bad values are ignored. */
+export const HOUSING_TABS = ['overview', 'search', 'money', 'events'] as const;
+export type HousingTab = (typeof HOUSING_TABS)[number];
+
 export const overviewParamsSchema = z.object({
+  tab: optionalParam(z.enum(HOUSING_TABS)),
   date: optionalParam(date),
   days: optionalParam(
     z.coerce.number().refine((n) => (SOON_DAYS_CHOICES as readonly number[]).includes(n)),
@@ -151,18 +155,21 @@ export const overviewParamsSchema = z.object({
   employer: optionalParam(id),
 });
 
+export const PROPERTY_TABS = ['plan', 'lease'] as const;
 export const planParamsSchema = z.object({
+  tab: optionalParam(z.enum(PROPERTY_TABS)),
   date: optionalParam(date),
   days: optionalParam(
     z.coerce.number().refine((n) => (SOON_DAYS_CHOICES as readonly number[]).includes(n)),
   ),
 });
 
-export const TIMELINE_WEEKS = [2, 4, 8, 13] as const;
+/** Timeline scales in months: one month by days, the longer ones by weeks. */
+export const TIMELINE_MONTHS = [1, 3, 6, 12] as const;
 export const timelineParamsSchema = z.object({
   from: optionalParam(date),
-  weeks: optionalParam(
-    z.coerce.number().refine((n) => (TIMELINE_WEEKS as readonly number[]).includes(n)),
+  months: optionalParam(
+    z.coerce.number().refine((n) => (TIMELINE_MONTHS as readonly number[]).includes(n)),
   ),
   location: optionalParam(id),
   property: optionalParam(id),
