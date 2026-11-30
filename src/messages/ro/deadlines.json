@@ -26,7 +26,10 @@
   "sources": {
     "manual": "Termen",
     "document": "Document",
-    "passport": "Pașaport"
+    "passport": "Pașaport",
+    "arrival": "Sosire",
+    "checkout": "Plecare",
+    "lease": "Chirie"
   },
   "filters": {
     "horizon": "Orizont",
@@ -42,5 +45,9 @@
     "userNotFound": "Angajatul nu a fost găsit",
     "userDeactivated": "Acest angajat este dezactivat, alegeți altul"
   },
-  "doneHint": "Ultimele 50 finalizate, cele mai recente primele. Un termen marcat din greșeală poate fi redeschis."
+  "doneHint": "Ultimele 50 finalizate, cele mai recente primele. Un termen marcat din greșeală poate fi redeschis.",
+  "housingCheckout": "Plecare planificată: {place}",
+  "housingArrival": "Sosire rezervată: {place}",
+  "leaseNotice": "Contract de chirie: ultima zi de preaviz (se termină {end}) — {place}",
+  "leaseEnds": "Se termină contractul de chirie: {place}"
 }

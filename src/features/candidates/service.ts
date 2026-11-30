@@ -4,6 +4,8 @@ import {
   candidates,
   documents,
   expenses,
+  housingBookings,
+  housingStays,
   placements,
   reimbursements,
   stageHistory,
@@ -301,7 +303,7 @@ export async function deleteCandidate(db: Db, id: number): Promise<void> {
       .from(candidates)
       .where(and(eq(candidates.id, id), eq(candidates.roomId, roomId)));
     if (!candidate) notFound();
-    for (const table of [expenses, documents, placements, reimbursements]) {
+    for (const table of [expenses, documents, placements, reimbursements, housingStays, housingBookings]) {
       const [row] = await tx
         .select({ id: table.id })
         .from(table)

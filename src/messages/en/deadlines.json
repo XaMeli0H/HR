@@ -26,7 +26,10 @@
   "sources": {
     "manual": "Deadline",
     "document": "Document",
-    "passport": "Passport"
+    "passport": "Passport",
+    "arrival": "Arrival",
+    "checkout": "Check-out",
+    "lease": "Lease"
   },
   "filters": {
     "horizon": "Horizon",
@@ -42,5 +45,9 @@
     "userNotFound": "User not found",
     "userDeactivated": "This employee is deactivated, choose someone else"
   },
-  "doneHint": "The latest 50 completed, most recent first. A deadline marked done by mistake can be reopened."
+  "doneHint": "The latest 50 completed, most recent first. A deadline marked done by mistake can be reopened.",
+  "housingCheckout": "Planned check-out: {place}",
+  "housingArrival": "Booked arrival: {place}",
+  "leaseNotice": "Lease: last day to give notice (ends {end}) — {place}",
+  "leaseEnds": "Lease ends: {place}"
 }

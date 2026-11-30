@@ -1,7 +1,9 @@
 import { FILE_TOO_LARGE_ERROR, MAX_UPLOAD_BYTES } from '@/features/documents/files';
 import { uploadDocumentSchema } from '@/features/documents/schema';
 import { addDocument } from '@/features/documents/service';
+import { syncHousingAfterChange } from '@/features/housing/service';
 import { AppError, failure, parseInput, ROOM_SWITCHED, sameRoom, type ActionResult } from '@/lib/action';
+import { isCrossSite } from '@/lib/fileResponse';
 import { sessionRoom } from '@/lib/room';
 
 /** Room for multipart boundaries, part headers and the other form fields. */
@@ -9,24 +11,6 @@ const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
 function reply(result: ActionResult<{ id: number }>, status = 200) {
   return Response.json(result, { status, headers: { 'Cache-Control': 'no-store' } });
-}
-
-/**
- * CSRF guard. Browsers that send `Sec-Fetch-Site` must report a same-origin
- * request (`none` is a user-initiated one); `Origin`, when present, must match
- * the host, as Next.js checks for server actions.
- */
-function isCrossSite(request: Request): boolean {
-  const site = request.headers.get('sec-fetch-site');
-  if (site !== null && site !== 'same-origin' && site !== 'none') return true;
-  const origin = request.headers.get('origin');
-  if (!origin) return false;
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? new URL(request.url).host;
-  try {
-    return new URL(origin).host !== host;
-  } catch {
-    return true;
-  }
 }
 
 /**
@@ -67,6 +51,9 @@ export async function POST(request: Request) {
       { ...fields, fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) },
       user.id,
     );
+    if (doc.type === 'work_permit' || doc.type === 'residence_permit') {
+      await syncHousingAfterChange(db, { candidateId: doc.candidateId });
+    }
     return reply({ ok: true, data: { id: doc.id } });
   } catch (error) {
     // `failure` turns an AppError into its key and logs anything else as `common.errors.unknown`.

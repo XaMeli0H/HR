@@ -34,5 +34,5 @@ export const deadlineFilterSchema = z.object({
       z.union([z.literal(7), z.literal(30), z.literal(90), z.literal(365), z.literal(ALL_HORIZON)]),
     )
     .catch(DEFAULT_HORIZON),
-  source: optionalParam(z.enum(['manual', 'document', 'passport'])),
+  source: optionalParam(z.enum(['manual', 'document', 'passport', 'arrival', 'checkout', 'lease'])),
 });

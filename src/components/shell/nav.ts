@@ -1,4 +1,5 @@
 import {
+  BedDouble,
   BriefcaseBusiness,
   Building,
   CalendarClock,
@@ -19,6 +20,7 @@ export const NAV_ITEMS: ReadonlyArray<{ href: string; key: string; icon: LucideI
   { href: '/vacancies', key: 'vacancies', icon: BriefcaseBusiness },
   { href: '/expenses', key: 'expenses', icon: Wallet },
   { href: '/commission', key: 'commission', icon: Percent },
+  { href: '/housing', key: 'housing', icon: BedDouble },
   { href: '/deadlines', key: 'deadlines', icon: CalendarClock },
   { href: '/reports', key: 'reports', icon: ChartColumn },
   { href: '/settings', key: 'settings', icon: Settings },

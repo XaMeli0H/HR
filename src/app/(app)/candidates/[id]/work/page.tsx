@@ -7,6 +7,7 @@ import { AccrualTable } from '@/features/commission/AccrualTable';
 import { CommissionSummary } from '@/features/commission/CommissionSummary';
 import { GenerateAccrualsButton } from '@/features/commission/GenerateAccrualsButton';
 import { commissionTotals, listAccruals } from '@/features/commission/service';
+import { CandidateHousing } from '@/features/housing/CandidateHousing';
 import { PlacementActions, ReopenPlacementButton } from '@/features/placements/PlacementActions';
 import { PlacementDetails } from '@/features/placements/PlacementDetails';
 import { EditPlacementButton, PlacementForm, type VacancyOption } from '@/features/placements/PlacementForm';
@@ -101,6 +102,8 @@ export default async function CandidateWorkPage({ params }: PageProps<'/candidat
       ) : (
         <Card title={t('placements.link')}>{linkForm}</Card>
       )}
+
+      <CandidateHousing db={db} candidateId={candidate.id} />
 
       {placements.length > 0 && (
         <Card title={t('commission.title')}>

@@ -28,7 +28,9 @@ export function ReminderTable({ reminders, showCandidate = true, actions = true 
       ? `/candidates/${r.candidateId}/documents`
       : r.source === 'passport'
         ? `/candidates/${r.candidateId}/edit`
-        : null;
+        : r.place
+          ? `/housing/properties/${r.place.propertyId}`
+          : null;
 
   return (
     <Table>
@@ -77,6 +79,8 @@ export function ReminderTable({ reminders, showCandidate = true, actions = true 
                     <Link href={`/candidates/${r.candidateId}`} className="hover:text-accent">
                       {r.candidateName}
                     </Link>
+                  ) : r.guestName ? (
+                    r.guestName
                   ) : (
                     <span className="text-muted">{t('deadlines.noCandidate')}</span>
                   )}

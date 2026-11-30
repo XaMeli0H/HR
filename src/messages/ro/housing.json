@@ -1,0 +1,354 @@
+{
+  "title": "Cazare",
+  "summary": "Paturi: {total}, libere: {free}",
+  "empty": "Încă nu există nicio locație. Începeți cu „Locație nouă”, apoi adăugați un obiect și camerele lui.",
+  "onDate": "La data",
+  "soonDays": "„Se eliberează curând” în",
+  "daysN": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
+  "backToToday": "Înapoi la ziua de azi",
+  "planCounts": "Paturi: {total} · ocupate: {occupied} · libere: {free} · rezervate: {reserved}",
+  "actions": {
+    "save": "Salvează",
+    "show": "Arată"
+  },
+  "fields": {
+    "location": "Locație",
+    "property": "Obiect",
+    "candidate": "Candidat",
+    "choose": "— alegeți —",
+    "comment": "Comentariu",
+    "notes": "Notițe",
+    "from": "De la data",
+    "to": "Până la data (exclusiv)"
+  },
+  "kpi": {
+    "total": "Total paturi",
+    "overdue": "Plecare întârziată"
+  },
+  "status": {
+    "occupied": "Ocupat",
+    "soon_free": "Se eliberează curând",
+    "reserved": "Rezervat",
+    "free": "Liber",
+    "unavailable": "Indisponibil"
+  },
+  "kind": {
+    "male": "Bărbați",
+    "female": "Femei",
+    "mixed": "Mixtă",
+    "family": "Familie"
+  },
+  "ownership": {
+    "own": "Proprietate",
+    "lease_whole": "Închiriat integral",
+    "lease_rooms": "Camere închiriate"
+  },
+  "payer": {
+    "none": "Gratuit",
+    "worker": "Plătește lucrătorul",
+    "employer": "Plătește angajatorul"
+  },
+  "source": {
+    "manual": "setat manual",
+    "placement_end": "după sfârșitul muncii",
+    "permit_expiry": "după expirarea permisului"
+  },
+  "costCategory": {
+    "utilities": "Utilități",
+    "repair": "Reparații",
+    "depreciation": "Amortizare",
+    "other": "Altele"
+  },
+  "warnings": {
+    "genderMismatch": "Salvat, dar atenție: genul locatarului nu corespunde tipului camerei."
+  },
+  "location": {
+    "new": "Locație nouă",
+    "name": "Denumire (oraș, cartier)",
+    "manager": "Responsabil",
+    "noManager": "Fără responsabil",
+    "managerIs": "Responsabil: {name}"
+  },
+  "property": {
+    "new": "Obiect nou",
+    "edit": "Modifică obiectul",
+    "name": "Denumire",
+    "address": "Adresă",
+    "ownership": "Proprietate",
+    "contact": "Contact la fața locului",
+    "contactName": "Contact la fața locului",
+    "contactPhone": "Telefonul contactului",
+    "rules": "Reguli de cazare",
+    "none": "În această locație încă nu sunt obiecte."
+  },
+  "unit": {
+    "new": "Cameră nouă",
+    "title": "Camera {number}",
+    "number": "Numărul camerei",
+    "floor": "Etaj",
+    "floorShort": "etajul {floor}",
+    "kind": "Tipul camerei",
+    "bedCount": "Paturi",
+    "freeOf": "libere {free} din {total}",
+    "none": "În obiect încă nu sunt camere. Adăugați o cameră — paturile se creează imediat."
+  },
+  "bed": {
+    "title": "Camera {unit}, patul {bed}",
+    "short": "patul {number}",
+    "add": "Pat",
+    "until": "până la {date}",
+    "from": "de la {date}",
+    "overdue": "Plecare întârziată",
+    "archive": "Scoate patul",
+    "archiveConfirm": "Scoateți patul din cameră? Istoricul cazărilor se păstrează."
+  },
+  "stay": {
+    "checkIn": "Cazează",
+    "checkInDate": "Data cazării",
+    "planned": "Plecare planificată",
+    "plannedAuto": "După muncă sau termenul permisului",
+    "plannedDate": "Indicați data",
+    "plannedCheckOut": "Data plecării planificate",
+    "plannedHint": "Plecare planificată (gol — pe termen nelimitat)",
+    "openEnded": "pe termen nelimitat",
+    "period": "{from} — {to}",
+    "checkOut": "Decazează",
+    "checkOutDate": "Data plecării",
+    "changePlanned": "Modifică plecarea planificată",
+    "move": "Mută",
+    "moveTo": "Pe patul",
+    "moveDate": "Data mutării"
+  },
+  "charge": {
+    "change": "Plata pentru cazare",
+    "from": "Valabil de la",
+    "payer": "Cine plătește",
+    "monthly": "Suma pe lună"
+  },
+  "booking": {
+    "label": "Rezervare",
+    "new": "Rezervă",
+    "guest": "— nu e candidat (oaspete) —",
+    "guestName": "Numele oaspetelui (dacă nu e candidat)",
+    "cancel": "Anulează rezervarea",
+    "cancelConfirm": "Anulați această rezervare?"
+  },
+  "block": {
+    "label": "Indisponibil",
+    "new": "Închide patul",
+    "reason": "Motiv (reparație, rezervă…)",
+    "end": "Deschide patul",
+    "endDate": "Disponibil din nou de la"
+  },
+  "lease": {
+    "title": "Contracte de închiriere",
+    "new": "Contract",
+    "landlord": "Proprietar",
+    "contact": "Contactul proprietarului",
+    "start": "Început",
+    "end": "Sfârșit",
+    "term": "Termen",
+    "monthly": "Chirie pe lună",
+    "noticeDays": "Preaviz, zile",
+    "includes": "Ce include",
+    "none": "Încă nu sunt contracte.",
+    "file": "Contract (fișier)",
+    "attachFile": "Atașează",
+    "replaceFile": "Înlocuiește",
+    "noFile": "fără fișier"
+  },
+  "cost": {
+    "title": "Cheltuieli pe obiect",
+    "new": "Cheltuială",
+    "period": "Luna",
+    "category": "Categorie",
+    "amount": "Suma",
+    "hint": "Utilități, reparații și altele pe luni — intră în raportul despre costul unui pat.",
+    "none": "Încă nu sunt cheltuieli.",
+    "total": "Total pentru {period}"
+  },
+  "search": {
+    "title": "Găsește locuri",
+    "count": "Câte persoane",
+    "anyLocation": "Oricare",
+    "anyKind": "Oricare",
+    "find": "Caută",
+    "nothing": "Pentru aceste date nu sunt locuri libere.",
+    "freeBeds": "Libere",
+    "units": "Unde",
+    "oneUnit": "toți într-o cameră",
+    "fits": "încap toți",
+    "partly": "nu toți"
+  },
+  "lists": {
+    "overdue": "Plecare întârziată ({count})",
+    "leaving": "Pleacă în următoarele {days} zile",
+    "arriving": "Sosesc în următoarele {days} zile",
+    "none": "Nimeni.",
+    "plannedWas": "trebuia să plece pe {date}",
+    "nextBooked": "urmează: {name}"
+  },
+  "candidate": {
+    "title": "Cazare",
+    "noStay": "Acum nu locuiește în cazarea noastră.",
+    "past": "Cazări anterioare ({count})"
+  },
+  "errors": {
+    "notFound": "Nu a fost găsit.",
+    "archived": "Acest pat, cameră sau obiect a fost scos.",
+    "bedCount": "O cameră are de la 1 la 30 de paturi.",
+    "bedInUse": "Pe pat locuiește cineva sau e rezervat — nu poate fi scos.",
+    "bedNotFound": "Patul nu a fost găsit.",
+    "bedOccupied": "Patul este ocupat în aceste date.",
+    "bedBooked": "Patul este rezervat în aceste date.",
+    "bedBlocked": "Patul este închis în aceste date.",
+    "endBeforeStart": "Data de sfârșit trebuie să fie după început.",
+    "placementNotFound": "Angajarea nu a fost găsită.",
+    "candidateHasStay": "În aceste date candidatul locuiește deja pe alt pat.",
+    "stayNotFound": "Cazarea nu a fost găsită.",
+    "stayEnded": "Cazarea s-a încheiat deja.",
+    "moveAfterEnd": "Data mutării este după plecare.",
+    "sameBed": "Este același pat.",
+    "chargeBeforeStay": "Plata nu poate începe înainte de cazare.",
+    "bookingWho": "Alegeți un candidat sau scrieți numele oaspetelui.",
+    "candidateHasBooking": "Candidatul are deja o rezervare în aceste date.",
+    "bookingNotFound": "Rezervarea nu a fost găsită.",
+    "bookingClosed": "Rezervarea a fost deja anulată sau transformată în cazare."
+  },
+  "timeline": {
+    "title": "Grafic de ocupare",
+    "open": "Grafic",
+    "weeks": "Perioadă",
+    "weeksN": "{count, plural, one {# săptămână} few {# săptămâni} other {# de săptămâni}}",
+    "prev": "Mai devreme",
+    "next": "Mai târziu",
+    "today": "Azi",
+    "legendStay": "Cazare",
+    "legendOverdue": "Plecare întârziată",
+    "legendBooking": "Rezervare",
+    "legendBlock": "Închis",
+    "bed": "Pat",
+    "noBeds": "Nu sunt paturi de afișat.",
+    "openEnded": "fără dată de plecare"
+  },
+  "events": {
+    "title": "Evenimente",
+    "unread": "noi: {count}",
+    "none": "Nu sunt evenimente.",
+    "markRead": "Citit",
+    "type": {
+      "checkout_changed": "Plecarea planificată mutată la {date}",
+      "checkout_cleared": "Data plecării planificate a fost scoasă",
+      "checkout_conflict": "Plecarea nu a fost mutată la {date}: patul e ocupat după data veche — decideți manual"
+    }
+  },
+  "audit": {
+    "title": "Jurnal de modificări",
+    "open": "Jurnal",
+    "any": "Toate înregistrările",
+    "when": "Când",
+    "who": "Cine",
+    "what": "Ce",
+    "details": "Detalii",
+    "system": "sistem",
+    "none": "Nu sunt înregistrări.",
+    "newer": "Mai noi",
+    "older": "Mai vechi",
+    "entity": {
+      "location": "Locație",
+      "property": "Obiect",
+      "unit": "Cameră",
+      "bed": "Pat",
+      "block": "Închidere",
+      "booking": "Rezervare",
+      "stay": "Cazare",
+      "lease": "Contract de chirie",
+      "cost": "Cheltuială"
+    },
+    "action": {
+      "create": "creat",
+      "update": "modificat",
+      "archive": "arhivat",
+      "end": "încheiat",
+      "cancel": "anulat",
+      "move": "mutare",
+      "check_in": "cazare",
+      "check_out": "plecare",
+      "planned_check_out": "plecare planificată",
+      "charge": "plată",
+      "attach_file": "fișierul contractului"
+    }
+  },
+  "charges": {
+    "title": "De încasat pentru cazare",
+    "open": "Plată",
+    "hint": "Tarif × zile locuite / zile în lună. Schimbarea tarifului la mijlocul lunii — rând separat.",
+    "download": "Descarcă CSV",
+    "month": "Luna",
+    "totals": "Total pentru {month}",
+    "none": "Nicio plată în această lună",
+    "net": "Costul net al obiectelor",
+    "property": "Obiect",
+    "costs": "Cheltuieli",
+    "charged": "Plată",
+    "netCost": "Cost net",
+    "candidate": "Candidat",
+    "place": "Loc",
+    "payer": "Cine plătește",
+    "period": "Perioada",
+    "from": "De la",
+    "to": "Până la",
+    "days": "Zile",
+    "rate": "Tarif lunar",
+    "amount": "De încasat",
+    "currency": "Moneda",
+    "total": "Total"
+  },
+  "import": {
+    "title": "Import cazare din CSV",
+    "open": "Import",
+    "hint": "Un rând — un pat. Locațiile, obiectele, camerele și paturile se găsesc după nume și număr sau se creează. Locatarul e opțional: ID candidat sau „Prenume Nume”, data cazării. Datele: 2026-12-01 sau 01.12.2026. În Excel: Salvare ca → CSV UTF-8.",
+    "template": "Descarcă șablonul",
+    "file": "Fișier CSV",
+    "check": "Verifică",
+    "apply": "Aplică",
+    "again": "Alt fișier",
+    "tooBig": "Fișierul depășește 900 KB — împărțiți-l.",
+    "willCreate": "Rânduri: {rows}. Se vor crea: locații {locations}, obiecte {properties}, camere {units}, paturi {beds}, cazări {stays}.",
+    "created": "Gata. Rânduri: {rows}. Create: locații {locations}, obiecte {properties}, camere {units}, paturi {beds}, cazări {stays}.",
+    "hasErrors": "Erori: {count}. Nu s-a scris nimic — corectați fișierul și verificați din nou.",
+    "line": "Rând",
+    "column": "Coloană",
+    "problem": "Eroare",
+    "verifyOk": "Verificare fișier–bază: toate rândurile coincid ({rows}).",
+    "verifyBad": "Verificare fișier–bază: {count} diferențe.",
+    "inFile": "În fișier",
+    "inDb": "În bază",
+    "errors": {
+      "empty": "Fișierul nu are rânduri.",
+      "columns": "Lipsesc coloane obligatorii.",
+      "tooMany": "Peste 5000 de rânduri — împărțiți fișierul.",
+      "required": "Necompletat.",
+      "invalid": "Valoare greșită.",
+      "candidateNotFound": "Candidatul nu a fost găsit.",
+      "candidateAmbiguous": "Mai mulți candidați cu acest nume — indicați ID-ul."
+    },
+    "col": {
+      "location": "Locație",
+      "property": "Obiect",
+      "address": "Adresă",
+      "ownership": "Proprietate",
+      "unit": "Cameră",
+      "floor": "Etaj",
+      "kind": "Tip cameră",
+      "bed": "Pat",
+      "candidateId": "ID candidat",
+      "candidate": "Candidat",
+      "checkIn": "Cazare",
+      "plannedCheckOut": "Plecare planificată",
+      "payer": "Cine plătește",
+      "monthly": "Tarif lunar",
+      "currency": "Moneda"
+    }
+  }
+}

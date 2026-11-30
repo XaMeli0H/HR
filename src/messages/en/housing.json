@@ -1,0 +1,354 @@
+{
+  "title": "Housing",
+  "summary": "Beds: {total}, free: {free}",
+  "empty": "No locations yet. Start with “New location”, then add a property and its rooms.",
+  "onDate": "On date",
+  "soonDays": "“Soon free” within",
+  "daysN": "{count, plural, one {# day} other {# days}}",
+  "backToToday": "Back to today",
+  "planCounts": "Beds: {total} · occupied: {occupied} · free: {free} · booked: {reserved}",
+  "actions": {
+    "save": "Save",
+    "show": "Show"
+  },
+  "fields": {
+    "location": "Location",
+    "property": "Property",
+    "candidate": "Candidate",
+    "choose": "— choose —",
+    "comment": "Comment",
+    "notes": "Notes",
+    "from": "From",
+    "to": "Until (not included)"
+  },
+  "kpi": {
+    "total": "Total beds",
+    "overdue": "Overdue check-out"
+  },
+  "status": {
+    "occupied": "Occupied",
+    "soon_free": "Soon free",
+    "reserved": "Booked",
+    "free": "Free",
+    "unavailable": "Unavailable"
+  },
+  "kind": {
+    "male": "Men",
+    "female": "Women",
+    "mixed": "Mixed",
+    "family": "Family"
+  },
+  "ownership": {
+    "own": "Own",
+    "lease_whole": "Leased whole",
+    "lease_rooms": "Leased rooms"
+  },
+  "payer": {
+    "none": "Free of charge",
+    "worker": "Worker pays",
+    "employer": "Employer pays"
+  },
+  "source": {
+    "manual": "set by hand",
+    "placement_end": "by the end of work",
+    "permit_expiry": "by the permit expiry"
+  },
+  "costCategory": {
+    "utilities": "Utilities",
+    "repair": "Repair",
+    "depreciation": "Depreciation",
+    "other": "Other"
+  },
+  "warnings": {
+    "genderMismatch": "Saved, but note: the resident's gender does not match the room type."
+  },
+  "location": {
+    "new": "New location",
+    "name": "Name (city, district)",
+    "manager": "Responsible person",
+    "noManager": "No responsible person",
+    "managerIs": "Responsible: {name}"
+  },
+  "property": {
+    "new": "New property",
+    "edit": "Edit property",
+    "name": "Name",
+    "address": "Address",
+    "ownership": "Ownership",
+    "contact": "On-site contact",
+    "contactName": "On-site contact",
+    "contactPhone": "Contact phone",
+    "rules": "House rules",
+    "none": "No properties in this location yet."
+  },
+  "unit": {
+    "new": "New room",
+    "title": "Room {number}",
+    "number": "Room number",
+    "floor": "Floor",
+    "floorShort": "floor {floor}",
+    "kind": "Room type",
+    "bedCount": "Beds",
+    "freeOf": "{free} of {total} free",
+    "none": "No rooms in this property yet. Add a room — its beds are created at once."
+  },
+  "bed": {
+    "title": "Room {unit}, bed {bed}",
+    "short": "bed {number}",
+    "add": "Bed",
+    "until": "until {date}",
+    "from": "from {date}",
+    "overdue": "Overdue check-out",
+    "archive": "Remove bed",
+    "archiveConfirm": "Remove the bed from the room? Its stay history is kept."
+  },
+  "stay": {
+    "checkIn": "Check in",
+    "checkInDate": "Check-in date",
+    "planned": "Planned check-out",
+    "plannedAuto": "By the work or permit end",
+    "plannedDate": "Set a date",
+    "plannedCheckOut": "Planned check-out date",
+    "plannedHint": "Planned check-out (empty — open-ended)",
+    "openEnded": "open-ended",
+    "period": "{from} — {to}",
+    "checkOut": "Check out",
+    "checkOutDate": "Check-out date",
+    "changePlanned": "Change planned check-out",
+    "move": "Move",
+    "moveTo": "To bed",
+    "moveDate": "Move date"
+  },
+  "charge": {
+    "change": "Accommodation charge",
+    "from": "Effective from",
+    "payer": "Who pays",
+    "monthly": "Amount per month"
+  },
+  "booking": {
+    "label": "Booking",
+    "new": "Book",
+    "guest": "— not a candidate (guest) —",
+    "guestName": "Guest name (if not a candidate)",
+    "cancel": "Cancel booking",
+    "cancelConfirm": "Cancel this booking?"
+  },
+  "block": {
+    "label": "Unavailable",
+    "new": "Close the bed",
+    "reason": "Reason (repair, reserve…)",
+    "end": "Open the bed",
+    "endDate": "Available again from"
+  },
+  "lease": {
+    "title": "Lease contracts",
+    "new": "Contract",
+    "landlord": "Landlord",
+    "contact": "Landlord contact",
+    "start": "Start",
+    "end": "End",
+    "term": "Term",
+    "monthly": "Rent per month",
+    "noticeDays": "Notice, days",
+    "includes": "Included",
+    "none": "No contracts yet.",
+    "file": "Contract (file)",
+    "attachFile": "Attach",
+    "replaceFile": "Replace",
+    "noFile": "no file"
+  },
+  "cost": {
+    "title": "Property costs",
+    "new": "Cost",
+    "period": "Month",
+    "category": "Category",
+    "amount": "Amount",
+    "hint": "Utilities, repair and other costs by month — they go into the bed cost report.",
+    "none": "No costs yet.",
+    "total": "Total for {period}"
+  },
+  "search": {
+    "title": "Find places",
+    "count": "How many people",
+    "anyLocation": "Any",
+    "anyKind": "Any",
+    "find": "Find",
+    "nothing": "No free places for these dates.",
+    "freeBeds": "Free",
+    "units": "Where",
+    "oneUnit": "all in one room",
+    "fits": "everyone fits",
+    "partly": "not everyone"
+  },
+  "lists": {
+    "overdue": "Overdue check-out ({count})",
+    "leaving": "Leaving in the next {days} days",
+    "arriving": "Arriving in the next {days} days",
+    "none": "Nobody.",
+    "plannedWas": "was due to leave {date}",
+    "nextBooked": "next: {name}"
+  },
+  "candidate": {
+    "title": "Housing",
+    "noStay": "Does not live in our housing now.",
+    "past": "Previous housing ({count})"
+  },
+  "errors": {
+    "notFound": "Not found.",
+    "archived": "This bed, room or property has been removed.",
+    "bedCount": "A room has 1 to 30 beds.",
+    "bedInUse": "Somebody lives on the bed or it is booked — it cannot be removed.",
+    "bedNotFound": "Bed not found.",
+    "bedOccupied": "The bed is occupied on these dates.",
+    "bedBooked": "The bed is booked on these dates.",
+    "bedBlocked": "The bed is closed on these dates.",
+    "endBeforeStart": "The end date must be after the start.",
+    "placementNotFound": "Placement not found.",
+    "candidateHasStay": "On these dates the candidate already lives on another bed.",
+    "stayNotFound": "Stay not found.",
+    "stayEnded": "The stay has already ended.",
+    "moveAfterEnd": "The move date is after the check-out.",
+    "sameBed": "This is the same bed.",
+    "chargeBeforeStay": "The charge cannot start before the check-in.",
+    "bookingWho": "Choose a candidate or type the guest's name.",
+    "candidateHasBooking": "The candidate already has a booking on these dates.",
+    "bookingNotFound": "Booking not found.",
+    "bookingClosed": "The booking has already been cancelled or turned into a stay."
+  },
+  "timeline": {
+    "title": "Occupancy timeline",
+    "open": "Timeline",
+    "weeks": "Period",
+    "weeksN": "{count, plural, one {# week} other {# weeks}}",
+    "prev": "Earlier",
+    "next": "Later",
+    "today": "Today",
+    "legendStay": "Stay",
+    "legendOverdue": "Overdue check-out",
+    "legendBooking": "Booking",
+    "legendBlock": "Closed",
+    "bed": "Bed",
+    "noBeds": "No beds to show.",
+    "openEnded": "no check-out date"
+  },
+  "events": {
+    "title": "Events",
+    "unread": "new: {count}",
+    "none": "No events.",
+    "markRead": "Mark read",
+    "type": {
+      "checkout_changed": "Planned check-out moved to {date}",
+      "checkout_cleared": "Planned check-out removed",
+      "checkout_conflict": "Check-out not moved to {date}: the bed is taken after the old date — decide by hand"
+    }
+  },
+  "audit": {
+    "title": "Change log",
+    "open": "Log",
+    "any": "All records",
+    "when": "When",
+    "who": "Who",
+    "what": "What",
+    "details": "Details",
+    "system": "system",
+    "none": "No records.",
+    "newer": "Newer",
+    "older": "Older",
+    "entity": {
+      "location": "Location",
+      "property": "Property",
+      "unit": "Room",
+      "bed": "Bed",
+      "block": "Closure",
+      "booking": "Booking",
+      "stay": "Stay",
+      "lease": "Lease",
+      "cost": "Cost"
+    },
+    "action": {
+      "create": "created",
+      "update": "changed",
+      "archive": "archived",
+      "end": "ended",
+      "cancel": "cancelled",
+      "move": "moved",
+      "check_in": "checked in",
+      "check_out": "checked out",
+      "planned_check_out": "planned check-out",
+      "charge": "charge",
+      "attach_file": "contract file"
+    }
+  },
+  "charges": {
+    "title": "Due for housing",
+    "open": "Charges",
+    "hint": "Rate × days lived / days in month. A mid-month rate change is a separate line.",
+    "download": "Download CSV",
+    "month": "Month",
+    "totals": "Total for {month}",
+    "none": "No charges this month",
+    "net": "Net cost of properties",
+    "property": "Property",
+    "costs": "Costs",
+    "charged": "Charges",
+    "netCost": "Net cost",
+    "candidate": "Candidate",
+    "place": "Place",
+    "payer": "Payer",
+    "period": "Period",
+    "from": "From",
+    "to": "To",
+    "days": "Days",
+    "rate": "Monthly rate",
+    "amount": "Due",
+    "currency": "Currency",
+    "total": "Total"
+  },
+  "import": {
+    "title": "Import housing from CSV",
+    "open": "Import",
+    "hint": "One line is one bed. Locations, properties, rooms and beds are found by name and number or created. A resident is optional: candidate ID or \"First Last\", check-in date. Dates as 2026-12-01 or 01.12.2026. In Excel: Save as → CSV UTF-8.",
+    "template": "Download template",
+    "file": "CSV file",
+    "check": "Check",
+    "apply": "Apply",
+    "again": "Choose another file",
+    "tooBig": "The file is over 900 KB — split it.",
+    "willCreate": "Lines: {rows}. Will create: locations {locations}, properties {properties}, rooms {units}, beds {beds}, stays {stays}.",
+    "created": "Done. Lines: {rows}. Created: locations {locations}, properties {properties}, rooms {units}, beds {beds}, stays {stays}.",
+    "hasErrors": "Errors: {count}. Nothing was written — fix the file and check again.",
+    "line": "Line",
+    "column": "Column",
+    "problem": "Error",
+    "verifyOk": "File vs database check: all lines match ({rows}).",
+    "verifyBad": "File vs database check: {count} differences.",
+    "inFile": "In file",
+    "inDb": "In database",
+    "errors": {
+      "empty": "The file has no lines.",
+      "columns": "Required columns are missing.",
+      "tooMany": "Over 5000 lines — split the file.",
+      "required": "Empty.",
+      "invalid": "Invalid value.",
+      "candidateNotFound": "Candidate not found.",
+      "candidateAmbiguous": "Several candidates have this name — give the ID."
+    },
+    "col": {
+      "location": "Location",
+      "property": "Property",
+      "address": "Address",
+      "ownership": "Ownership",
+      "unit": "Room",
+      "floor": "Floor",
+      "kind": "Room type",
+      "bed": "Bed",
+      "candidateId": "Candidate ID",
+      "candidate": "Candidate",
+      "checkIn": "Check-in",
+      "plannedCheckOut": "Planned check-out",
+      "payer": "Payer",
+      "monthly": "Monthly rate",
+      "currency": "Currency"
+    }
+  }
+}

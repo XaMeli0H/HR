@@ -4,7 +4,7 @@ import { closeDb, createDb, dbConfig, inRoom, type BaseDb, type Db } from '@/db'
 import { migrate } from '@/db/migrate';
 import { seedBulk } from '@/db/seed-bulk';
 import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
-import { candidates, stageHistory } from '@/db/schema';
+import { candidates, housingBeds, stageHistory } from '@/db/schema';
 import { changeStage, createCandidate, setStatus, type Candidate, type CandidateInput } from '@/features/candidates/service';
 import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
 import { completeDeadline, createDeadline } from '@/features/deadlines/service';
@@ -12,6 +12,18 @@ import { addDocument } from '@/features/documents/service';
 import { createEmployer, type Employer } from '@/features/employers/service';
 import { addReimbursement } from '@/features/expenses/reimbursements';
 import { addExpense } from '@/features/expenses/service';
+import { addCost, createLease } from '@/features/housing/leases';
+import {
+  addBlock,
+  checkIn,
+  checkOut,
+  createBooking,
+  createLocation,
+  createProperty,
+  createUnit,
+  setPlannedCheckOut,
+} from '@/features/housing/service';
+import { withToday } from '@/features/housing/clock';
 import { createPlacement, listPlacements } from '@/features/placements/service';
 import { claimDemo, createRoom, getRoom, isRoomEmpty, listRooms, setDemoState } from '@/features/rooms/service';
 import { createFirstUser, getRates, hasUsers, setRate } from '@/features/settings/service';
@@ -436,7 +448,117 @@ export async function seedRoom(db: Db, userId: number, options: Pick<SeedOptions
   await seedPlacements(ctx, people);
   await seedDocuments(ctx, people, list);
   await seedDeadlines(ctx, people);
+  await withToday(ctx.today, () => seedHousing(ctx));
   if (options.bulk) await seedBulk(db, options.bulk, userId);
+}
+
+/**
+ * Housing: two locations, an own house and a rented flat with its contract and costs, people
+ * living there for months and years (one leaving soon, with the next person booked from that
+ * day), one who has left, a bed under repair.
+ */
+async function seedHousing(ctx: Ctx): Promise<void> {
+  const { db, userId } = ctx;
+  const day = (n: number) => daysFromToday(ctx, n);
+  const people = await db
+    .select({ id: candidates.id })
+    .from(candidates)
+    .where(eq(candidates.roomId, db.roomId))
+    .orderBy(asc(candidates.id))
+    .limit(6);
+  if (people.length < 6) return;
+  const [p1, p2, p3, p4, p5, p6] = people.map((p) => p.id);
+  const bedsOf = async (unitId: number) =>
+    (
+      await db
+        .select({ id: housingBeds.id })
+        .from(housingBeds)
+        .where(and(eq(housingBeds.roomId, db.roomId), eq(housingBeds.unitId, unitId)))
+        .orderBy(asc(housingBeds.id))
+    ).map((b) => b.id);
+
+  const chisinau = await createLocation(db, { name: 'Кишинёв', managerUserId: userId }, userId);
+  const balti = await createLocation(db, { name: 'Бельцы' }, userId);
+  const house = await createProperty(
+    db,
+    { locationId: chisinau.id, name: 'Дом на Яловенской', address: 'ул. Яловенская, 12', ownership: 'own' },
+    userId,
+  );
+  const flat = await createProperty(
+    db,
+    {
+      locationId: balti.id,
+      name: 'Квартира на Индепенденцей',
+      address: 'ул. Индепенденцей, 5, кв. 14',
+      ownership: 'lease_whole',
+      siteContactName: 'Мария (хозяйка)',
+      siteContactPhone: '+373 69 000 111',
+    },
+    userId,
+  );
+  await createLease(
+    db,
+    {
+      propertyId: flat.id,
+      landlordName: 'Мария Чобану',
+      startDate: day(-300),
+      endDate: day(65),
+      noticeDays: 30,
+      monthlyMinor: 600_000,
+      currency: 'MDL',
+      includes: 'вода, отопление',
+    },
+    userId,
+  );
+  await addCost(
+    db,
+    { propertyId: flat.id, period: monthOf(day(-30)), category: 'utilities', amountMinor: 120_000, currency: 'MDL' },
+    userId,
+  );
+
+  const [h1a, h1b, h1c] = await bedsOf(
+    (await createUnit(db, { propertyId: house.id, floor: '1', number: '1', kind: 'male', bedCount: 3 }, userId)).id,
+  );
+  const [h2a, h2b] = await bedsOf(
+    (await createUnit(db, { propertyId: house.id, floor: '2', number: '2', kind: 'mixed', bedCount: 2 }, userId)).id,
+  );
+  const [f1a, f1b] = await bedsOf(
+    (await createUnit(db, { propertyId: flat.id, number: '1', kind: 'female', bedCount: 2 }, userId)).id,
+  );
+
+  const charge = { payer: 'employer' as const, monthlyMinor: 150_000, currency: 'MDL' as const };
+  // Living here for a year and more, no end date yet.
+  await checkIn(db, { bedId: h1a, candidateId: p1, checkInDate: day(-420), plannedCheckOutDate: null, charge }, userId);
+  // Leaves in twelve days; the next person is booked from that day.
+  const soon = await checkIn(
+    db,
+    { bedId: h1b, candidateId: p2, checkInDate: day(-180), plannedCheckOutDate: day(40), charge },
+    userId,
+  );
+  await setPlannedCheckOut(db, soon.stay.id, day(12), userId);
+  await createBooking(db, { bedId: h1b, candidateId: p6, fromDate: day(12) }, userId);
+  // Half a year, paid by the worker.
+  await checkIn(
+    db,
+    {
+      bedId: h2a,
+      candidateId: p3,
+      checkInDate: day(-60),
+      plannedCheckOutDate: day(120),
+      charge: { payer: 'worker', monthlyMinor: 100_000, currency: 'MDL' },
+    },
+    userId,
+  );
+  await checkIn(db, { bedId: f1a, candidateId: p4, checkInDate: day(-30), plannedCheckOutDate: day(335) }, userId);
+  // Lived here for two years and has left.
+  const left = await checkIn(
+    db,
+    { bedId: f1b, candidateId: p5, checkInDate: day(-800), plannedCheckOutDate: day(-60) },
+    userId,
+  );
+  await checkOut(db, left.stay.id, day(-60), userId);
+  await createBooking(db, { bedId: h2b, guestName: 'Новый сварщик', fromDate: day(5), toDate: day(370) }, userId);
+  await addBlock(db, { bedId: h1c, fromDate: day(-3), toDate: day(10), reason: 'Ремонт кровати' }, userId);
 }
 
 export type DemoResult = 'loaded' | 'notEmpty' | 'notFound';

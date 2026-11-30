@@ -6,6 +6,15 @@ import {
   CANDIDATE_STATUSES,
   DOCUMENT_TYPES,
   EXPENSE_CATEGORIES,
+  GENDERS,
+  HOUSING_BOOKING_STATUSES,
+  HOUSING_CHARGE_PAYERS,
+  HOUSING_CHECKOUT_SOURCES,
+  HOUSING_COST_CATEGORIES,
+  HOUSING_EVENT_TYPES,
+  HOUSING_LEASE_STATUSES,
+  HOUSING_OWNERSHIPS,
+  HOUSING_UNIT_KINDS,
   PLACEMENT_STATUSES,
   REIMBURSABLE_BY,
   REIMBURSEMENT_PAYERS,
@@ -119,6 +128,8 @@ export const candidates = sqliteTable(
     source: text('source'),
     profession: text('profession'),
     languages: text('languages'),
+    /** optional; used only to warn when a room's kind does not fit */
+    gender: text('gender', { enum: GENDERS }),
     notes: text('notes'),
     stage: text('stage', { enum: STAGES }).notNull().default('search'),
     status: text('status', { enum: CANDIDATE_STATUSES }).notNull().default('active'),
@@ -325,3 +336,250 @@ export const deadlines = sqliteTable(
   (t) => [index('deadlines_room').on(t.roomId)],
 );
 
+
+/*
+ * Housing. Location → property → unit (room) → bed. A unit's capacity is the number of its
+ * beds that are not archived; it is never stored, so counts cannot disagree. Stays and
+ * bookings are never deleted: a stay ends with `actualCheckOutDate`, a booking is cancelled.
+ * A bed's status on a date is computed (features/housing/status.ts), never stored.
+ */
+export const housingLocations = sqliteTable(
+  'housingLocations',
+  {
+    id: id(),
+    roomId: roomId(),
+    name: text('name').notNull(),
+    managerUserId: integer('managerUserId').references(() => users.id, { onDelete: 'set null' }),
+    notes: text('notes'),
+    archivedAt: integer('archivedAt'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('housingLocations_room').on(t.roomId)],
+);
+
+export const housingProperties = sqliteTable(
+  'housingProperties',
+  {
+    id: id(),
+    roomId: roomId(),
+    locationId: integer('locationId')
+      .notNull()
+      .references(() => housingLocations.id),
+    name: text('name').notNull(),
+    address: text('address'),
+    ownership: text('ownership', { enum: HOUSING_OWNERSHIPS }).notNull(),
+    siteContactName: text('siteContactName'),
+    siteContactPhone: text('siteContactPhone'),
+    rules: text('rules'),
+    notes: text('notes'),
+    archivedAt: integer('archivedAt'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('housingProperties_room').on(t.roomId)],
+);
+
+export const housingUnits = sqliteTable(
+  'housingUnits',
+  {
+    id: id(),
+    roomId: roomId(),
+    propertyId: integer('propertyId')
+      .notNull()
+      .references(() => housingProperties.id),
+    floor: text('floor'),
+    number: text('number').notNull(),
+    kind: text('kind', { enum: HOUSING_UNIT_KINDS }).notNull(),
+    archivedAt: integer('archivedAt'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('housingUnits_room').on(t.roomId)],
+);
+
+export const housingBeds = sqliteTable(
+  'housingBeds',
+  {
+    id: id(),
+    roomId: roomId(),
+    unitId: integer('unitId')
+      .notNull()
+      .references(() => housingUnits.id),
+    number: text('number').notNull(),
+    archivedAt: integer('archivedAt'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('housingBeds_room').on(t.roomId), index('housingBeds_unit').on(t.unitId)],
+);
+
+/** A bed closed for repair or otherwise unavailable; `toDate` is exclusive, null = until reopened. */
+export const housingBlocks = sqliteTable(
+  'housingBlocks',
+  {
+    id: id(),
+    roomId: roomId(),
+    bedId: integer('bedId')
+      .notNull()
+      .references(() => housingBeds.id),
+    fromDate: text('fromDate').notNull(),
+    toDate: text('toDate'),
+    reason: text('reason').notNull(),
+    createdByUserId: integer('createdByUserId').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('housingBlocks_room').on(t.roomId)],
+);
+
+export const housingLeases = sqliteTable(
+  'housingLeases',
+  {
+    id: id(),
+    roomId: roomId(),
+    propertyId: integer('propertyId')
+      .notNull()
+      .references(() => housingProperties.id),
+    /** for `lease_rooms`: the lease covers one unit */
+    unitId: integer('unitId').references(() => housingUnits.id),
+    landlordName: text('landlordName').notNull(),
+    landlordContact: text('landlordContact'),
+    startDate: text('startDate').notNull(),
+    endDate: text('endDate'),
+    /** days of notice before `endDate` the landlord must be told about termination */
+    noticeDays: integer('noticeDays'),
+    monthlyMinor: integer('monthlyMinor').notNull(),
+    currency: currency('currency'),
+    includes: text('includes'),
+    fileName: text('fileName'),
+    storedPath: text('storedPath'),
+    mimeType: text('mimeType'),
+    status: text('status', { enum: HOUSING_LEASE_STATUSES }).notNull().default('active'),
+    notes: text('notes'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('housingLeases_room').on(t.roomId)],
+);
+
+export const housingCosts = sqliteTable(
+  'housingCosts',
+  {
+    id: id(),
+    roomId: roomId(),
+    propertyId: integer('propertyId')
+      .notNull()
+      .references(() => housingProperties.id),
+    period: text('period').notNull(),
+    category: text('category', { enum: HOUSING_COST_CATEGORIES }).notNull(),
+    amountMinor: integer('amountMinor').notNull(),
+    currency: currency('currency'),
+    notes: text('notes'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('housingCosts_room').on(t.roomId)],
+);
+
+/**
+ * A person living on a bed. Occupies [checkInDate, actualCheckOutDate ?? plannedCheckOutDate ?? ∞);
+ * check-out dates are exclusive (the day the bed is free again).
+ */
+export const housingStays = sqliteTable(
+  'housingStays',
+  {
+    id: id(),
+    roomId: roomId(),
+    bedId: integer('bedId')
+      .notNull()
+      .references(() => housingBeds.id),
+    candidateId: integer('candidateId')
+      .notNull()
+      .references(() => candidates.id),
+    placementId: integer('placementId').references(() => placements.id),
+    checkInDate: text('checkInDate').notNull(),
+    plannedCheckOutDate: text('plannedCheckOutDate'),
+    plannedCheckOutSource: text('plannedCheckOutSource', { enum: HOUSING_CHECKOUT_SOURCES }),
+    actualCheckOutDate: text('actualCheckOutDate'),
+    /** the stay this one continues after a move to another bed */
+    movedFromStayId: integer('movedFromStayId'),
+    comment: text('comment'),
+    createdByUserId: integer('createdByUserId').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('housingStays_room').on(t.roomId),
+    index('housingStays_bed').on(t.bedId),
+    index('housingStays_candidate').on(t.candidateId),
+  ],
+);
+
+/** Who pays for a stay and how much, from a date until the next row of the same stay. */
+export const housingStayCharges = sqliteTable(
+  'housingStayCharges',
+  {
+    id: id(),
+    roomId: roomId(),
+    stayId: integer('stayId')
+      .notNull()
+      .references(() => housingStays.id),
+    fromDate: text('fromDate').notNull(),
+    payer: text('payer', { enum: HOUSING_CHARGE_PAYERS }).notNull(),
+    monthlyMinor: integer('monthlyMinor').notNull().default(0),
+    currency: currency('currency'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('housingStayCharges_room').on(t.roomId), uniqueIndex('housingStayCharges_stay_from').on(t.stayId, t.fromDate)],
+);
+
+/** A bed held for a person from `fromDate` (to `toDate`, exclusive, or open-ended). */
+export const housingBookings = sqliteTable(
+  'housingBookings',
+  {
+    id: id(),
+    roomId: roomId(),
+    bedId: integer('bedId')
+      .notNull()
+      .references(() => housingBeds.id),
+    candidateId: integer('candidateId').references(() => candidates.id),
+    /** for a person who has no candidate card yet */
+    guestName: text('guestName'),
+    fromDate: text('fromDate').notNull(),
+    toDate: text('toDate'),
+    status: text('status', { enum: HOUSING_BOOKING_STATUSES }).notNull().default('active'),
+    stayId: integer('stayId').references(() => housingStays.id),
+    cancelReason: text('cancelReason'),
+    createdByUserId: integer('createdByUserId').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('housingBookings_room').on(t.roomId), index('housingBookings_bed').on(t.bedId)],
+);
+
+/** Things that happened and someone should hear about (the in-app feed). */
+export const housingEvents = sqliteTable(
+  'housingEvents',
+  {
+    id: id(),
+    roomId: roomId(),
+    type: text('type', { enum: HOUSING_EVENT_TYPES }).notNull(),
+    /** the location's manager at the time; null when the location has none */
+    userId: integer('userId').references(() => users.id, { onDelete: 'set null' }),
+    stayId: integer('stayId').references(() => housingStays.id),
+    /** the date the event is about (e.g. the new planned check-out) */
+    date: text('date'),
+    at: integer('at').notNull(),
+    readAt: integer('readAt'),
+  },
+  (t) => [index('housingEvents_room').on(t.roomId)],
+);
+
+/** Change log of housing records (who changed what and when). */
+export const auditLog = sqliteTable(
+  'auditLog',
+  {
+    id: id(),
+    roomId: roomId(),
+    userId: integer('userId').references(() => users.id, { onDelete: 'set null' }),
+    at: integer('at').notNull(),
+    entity: text('entity').notNull(),
+    entityId: integer('entityId').notNull(),
+    action: text('action').notNull(),
+    /** JSON with the changed fields */
+    data: text('data'),
+  },
+  (t) => [index('auditLog_room').on(t.roomId), index('auditLog_entity').on(t.entity, t.entityId)],
+);

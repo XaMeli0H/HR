@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Жильё сотрудников — как это будет работать</title>
+<style>
+  :root{
+    --occ:#3b82f6; --free:#22c55e; --soon:#f97316; --res:#a855f7; --off:#64748b;
+    --bg:#0a0e16; --card:#111827; --card2:#0f1522; --line:#253047; --txt:#e5e7eb; --mut:#94a3b8;
+    --mark:#facc15;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:24px;margin:0 0 6px}
+  h2{font-size:20px;margin:48px 0 6px;display:flex;align-items:center;gap:10px}
+  h2 .num{background:var(--mark);color:#111;border-radius:8px;padding:0 10px;font-size:16px}
+  .sub{color:var(--mut);margin:0 0 16px;max-width:900px}
+  .frame{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .between{justify-content:space-between}
+  .btn{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:8px;padding:6px 12px;font:inherit}
+  .btn.pri{background:var(--txt);color:#0a0e16;border-color:var(--txt);font-weight:600}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg span{padding:6px 12px;color:var(--mut)}
+  .seg .on{background:#1f2a40;color:var(--txt)}
+  .field{border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:8px;padding:6px 10px}
+
+  /* numbered markers */
+  .m{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;border-radius:50%;
+     background:var(--mark);color:#111;font-weight:800;font-size:12px;box-shadow:0 0 0 3px #facc1533;flex:none}
+  .pin{position:absolute;top:4px;left:-34px;z-index:3}
+  .pin.in{top:-10px;left:-10px}
+  .frame.annot{padding-left:48px}
+  .mini{display:inline-flex;margin-top:6px;border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:11px}
+  .mini span{padding:1px 6px;color:var(--mut)}
+  .mini span+span{border-left:1px solid var(--line)}
+  .mini .on{background:var(--soon);color:#111;font-weight:700}
+  .rel{position:relative}
+
+  /* status styles: color + icon + hatch */
+  .s-occ{background:var(--occ)}
+  .s-free{background:var(--free)}
+  .s-soon{background:repeating-linear-gradient(45deg,var(--soon) 0 6px,#fb923c 6px 10px)}
+  .s-res{background:repeating-linear-gradient(-45deg,var(--res) 0 6px,#c084fc 6px 10px)}
+  .s-off{background:repeating-linear-gradient(0deg,var(--off) 0 4px,#475569 4px 8px)}
+
+  /* layout: picture + notes */
+  .split{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+  .notes{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:16px;position:sticky;top:12px}
+  .notes h3{margin:0 0 10px;font-size:15px}
+  .notes ol{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .notes li{display:grid;grid-template-columns:24px 1fr;gap:10px;font-size:13px;color:#cbd5e1}
+  .notes li b{color:var(--txt)}
+  @media (max-width:980px){.split{grid-template-columns:1fr}.notes{position:static}}
+
+  /* hierarchy */
+  .tree{display:grid;grid-template-columns:repeat(5,1fr);gap:0;align-items:stretch;margin-top:8px}
+  .lvl{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;position:relative;margin-right:26px}
+  .lvl:not(:last-child)::after{content:"→";position:absolute;right:-22px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:18px}
+  .lvl h4{margin:0 0 4px;font-size:14px}
+  .lvl .ex{font-size:12px;color:var(--mut)}
+  .lvl .ico{font-size:20px}
+  .links{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  .link{border:1px dashed var(--line);border-radius:12px;padding:12px;font-size:13px;color:#cbd5e1}
+  .link b{color:var(--txt)}
+  @media (max-width:980px){.tree,.links{grid-template-columns:1fr}.lvl{margin:0 0 22px}.lvl:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-22px;transform:none}}
+
+  .legend{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:14px}
+  .lg{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;color:var(--mut)}
+  .lg b{display:block;color:var(--txt);font-size:13px}
+  .sw{width:30px;height:34px;border-radius:7px;flex:none;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+  @media (max-width:980px){.legend{grid-template-columns:1fr 1fr}}
+
+  /* dashboard */
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:16px 0}
+  .kpi{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card2)}
+  .kpi b{display:block;font-size:28px;line-height:1.1}
+  .kpi small{color:var(--mut)}
+  .kpi .bar{height:4px;border-radius:2px;margin-top:10px}
+  .search{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#14203a;border:1px solid #2b4170;border-radius:10px;padding:10px}
+  .results{margin-top:8px;display:grid;gap:6px;font-size:13px}
+  .res .btn{white-space:nowrap}
+  .res{display:flex;gap:10px;justify-content:space-between;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+  .res .ok{color:var(--free);font-weight:700}
+  .locs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .loc{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card2)}
+  .loc h4{margin:0;font-size:15px}
+  .loc .meta{color:var(--mut);font-size:12px;margin:2px 0 8px}
+  .stack{display:flex;height:14px;border-radius:7px;overflow:hidden;margin-bottom:6px}
+  .loc .cap{font-size:12px;color:#cbd5e1}
+  .alert{margin-top:8px;font-size:12px;color:#fde68a;background:#3a2a06;border:1px solid #854d0e;border-radius:6px;padding:4px 8px}
+  .money{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);color:var(--mut);font-size:13px}
+  .money b{color:var(--txt);font-size:15px}
+  @media (max-width:980px){.kpis{grid-template-columns:1fr 1fr}.locs{grid-template-columns:1fr}}
+
+  /* scheme */
+  .floor h5{margin:14px 0 8px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+  .rooms{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .room{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card2)}
+  .room .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .room .no{font-weight:700}
+  .tag{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+  .beds{display:flex;gap:6px;flex-wrap:wrap}
+  .bed{width:40px;height:46px;border-radius:7px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:800;position:relative}
+  .bed .ic{font-size:15px;line-height:1}
+  .bed.sel{outline:3px solid var(--mark);outline-offset:2px}
+  .bed .dot{position:absolute;top:-5px;right:-5px;width:13px;height:13px;border-radius:50%;background:var(--res);border:2px solid var(--card2)}
+  .room .note{font-size:11px;color:var(--mut);margin-top:8px;min-height:16px}
+  .room.full{border-color:#1e3a8a}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card2);margin-top:14px}
+  .card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0;font-size:13px}
+  .card dt{color:var(--mut)}
+  .card dd{margin:0}
+  .acts{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{display:inline-flex;gap:6px;align-items:center;font-size:12px;padding:2px 9px;border-radius:999px;color:#fff;font-weight:600}
+  @media (max-width:980px){.rooms{grid-template-columns:1fr 1fr}}
+
+  /* gantt */
+  .gantt{overflow-x:auto;margin-top:12px}
+  .g{display:grid;grid-template-columns:118px repeat(30,26px);font-size:11px;min-width:900px}
+  .g .h{color:var(--mut);text-align:center;padding:4px 0;border-bottom:1px solid var(--line)}
+  .g .h.we{background:#151d2e}
+  .g .h.today{color:#111;background:var(--mark);border-radius:4px;font-weight:800}
+  .g .lbl{padding:6px 8px;border-bottom:1px solid #1a2336;white-space:nowrap;font-size:12px}
+  .g .lbl.room{font-weight:700;background:#151d2e}
+  .g .cell{border-bottom:1px solid #1a2336;border-left:1px dashed #1a2336;position:relative;height:30px}
+  .g .cell.roomrow{background:#151d2e}
+  .g .cell.freeday{background:repeating-linear-gradient(90deg,#14532d 0 2px,#0f2a1c 2px 6px)}
+  .bar2{position:absolute;top:5px;height:20px;border-radius:5px;color:#fff;font-size:11px;padding:2px 6px;white-space:nowrap;overflow:hidden;z-index:1;font-weight:600}
+  .todayline{position:absolute;top:0;bottom:0;width:2px;background:var(--mark);left:12px;z-index:2}
+  .gpin{position:absolute;top:-9px;z-index:4}
+
+  /* scenarios */
+  .scen{display:grid;gap:14px}
+  .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+  .step{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-right:24px;position:relative;font-size:13px;color:#cbd5e1}
+  .step:not(:last-child)::after{content:"→";position:absolute;right:-19px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:18px}
+  .step b{display:block;color:var(--txt);margin-bottom:4px}
+  .step .who{font-size:11px;color:var(--mut);margin-top:6px}
+  .scen h4{margin:0 0 8px;font-size:15px}
+  .auto{border-color:#2b4170;background:#111c33}
+  @media (max-width:980px){.flow{grid-template-columns:1fr}.step{margin:0 0 20px}.step:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-22px;transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Модуль «Жильё сотрудников» — что, где и как будет работать</h1>
+  <p class="sub">Черновой макет. Жёлтые кружки с цифрами — метки: справа от каждой картинки объяснено, что это за элемент и что происходит, когда с ним работаешь. Данные вымышленные.</p>
+
+  <!-- ===================== 0 ===================== -->
+  <h2><span class="num">0</span> Как устроены данные</h2>
+  <p class="sub">Всё жильё описано лесенкой «сверху вниз». Жилец — это карточка кандидата, которая уже есть в системе: заново людей не вводим.</p>
+  <div class="frame">
+    <div class="tree">
+      <div class="lvl"><div class="ico">📍</div><h4>Локация</h4><div class="ex">Город или регион. Есть ответственный — ему приходят уведомления.<br><i>Кишинёв · отв. И. Popescu</i></div></div>
+      <div class="lvl"><div class="ico">🏢</div><h4>Объект</h4><div class="ex">Здание или квартира: адрес, тип (свой / аренда целиком / аренда комнат), контакт, правила, фото, договор аренды.<br><i>Общежитие «Centru», ул. Ismail 12</i></div></div>
+      <div class="lvl"><div class="ico">🚪</div><h4>Комната</h4><div class="ex">Номер, этаж, тип: муж / жен / смешанная / семейная.<br><i>Комната 101 · муж</i></div></div>
+      <div class="lvl"><div class="ico">🛏</div><h4>Койка</h4><div class="ex">Одно спальное место. Вместимость комнаты = число её коек: цифры везде сходятся сами.<br><i>Койка 3</i></div></div>
+      <div class="lvl"><div class="ico">👤</div><h4>Жилец / Бронь</h4><div class="ex">Проживание: кандидат, заезд, плановый и фактический выезд, кто платит.<br>Бронь: кто и с какой даты.</div></div>
+    </div>
+    <div class="links">
+      <div class="link"><b>История не теряется.</b> Выезд не удаляет запись, а закрывает её датой. Переселение = закрыли старую койку, открыли новую. Видно, кто где жил в любой день.</div>
+      <div class="link"><b>Двойное заселение невозможно.</b> Система не даст поставить двух людей или две брони на одну койку на пересекающиеся даты — сразу покажет, с кем конфликт.</div>
+      <div class="link"><b>Любой срок.</b> Заезд на неделю и проживание на несколько лет хранятся одинаково: дата заезда и плановый выезд (может быть не указан). Экраны переключаются между «ближайшие дни» и «год вперёд».</div>
+      <div class="link"><b>Статус считается сам.</b> Никто не переключает «занято/свободно» вручную: статус койки вычисляется из проживаний, броней и ремонтов на выбранную дату.</div>
+    </div>
+
+    <div class="legend">
+      <div class="lg"><div class="sw s-occ">●</div><div><b>Занято</b>Живёт человек, дата выезда далеко или не указана</div></div>
+      <div class="lg"><div class="sw s-free">○</div><div><b>Свободно</b>Нет жильца, брони и ремонта — можно заселять</div></div>
+      <div class="lg"><div class="sw s-soon">↘</div><div><b>Скоро освободится</b>Плановый выезд в ближайшие N дней — выбираете сами: 7, 14, 30, 60 или 90</div></div>
+      <div class="lg"><div class="sw s-res">◆</div><div><b>Забронировано</b>Место держим под человека с указанной даты</div></div>
+      <div class="lg"><div class="sw s-off">✕</div><div><b>Недоступно</b>Ремонт или закрыто — с причиной и сроком</div></div>
+    </div>
+    <p class="sub" style="margin:10px 0 0;font-size:12px">У каждого статуса свой цвет, значок и штриховка — различимо и при дальтонизме, и на чёрно-белой распечатке. Эта легенда будет на каждом экране.</p>
+  </div>
+
+  <!-- ===================== 1 ===================== -->
+  <h2><span class="num">1</span> Главная «Жильё»: ответ за 10 секунд</h2>
+  <p class="sub">Первое, что видно при входе в раздел: сколько мест, где свободно, что скоро освободится, сколько денег теряем.</p>
+  <div class="split">
+    <div class="frame annot">
+      <div class="row between">
+        <div class="row rel"><span class="m pin">1</span>
+          <div class="seg"><span class="on">На сегодня</span><span>На дату…</span></div>
+          <span class="field">30.11.2026</span>
+        </div>
+        <div class="row rel"><span class="m pin">2</span>
+          <span class="field">Локация: все ▾</span><span class="field">Тип владения ▾</span><span class="field">Пол комнаты ▾</span><span class="field">Работодатель ▾</span>
+        </div>
+      </div>
+
+      <div class="kpis rel"><span class="m pin">3</span>
+        <div class="kpi"><small>Всего мест</small><b>186</b><div class="bar" style="background:var(--txt)"></div></div>
+        <div class="kpi"><small>Занято</small><b>142</b><small>76%</small><div class="bar s-occ"></div></div>
+        <div class="kpi"><small>Свободно</small><b>27</b><small>+ 4 на ремонте</small><div class="bar s-free"></div></div>
+        <div class="kpi"><small>Освободится</small><b>11</b><div class="mini"><span>7</span><span>14</span><span class="on">30</span><span>60</span><span>90</span></div><div class="bar s-soon"></div></div>
+        <div class="kpi"><small>Забронировано</small><b>13</b><small>ближайшая с 02.12</small><div class="bar s-res"></div></div>
+      </div>
+
+      <div class="search rel"><span class="m pin">4</span>
+        <b>Подобрать места:</b> <span class="field">4</span> места в <span class="field">Кишинёв ▾</span> с <span class="field">05.12.2026</span> <span class="field">муж ▾</span>
+        <span class="btn pri">Найти</span>
+      </div>
+      <div class="results">
+        <div class="res"><span style="color:var(--mut)">✗ Все 4 в одной комнате — на 05.12 такой комнаты нет</span><span></span></div>
+        <div class="res"><span><span class="ok">✓ Все 4 в одном объекте</span> · «Centru»: комн. 101 койка 4, комн. 202 койки 1–2, комн. 103 койка 3</span><span class="btn pri">Забронировать 4</span></div>
+        <div class="res"><span><span class="ok">✓ По локации</span> · «Nord»: 3 места в комн. 12 + «Centru»: 1 место</span><span class="btn">Забронировать 4</span></div>
+      </div>
+
+      <div class="locs rel"><span class="m pin">5</span>
+        <div class="loc">
+          <h4>Кишинёв</h4><div class="meta">4 объекта · отв. И. Popescu</div>
+          <div class="stack"><div class="s-occ" style="width:68%"></div><div class="s-soon" style="width:8%"></div><div class="s-res" style="width:7%"></div><div class="s-free" style="width:15%"></div><div class="s-off" style="width:2%"></div></div>
+          <div class="cap"><b>занято 82 из 96</b> · свободно 14 · скоро 8 · бронь 7</div>
+        </div>
+        <div class="loc">
+          <h4>Бельцы</h4><div class="meta">2 объекта · отв. А. Rusu</div>
+          <div class="stack"><div class="s-occ" style="width:84%"></div><div class="s-soon" style="width:4%"></div><div class="s-res" style="width:8%"></div><div class="s-free" style="width:4%"></div></div>
+          <div class="cap"><b>занято 42 из 50</b> · свободно 2 · скоро 2 · бронь 4</div>
+        </div>
+        <div class="loc">
+          <h4>Унгены</h4><div class="meta">2 объекта · отв. М. Ceban</div>
+          <div class="stack"><div class="s-occ" style="width:45%"></div><div class="s-soon" style="width:2%"></div><div class="s-res" style="width:5%"></div><div class="s-free" style="width:40%"></div><div class="s-off" style="width:8%"></div></div>
+          <div class="cap"><b>занято 18 из 40</b> · свободно 16 · скоро 1 · бронь 2</div>
+          <div class="alert">⚠ «Vest» заполнен меньше 70% уже 3 месяца — пересмотреть аренду</div>
+        </div>
+      </div>
+
+      <div class="money rel"><span class="m pin">6</span>
+        <span>Цена одного места: <b>2 350 MDL/мес</b></span>
+        <span>Потери на пустых местах в ноябре: <b>48 900 MDL</b></span>
+        <span>К получению за жильё: <b>31 200 MDL</b></span>
+        <span>Договоры аренды к окончанию: <b>2</b></span>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h3>Что здесь и как работает</h3>
+      <ol>
+        <li><span class="m">1</span><div><b>Дата просмотра.</b> По умолчанию «сегодня». Выберите 15.12 — все цифры и цвета пересчитаются так, как будет на 15.12, с учётом плановых выездов и броней.</div></li>
+        <li><span class="m">2</span><div><b>Фильтры.</b> Сужают всё на странице: например только «женские комнаты в арендованных объектах у работодателя Agro-Trans».</div></li>
+        <li><span class="m">3</span><div><b>Пять главных цифр.</b> Нажатие на карточку открывает список этих мест. «Освободится» — переключатель 7 / 14 / 30 / 60 / 90 дней: для коротких заездов смотрим неделю, для живущих годами — 2–3 месяца вперёд. По умолчанию 30.</div></li>
+        <li><span class="m">4</span><div><b>Подбор мест.</b> Вводите «сколько, где, с какой даты, пол» → система сама ищет и показывает сначала варианты «все вместе в одной комнате», потом «в одном объекте». Учтены будущие выезды и чужие брони. Одна кнопка — и брони созданы.</div></li>
+        <li><span class="m">5</span><div><b>Карточки локаций.</b> Полоса заполненности разбита по цветам статусов. Нажатие — переход к объектам локации. Жёлтая плашка — сигнал, что объект долго пустует.</div></li>
+        <li><span class="m">6</span><div><b>Деньги.</b> Цена места = (аренда + расходы объекта) ÷ число коек. Потери = пустые койко-дни × цена дня. «К получению» — плата за жильё с работников и работодателей по условиям каждого жильца.</div></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- ===================== 2 ===================== -->
+  <h2><span class="num">2</span> Объект: план комнат и коек</h2>
+  <p class="sub">Открывается из карточки локации. Видно каждое место здания: кто где живёт, что освобождается, что держим под бронь.</p>
+  <div class="split">
+    <div class="frame annot">
+      <div class="row between rel"><span class="m pin">1</span>
+        <div><b style="font-size:16px">Общежитие «Centru»</b> <span style="color:var(--mut)">· ул. Ismail 12 · Кишинёв</span><br>
+          <span class="chip" style="background:#334155">Аренда целиком</span>
+          <span style="color:var(--mut);font-size:12px">договор до 31.03.2027 · сообщить о расторжении до 31.01.2027 · 38 000 MDL/мес · контакт: тётя Валя +373 …</span></div>
+        <div class="seg"><span class="on">План</span><span>Таймлайн</span><span>Договор и расходы</span><span>История</span></div>
+      </div>
+
+      <div class="floor">
+        <h5>Этаж 1</h5>
+        <div class="rooms">
+          <div class="room rel"><span class="m pin in">2</span>
+            <div class="top"><span class="no">101</span><span class="tag">муж · 4 места</span></div>
+            <div class="beds">
+              <div class="bed s-occ"><span class="ic">●</span>1</div>
+              <div class="bed s-occ"><span class="ic">●</span>2</div>
+              <div class="bed s-soon sel"><span class="ic">↘</span>3<span class="dot"></span></div>
+              <div class="bed s-free"><span class="ic">○</span>4</div>
+            </div>
+            <div class="note">выезд 12.12 · бронь с 12.12</div>
+          </div>
+          <div class="room full">
+            <div class="top"><span class="no">102</span><span class="tag">муж · 4 места</span></div>
+            <div class="beds"><div class="bed s-occ"><span class="ic">●</span>1</div><div class="bed s-occ"><span class="ic">●</span>2</div><div class="bed s-occ"><span class="ic">●</span>3</div><div class="bed s-occ"><span class="ic">●</span>4</div></div>
+            <div class="note">полная</div>
+          </div>
+          <div class="room">
+            <div class="top"><span class="no">103</span><span class="tag">жен · 3 места</span></div>
+            <div class="beds"><div class="bed s-occ"><span class="ic">●</span>1</div><div class="bed s-res"><span class="ic">◆</span>2</div><div class="bed s-free"><span class="ic">○</span>3</div></div>
+            <div class="note">бронь с 05.12</div>
+          </div>
+          <div class="room rel"><span class="m pin in">3</span>
+            <div class="top"><span class="no">105</span><span class="tag">муж · 3 места</span></div>
+            <div class="beds"><div class="bed s-off"><span class="ic">✕</span>1</div><div class="bed s-off"><span class="ic">✕</span>2</div><div class="bed s-off"><span class="ic">✕</span>3</div></div>
+            <div class="note">ремонт до 15.12 (протечка)</div>
+          </div>
+        </div>
+        <h5>Этаж 2</h5>
+        <div class="rooms">
+          <div class="room">
+            <div class="top"><span class="no">201</span><span class="tag">муж · 4 места</span></div>
+            <div class="beds"><div class="bed s-occ"><span class="ic">●</span>1</div><div class="bed s-soon"><span class="ic">↘</span>2</div><div class="bed s-soon"><span class="ic">↘</span>3</div><div class="bed s-occ"><span class="ic">●</span>4</div></div>
+            <div class="note">выезд 20.12 (конец контракта), 28.12</div>
+          </div>
+          <div class="room">
+            <div class="top"><span class="no">202</span><span class="tag">смешанная · 2</span></div>
+            <div class="beds"><div class="bed s-free"><span class="ic">○</span>1</div><div class="bed s-free"><span class="ic">○</span>2</div></div>
+            <div class="note">&nbsp;</div>
+          </div>
+          <div class="room">
+            <div class="top"><span class="no">203</span><span class="tag">жен · 2 места</span></div>
+            <div class="beds"><div class="bed s-occ"><span class="ic">●</span>1</div><div class="bed s-res"><span class="ic">◆</span>2</div></div>
+            <div class="note">бронь с 02.12</div>
+          </div>
+          <div class="room">
+            <div class="top"><span class="no">204</span><span class="tag">семейная · 2</span></div>
+            <div class="beds"><div class="bed s-occ"><span class="ic">●</span>1</div><div class="bed s-occ"><span class="ic">●</span>2</div></div>
+            <div class="note">&nbsp;</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card rel"><span class="m pin">4</span>
+        <div class="row between"><b>Комната 101 · койка 3</b><span class="chip s-soon">↘ скоро освободится</span></div>
+        <dl>
+          <dt>Живёт</dt><dd><u>Ahmed Karimov</u> (открыть карточку кандидата)</dd>
+          <dt>Работает у</dt><dd>Agro-Trans SRL · сварщик</dd>
+          <dt>Заехал</dt><dd>15.03.2025 · <b>живёт у нас 1 г. 8 мес.</b></dd>
+          <dt>Выезд (план)</dt><dd><b>12.12.2026</b> — <i>взят из окончания трудоустройства</i> ✎ изменить</dd>
+          <dt>Документы</dt><dd>разрешение на работу до 12.12.2026 ⚠ · вид на жительство до 15.03.2027</dd>
+          <dt>Платит</dt><dd>работник · 1 800 MDL/мес <span style="color:var(--mut)">с 01.01.2026; до этого работодатель · 1 500 MDL</span></dd>
+          <dt>Следом</dt><dd><span class="chip s-res">◆ бронь с 12.12</span> Rahim Usmonov (ещё без карточки) · создал И. Popescu</dd>
+        </dl>
+        <div class="acts rel"><span class="m pin">5</span>
+          <span class="btn pri">Отметить выезд</span><span class="btn">Переселить</span><span class="btn">Изменить дату выезда</span><span class="btn">Бронь: заселить / отменить</span><span class="btn">История койки</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <h3>Что здесь и как работает</h3>
+      <ol>
+        <li><span class="m">1</span><div><b>Шапка объекта.</b> Адрес, тип владения, договор аренды и главное — <b>крайний срок, до которого надо сообщить арендодателю</b>, если съезжаем. За 90 и 30 дней придёт напоминание.</div></li>
+        <li><span class="m">2</span><div><b>Комната — плитка, койка — квадратик.</b> Цвет и значок = статус. Подпись внизу коротко говорит, что меняется: «выезд 12.12 · бронь с 12.12». Фиолетовая точка на оранжевой койке — место уже забронировано на дату выезда текущего жильца.</div></li>
+        <li><span class="m">3</span><div><b>Ремонт.</b> «Закрыть на ремонт» с причиной и сроком. Такие места не считаются свободными и не попадают в подбор; после срока возвращаются сами.</div></li>
+        <li><span class="m">4</span><div><b>Карточка койки.</b> Открывается нажатием на любую койку. Кто живёт, у кого работает, когда выезжает, кто платит и кто заедет следом.</div></li>
+        <li><span class="m">5</span><div><b>Действия.</b> Набор кнопок зависит от статуса: на свободной — «Заселить» и «Забронировать», на занятой — «Отметить выезд», «Переселить», «Изменить дату выезда». Любое изменение сразу меняет цвет на плане и пишется в журнал.</div></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- ===================== 3 ===================== -->
+  <h2><span class="num">3</span> Таймлайн: кто, где и до какого числа</h2>
+  <p class="sub">Тот же объект, но во времени. Каждая строка — койка. Масштаб переключается: <b>месяц по дням</b> — для коротких заездов и ближайших событий, <b>год по неделям</b> — для тех, кто живёт полгода и дольше. Нажмите переключатель ниже.</p>
+  <div class="split">
+    <div class="frame annot">
+      <div class="row between rel"><span class="m pin">1</span>
+        <div class="seg" id="scale"><span data-m="d30" class="on" style="cursor:pointer">1 мес · по дням</span><span data-m="w13" style="cursor:pointer">3 мес</span><span data-m="w26" style="cursor:pointer">6 мес</span><span data-m="w52" style="cursor:pointer">12 мес · по неделям</span></div>
+        <span style="color:var(--mut);font-size:13px" id="loss"></span>
+      </div>
+      <div class="gantt rel"><div class="g" id="g"></div></div>
+    </div>
+
+    <div class="notes">
+      <h3>Что здесь и как работает</h3>
+      <ol>
+        <li><span class="m">1</span><div><b>Масштаб.</b> Месяц по дням — видно каждый заезд на неделю. 3/6/12 месяцев по неделям — видно длинные проживания, конец контрактов и разрешений. Сверху — сколько койко-дней будет пустовать и во сколько это обойдётся.</div></li>
+        <li><span class="m">2</span><div><b>Сегодня</b> — жёлтая вертикальная линия.</div></li>
+        <li><span class="m">3</span><div><b>Синяя полоса — проживание.</b> Короткое (Ion, 2 недели) и длинное (Ali, с 2025 года) рисуются одинаково. Конец полосы = плановый выезд; если он не указан — полоса уходит за край со стрелкой ». Полосу можно потянуть мышью, чтобы сдвинуть дату (во второй версии; в первой — через «Изменить дату»).</div></li>
+        <li><span class="m">4</span><div><b>Оранжевая → фиолетовая.</b> Ahmed выезжает 12.12, и с этого же дня койка забронирована за Rahim. Так и задумано: место не простаивает ни дня.</div></li>
+        <li><span class="m">5</span><div><b>Зелёная штриховка — свободное окно.</b> Нажатие на окно открывает «Забронировать с этой даты».</div></li>
+        <li><span class="m">6</span><div><b>Серая — ремонт</b>, в окно не считается.</div></li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- ===================== scenarios ===================== -->
+  <h2><span class="num">★</span> Как это работает в жизни — 4 сценария</h2>
+  <p class="sub">Синие шаги делает система сама, серые — человек.</p>
+  <div class="frame scen">
+    <div>
+      <h4>А. Едут 4 новых работника 5 декабря</h4>
+      <div class="flow">
+        <div class="step"><b>Подбор</b>На главной «Жильё»: 4 места, Кишинёв, с 05.12, муж → «Найти».<div class="who">менеджер · 10 сек</div></div>
+        <div class="step auto"><b>Система ищет</b>Учитывает свободные места, выезды до 05.12, чужие брони, ремонты и пол комнаты. Сначала — «все в одной комнате».<div class="who">автоматически</div></div>
+        <div class="step"><b>Бронь</b>Одна кнопка «Забронировать 4». Если у человека нет карточки — достаточно ФИО.<div class="who">менеджер</div></div>
+        <div class="step auto"><b>Напоминание</b>02.12 ответственному: «через 3 дня заезд 4 человек в "Centru"». В день заезда «Заселить» — бронь превращается в проживание.<div class="who">автоматически</div></div>
+      </div>
+    </div>
+    <div>
+      <h4>Б. Работник уезжает раньше</h4>
+      <div class="flow">
+        <div class="step"><b>Новая дата</b>В карточке койки или кандидата: «Изменить дату выезда» → 12.12.<div class="who">менеджер</div></div>
+        <div class="step auto"><b>Цвет меняется</b>Койка сразу становится оранжевой «скоро освободится», цифры на главной пересчитываются.<div class="who">мгновенно</div></div>
+        <div class="step auto"><b>Уведомление</b>Ответственному за локацию: «В "Centru", комн. 101 освобождается место с 12.12».<div class="who">мгновенно</div></div>
+        <div class="step auto"><b>Контроль</b>Если 12.12 прошло, а выезд не отмечен — напоминание каждый день, пока не отметят.<div class="who">автоматически</div></div>
+      </div>
+    </div>
+    <div>
+      <h4>В. Аренда заканчивается</h4>
+      <div class="flow">
+        <div class="step auto"><b>За 90 дней</b>Напоминание: «договор "Centru" кончается 31.03, сообщить арендодателю до 31.01».<div class="who">автоматически</div></div>
+        <div class="step auto"><b>Подсказка</b>Рядом — заполняемость объекта за последние месяцы и сигнал, если меньше 70%.<div class="who">автоматически</div></div>
+        <div class="step"><b>Решение</b>Продлить договор или съехать — решает человек, загружает новый договор.<div class="who">руководитель</div></div>
+        <div class="step auto"><b>За 30 дней</b>Повторное напоминание, если решение не отмечено.<div class="who">автоматически</div></div>
+      </div>
+    </div>
+    <div>
+      <h4>Г. Работник живёт у нас второй год</h4>
+      <div class="flow">
+        <div class="step auto"><b>Дата выезда сама</b>Выезд не вводили — система берёт окончание трудоустройства или срок разрешения на работу: «план до 31.03 (кончается разрешение)».<div class="who">автоматически</div></div>
+        <div class="step auto"><b>За 60 дней</b>Напоминание: «у Maria L. 31.03 кончается разрешение — продлеваем или место освобождается?». Койка становится «скоро освободится» по выбранному горизонту.<div class="who">автоматически</div></div>
+        <div class="step"><b>Продлили</b>Загружают новое разрешение в карточку кандидата → плановый выезд сдвигается, койка снова синяя.<div class="who">менеджер</div></div>
+        <div class="step"><b>Сменилась плата</b>С 01.01 платит сам работник 1 800 MDL — добавляют новую ставку «с даты», старая остаётся в истории и отчётах.<div class="who">менеджер</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Timeline mockup. Data in days from today (30.11.2026). Scale: days or weeks.
+  const T0 = new Date(2026, 10, 30), INF = 9999;
+  const D = (y, m, d) => Math.round((new Date(y, m - 1, d) - T0) / 864e5);
+  // [label, isRoom, bars [fromDay, toDay, cls, text], pins [day, n]]
+  const rows = [
+    ['Комната 101', true, [], []],
+    ['койка 1', false, [[-600, INF, 's-occ', 'Ali Rashidov · с 03.2025 · выезд не указан']], [[3, 3]]],
+    ['койка 2', false, [[-200, D(2027,1,31), 's-occ', 'Bekzod T. · до 31.01 (конец контракта)'], [D(2027,3,1), INF, 's-res', 'бронь с 01.03: группа из Узбекистана']], []],
+    ['койка 3', false, [[-620, D(2026,12,12), 's-soon', 'Ahmed K. · выезд 12.12'], [D(2026,12,12), INF, 's-res', 'бронь: Rahim U. (на год)']], [[D(2026,12,12), 4]]],
+    ['койка 4', false, [[-3, D(2026,12,14), 's-occ', 'Ion B. · 2 недели'], [D(2026,12,20), D(2027,1,10), 's-res', 'бронь: Mihai, 3 нед.']], []],
+    ['Комната 103', true, [], []],
+    ['койка 1', false, [[-300, D(2027,3,31), 's-occ', 'Maria L. · до 31.03 (кончается разрешение)']], []],
+    ['койка 2', false, [[D(2026,12,2), INF, 's-res', 'бронь с 02.12: Elena S.']], []],
+    ['койка 3', false, [], [[8, 5]]],
+    ['Комната 105', true, [], []],
+    ['койки 1–3', false, [[-20, D(2026,12,15), 's-off', 'ремонт до 15.12']], [[1, 6]]],
+  ];
+  const MON = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+  function render(mode) {
+    const g = document.getElementById('g'); g.innerHTML = '';
+    const weeks = mode !== 'd30', n = weeks ? +mode.slice(1) : 30, step = weeks ? 7 : 1;
+    const CW = weeks ? (n === 52 ? 16 : n === 26 ? 26 : 40) : 26, span = n * step;
+    g.style.gridTemplateColumns = `150px repeat(${n}, ${CW}px)`; g.style.minWidth = (150 + n * CW) + 'px';
+    const add = (html, cls = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; g.appendChild(d); return d; };
+    const pin = (cell, k, left) => { const p = document.createElement('span'); p.className = 'm gpin'; p.textContent = k; p.style.left = left + 'px'; cell.appendChild(p); };
+    add('', 'h');
+    for (let i = 0; i < n; i++) {
+      const d = new Date(T0); d.setDate(d.getDate() + i * step);
+      let label;
+      if (weeks) { const prev = new Date(d); prev.setDate(prev.getDate() - 7); label = (i === 0 || prev.getMonth() !== d.getMonth()) ? MON[d.getMonth()] + (d.getMonth() === 0 ? ' ' + String(d.getFullYear()).slice(2) : '') : ''; }
+      else label = String(d.getDate()).padStart(2, '0') + (d.getDate() === 1 || i === 0 ? '.' + String(d.getMonth() + 1).padStart(2, '0') : '');
+      const we = !weeks && (d.getDay() === 0 || d.getDay() === 6);
+      add(label, 'h' + (we ? ' we' : '') + (i === 0 ? ' today' : ''));
+    }
+    let free = 0, first = true;
+    for (const [label, isRoom, bars, pins] of rows) {
+      add(isRoom ? label : '&nbsp;&nbsp;&nbsp;' + label, 'lbl' + (isRoom ? ' room' : ''));
+      const busyDay = d => bars.some(([a, b]) => d >= a && d < b);
+      if (!isRoom) for (let d = 0; d < span; d++) if (!busyDay(d)) free += label.includes('1–3') ? 3 : 1;
+      for (let i = 0; i < n; i++) {
+        const c0 = i * step, c1 = c0 + step;
+        let freeCell = !isRoom; for (let d = c0; d < c1; d++) if (busyDay(d)) { freeCell = false; break; }
+        const c = add('', 'cell' + (isRoom ? ' roomrow' : freeCell ? ' freeday' : ''));
+        if (i === 0) { const t = document.createElement('div'); t.className = 'todayline'; t.style.left = '0px'; c.appendChild(t); if (first) { pin(c, 2, 2); first = false; } }
+        for (const [a, b, cls, text] of bars) {
+          const s0 = Math.max(a, 0); if (s0 >= span || b <= 0) continue;
+          if (s0 >= c0 && s0 < c1) {
+            const e = Math.min(b, span), bar = document.createElement('div');
+            bar.className = 'bar2 ' + cls; bar.textContent = (a < 0 ? '« ' : '') + text + (b > span ? ' »' : '');
+            bar.style.left = ((s0 - c0) / step * CW + 1) + 'px'; bar.style.width = Math.max((e - s0) / step * CW - 3, 6) + 'px';
+            bar.title = text; c.appendChild(bar);
+          }
+        }
+        for (const [d, k] of pins) if (d >= c0 && d < c1 && d < span) pin(c, k, 2);
+      }
+    }
+    document.getElementById('loss').innerHTML = `Пустых койко-дней в периоде: <b style="color:var(--txt)">${free}</b> ≈ <b style="color:var(--txt)">${Math.round(free * 77).toLocaleString('ru')} MDL</b> потерь`;
+  }
+  document.querySelectorAll('#scale span').forEach(el => el.onclick = () => {
+    document.querySelectorAll('#scale span').forEach(x => x.classList.remove('on')); el.classList.add('on'); render(el.dataset.m);
+  });
+  render('d30');
+</script>
+</body>
+</html>

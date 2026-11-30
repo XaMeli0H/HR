@@ -2,12 +2,24 @@ import { and, asc, count, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { inRoom, type BaseDb, type Db } from '@/db';
 import {
+  auditLog,
   candidates,
   commissionAccruals,
   deadlines,
   documents,
   employers,
   expenses,
+  housingBeds,
+  housingBlocks,
+  housingBookings,
+  housingCosts,
+  housingEvents,
+  housingLeases,
+  housingLocations,
+  housingProperties,
+  housingStayCharges,
+  housingStays,
+  housingUnits,
   placements,
   reimbursements,
   roomRates,
@@ -39,6 +51,18 @@ type RoomTable = SQLiteTable & { roomId: SQLiteColumn };
  * compares the list with the schema).
  */
 export const ROOM_TABLES: readonly RoomTable[] = [
+  auditLog,
+  housingEvents,
+  housingBookings,
+  housingStayCharges,
+  housingStays,
+  housingCosts,
+  housingLeases,
+  housingBlocks,
+  housingBeds,
+  housingUnits,
+  housingProperties,
+  housingLocations,
   commissionAccruals,
   reimbursements,
   expenses,
@@ -148,6 +172,11 @@ export async function deleteRoom(db: BaseDb, id: number): Promise<void> {
   await requireRoom(db, id);
   const room = inRoom(db, id);
   const files = await room.select({ storedPath: documents.storedPath }).from(documents).where(eq(documents.roomId, id));
+  const leaseFiles = await room
+    .select({ storedPath: housingLeases.storedPath })
+    .from(housingLeases)
+    .where(and(eq(housingLeases.roomId, id), isNotNull(housingLeases.storedPath)));
+  for (const { storedPath } of leaseFiles) if (storedPath) files.push({ storedPath });
 
   await db.transaction(async (tx) => {
     for (const table of ROOM_TABLES) await tx.delete(table).where(eq(table.roomId, id));

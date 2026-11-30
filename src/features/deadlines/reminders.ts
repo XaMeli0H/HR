@@ -2,10 +2,11 @@ import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '@/db';
 import type { DocumentType } from '@/db/enums';
 import { candidates, deadlines, documents, users } from '@/db/schema';
+import { housingReminders, type HousingReminder } from '@/features/housing/reminders';
 import { daysBetween } from '@/lib/dates';
 
-export type ReminderSource = 'manual' | 'document' | 'passport';
-export const REMINDER_SOURCES: readonly ReminderSource[] = ['manual', 'document', 'passport'];
+export type ReminderSource = 'manual' | 'document' | 'passport' | 'arrival' | 'checkout' | 'lease';
+export const REMINDER_SOURCES: readonly ReminderSource[] = ['manual', 'document', 'passport', 'arrival', 'checkout', 'lease'];
 
 export type Reminder = {
   source: ReminderSource;
@@ -18,6 +19,12 @@ export type Reminder = {
   /** Manual deadlines only. */
   notes?: string | null;
   assignedUserName?: string | null;
+  /** Housing items: where (the UI renders "property · room · bed"). */
+  place?: HousingReminder['place'];
+  /** Bookings of a guest (not a candidate). */
+  guestName?: string | null;
+  /** Leases: the end of the contract; dueDate is then the last day to give notice. */
+  leaseEnd?: string;
   /** Only for documents: the UI renders the localized type label. */
   documentType?: DocumentType;
   dueDate: string;
@@ -36,7 +43,7 @@ export type ReminderFilter = {
 /** Renewable identity and permit documents: only the latest expiry per candidate and type is a reminder. */
 export const RENEWABLE_DOCUMENT_TYPES: readonly DocumentType[] = ['passport', 'visa', 'work_permit', 'residence_permit'];
 
-const SOURCE_ORDER: Record<ReminderSource, number> = { manual: 0, document: 1, passport: 2 };
+const SOURCE_ORDER: Record<ReminderSource, number> = { manual: 0, document: 1, passport: 2, checkout: 3, arrival: 4, lease: 5 };
 
 /**
  * Derived, never stored: open manual deadlines, document expiries and passport
@@ -155,6 +162,8 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
       dueDate: c.passportExpiry,
     });
   }
+
+  for (const h of await housingReminders(db, today, candidateId)) add({ ...h, title: '' });
 
   return all.sort(
     (a, b) =>

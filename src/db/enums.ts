@@ -59,3 +59,34 @@ export const DOCUMENT_TYPES = [
   'other',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+/** Housing: who owns the property. */
+export const HOUSING_OWNERSHIPS = ['own', 'lease_whole', 'lease_rooms'] as const;
+export type HousingOwnership = (typeof HOUSING_OWNERSHIPS)[number];
+
+/** Housing: who may live in a room. */
+export const HOUSING_UNIT_KINDS = ['male', 'female', 'mixed', 'family'] as const;
+export type HousingUnitKind = (typeof HOUSING_UNIT_KINDS)[number];
+
+export const GENDERS = ['male', 'female'] as const;
+export type Gender = (typeof GENDERS)[number];
+
+export const HOUSING_LEASE_STATUSES = ['active', 'ended', 'terminated'] as const;
+export type HousingLeaseStatus = (typeof HOUSING_LEASE_STATUSES)[number];
+
+export const HOUSING_COST_CATEGORIES = ['utilities', 'repair', 'depreciation', 'other'] as const;
+export type HousingCostCategory = (typeof HOUSING_COST_CATEGORIES)[number];
+
+/** Where a stay's planned check-out came from; only `manual` is never overwritten automatically. */
+export const HOUSING_CHECKOUT_SOURCES = ['manual', 'placement_end', 'permit_expiry'] as const;
+export type HousingCheckoutSource = (typeof HOUSING_CHECKOUT_SOURCES)[number];
+
+export const HOUSING_CHARGE_PAYERS = ['none', 'worker', 'employer'] as const;
+export type HousingChargePayer = (typeof HOUSING_CHARGE_PAYERS)[number];
+
+export const HOUSING_BOOKING_STATUSES = ['active', 'checked_in', 'cancelled'] as const;
+export type HousingBookingStatus = (typeof HOUSING_BOOKING_STATUSES)[number];
+
+/** Housing events shown in the notification feed. */
+export const HOUSING_EVENT_TYPES = ['checkout_changed', 'checkout_cleared', 'checkout_conflict'] as const;
+export type HousingEventType = (typeof HOUSING_EVENT_TYPES)[number];

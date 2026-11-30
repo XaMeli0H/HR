@@ -150,6 +150,13 @@ async function save(candidateId: number, fileName: string, bytes: Uint8Array): P
   return { storedPath };
 }
 
+/** A file that belongs to no candidate (a lease contract): kept under `housing/`. */
+async function saveHousing(fileName: string, bytes: Uint8Array): Promise<{ storedPath: string }> {
+  const storedPath = `housing/${randomUUID()}${safeExtension(fileName)}`;
+  await driver().write(storedPath, bytes);
+  return { storedPath };
+}
+
 async function read(storedPath: string): Promise<Buffer> {
   return driver().read(storedPath);
 }
@@ -159,4 +166,4 @@ async function remove(storedPath: string): Promise<void> {
   await driver().remove(storedPath);
 }
 
-export const storage = { save, read, remove };
+export const storage = { save, saveHousing, read, remove };

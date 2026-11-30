@@ -17,6 +17,18 @@ const ROOM_TABLES = [
   'deadlines',
   'roomSettings',
   'roomRates',
+  'housingLocations',
+  'housingProperties',
+  'housingUnits',
+  'housingBeds',
+  'housingBlocks',
+  'housingLeases',
+  'housingCosts',
+  'housingStays',
+  'housingStayCharges',
+  'housingBookings',
+  'housingEvents',
+  'auditLog',
 ];
 const TOUCHES_ROOM_DATA = new RegExp(`"(${ROOM_TABLES.join('|')})"`);
 
