@@ -48,7 +48,11 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
   const userNames = new Map(people.map((u) => [u.id, u.name]));
   const onVacancy = new Set(pipeline.map((c) => c.candidateId));
   const counts = stageCounts(pipeline);
-  const hired = counts.hired ?? 0;
+  // Hired = marked «hired» on the vacancy or employed through it (a cancelled placement does not count), each person once.
+  const hired = new Set([
+    ...pipeline.filter((c) => c.stage === 'hired').map((c) => c.candidateId),
+    ...placements.filter((p) => p.status !== 'cancelled').map((p) => p.candidateId),
+  ]).size;
   const date = (d: string | null) => (d ? formatDate(d) : null);
   const openDays = vacancy.openedAt ? daysBetween(vacancy.openedAt, today()) : null;
 

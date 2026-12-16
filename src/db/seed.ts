@@ -432,7 +432,7 @@ async function seedVacancyWork(ctx: Ctx, demand: Demand, people: Candidate[]): P
   const steps: [string, VacancyCandidateStage, string | null][] = [
     ['Kumar', 'interview', 'Собеседование в пятницу, клиент просит резюме на русском.'],
     ['Thapa', 'sent_to_client', null],
-    ['Santos', 'rejected', 'Клиенту нужен опыт работы с кассой.'],
+    ['Perera', 'rejected', 'Клиенту нужен опыт работы с кассой.'],
   ];
   for (const [last, stage, feedback] of steps) {
     const row = await addVacancyCandidate(ctx.db, vacancyId, by(last).id, ctx.userId);
