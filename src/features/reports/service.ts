@@ -1,6 +1,6 @@
-import { and, eq, gte, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
-import { CANDIDATE_STATUSES, EXPENSE_CATEGORIES, type CandidateStatus, type ExpenseCategory } from '@/db/enums';
+import { ACTIVE_VACANCY_STATUSES, CANDIDATE_STATUSES, EXPENSE_CATEGORIES, type CandidateStatus, type ExpenseCategory } from '@/db/enums';
 import {
   candidates,
   commissionAccruals,
@@ -266,7 +266,7 @@ export async function employersReport(db: Db, { onlyActive = false }: ActiveOpti
     await db
       .select({ key: vacancies.employerId, total: sql<number>`count(*)` })
       .from(vacancies)
-      .where(and(eq(vacancies.roomId, db.roomId), eq(vacancies.status, 'open')))
+      .where(and(eq(vacancies.roomId, db.roomId), inArray(vacancies.status, ACTIVE_VACANCY_STATUSES)))
       .groupBy(vacancies.employerId),
   );
   const working = sumMap(

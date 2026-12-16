@@ -17,21 +17,44 @@
     "salary": "Зарплата",
     "commission": "Процент по умолчанию, %",
     "status": "Статус",
-    "notes": "Заметки"
+    "notes": "Заметки",
+    "responsibleUserId": "Ответственный рекрутер",
+    "openedAt": "Дата открытия",
+    "searchFrom": "Начало поиска",
+    "searchUntil": "Окончание поиска",
+    "employmentType": "Тип занятости",
+    "schedule": "График работы",
+    "requirements": "Требования к кандидату",
+    "duties": "Обязанности",
+    "conditions": "Условия работы",
+    "contactName": "Контактное лицо работодателя",
+    "contactPhone": "Телефон контактного лица",
+    "salaryFrom": "Зарплата от",
+    "salaryMax": "Зарплата до",
+    "salaryBasis": "NET или BRUT",
+    "recruitmentFee": "Фиксированная стоимость подбора",
+    "result": "Итоговый результат"
   },
   "statuses": {
-    "open": "Открыта",
-    "closed": "Закрыта"
+    "closed": "Закрыта",
+    "new": "Новая",
+    "in_progress": "В работе",
+    "paused": "Приостановлена",
+    "cancelled": "Отменена"
   },
   "sections": {
     "main": "Вакансия",
-    "terms": "Условия"
+    "terms": "Условия",
+    "dates": "Сроки",
+    "work": "Работа и контакт"
   },
   "placeholders": {
     "commission": "10 или 12,5"
   },
   "hints": {
-    "commission": "Необязательно. До двух знаков после запятой, не больше 100."
+    "commission": "Необязательно. До двух знаков после запятой, не больше 100.",
+    "openedAt": "Пусто — будет сегодняшняя дата.",
+    "sameCurrency": "В той же валюте, что и зарплата «от»."
   },
   "chooseEmployer": "Выберите работодателя",
   "filters": {
@@ -42,7 +65,8 @@
     "apply": "Найти",
     "reset": "Сбросить",
     "includeArchived": "Показывать вакансии архивных работодателей",
-    "hiddenArchived": "Скрыто у архивных работодателей: {count, number}"
+    "hiddenArchived": "Скрыто у архивных работодателей: {count, number}",
+    "anyResponsible": "Все рекрутеры"
   },
   "placed": {
     "title": "Трудоустроенные кандидаты",
@@ -56,7 +80,85 @@
     "hasPlacements": "Нельзя удалить вакансию: на неё трудоустроены кандидаты. Вместо удаления закройте вакансию.",
     "salaryInvalid": "Введите сумму, например 1200 или 1200,50",
     "commissionInvalid": "Введите процент от 0 до 100, не больше двух знаков после запятой",
-    "employerArchived": "Работодатель в архиве: сначала верните его из архива"
+    "employerArchived": "Работодатель в архиве: сначала верните его из архива",
+    "feeInvalid": "Введите сумму, например 500 или 500,50",
+    "salaryRange": "Зарплата «до» не может быть меньше зарплаты «от»",
+    "searchRange": "Окончание поиска не может быть раньше начала",
+    "userNotFound": "Такого рекрутера нет в этой комнате",
+    "candidateNotFound": "Кандидат не найден",
+    "candidateAlreadyAdded": "Этот кандидат уже есть на вакансии",
+    "fileNotFound": "Файл не найден"
   },
-  "archivedEmployer": "{name} (в архиве)"
+  "archivedEmployer": "{name} (в архиве)",
+  "employmentTypes": {
+    "full": "Полная",
+    "part": "Частичная",
+    "shift": "Сменный график"
+  },
+  "salaryBases": {
+    "net": "NET",
+    "gross": "BRUT"
+  },
+  "nobody": "Не назначен",
+  "notChosen": "Не выбрано",
+  "salaryFromText": "от {amount}",
+  "salaryToText": "до {amount}",
+  "openDays": "{days, plural, one {открыта # день} few {открыта # дня} many {открыта # дней} other {открыта # дня}}",
+  "result": {
+    "title": "Итог подбора",
+    "hired": "Нанято {hired} из {headcount}",
+    "none": "Итоговый результат пока не записан."
+  },
+  "pipeline": {
+    "title": "Кандидаты по вакансии",
+    "empty": "Кандидатов на эту вакансию пока не добавили",
+    "add": "Добавить кандидата",
+    "addHint": "Только активные кандидаты, которых ещё нет на этой вакансии.",
+    "candidate": "Кандидат",
+    "chooseCandidate": "Выберите кандидата",
+    "stage": "Этап",
+    "feedback": "Отзыв клиента",
+    "feedbackHint": "Что сказал работодатель о кандидате.",
+    "noFeedback": "нет отзыва",
+    "edit": "Этап и отзыв",
+    "remove": "Убрать с вакансии",
+    "removeConfirm": "Убрать {name} с этой вакансии? Запись останется в истории.",
+    "stages": {
+      "proposed": "Предложен",
+      "sent_to_client": "Отправлен клиенту",
+      "interview": "Собеседование",
+      "approved": "Одобрен клиентом",
+      "hired": "Нанят",
+      "rejected": "Отказ клиента",
+      "withdrawn": "Отказался сам"
+    }
+  },
+  "files": {
+    "title": "Описание и файлы",
+    "empty": "Файлов пока нет",
+    "add": "Прикрепить файл",
+    "remove": "Удалить файл",
+    "removeConfirm": "Удалить файл «{name}»?"
+  },
+  "history": {
+    "title": "История работы",
+    "empty": "Записей пока нет",
+    "unknownCandidate": "удалённый кандидат",
+    "created": "Вакансия создана",
+    "status": "Статус: {from} → {to}",
+    "changed": "{field}: {from} → {to}",
+    "candidateAdded": "Добавлен кандидат {name}",
+    "candidateStage": "{name}: {from} → {to}",
+    "feedback": "Отзыв клиента о {name}: {text}",
+    "candidateRemoved": "Кандидат {name} убран с вакансии",
+    "fileAdded": "Прикреплён файл «{name}»",
+    "fileRemoved": "Удалён файл «{name}»"
+  },
+  "stale": {
+    "title": "Вакансии открыты слишком долго: {count}",
+    "hint": "Открыты больше {days} дней или срок поиска уже прошёл.",
+    "overdue": "срок поиска прошёл {date}",
+    "openDays": "{days, plural, one {открыта # день} few {открыта # дня} many {открыта # дней} other {открыта # дня}}",
+    "more": "Ещё {count} — в списке вакансий"
+  }
 }

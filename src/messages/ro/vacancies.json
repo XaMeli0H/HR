@@ -17,21 +17,44 @@
     "salary": "Salariu",
     "commission": "Comision implicit, %",
     "status": "Stare",
-    "notes": "Note"
+    "notes": "Note",
+    "responsibleUserId": "Recrutor responsabil",
+    "openedAt": "Data deschiderii",
+    "searchFrom": "Începutul căutării",
+    "searchUntil": "Sfârșitul căutării",
+    "employmentType": "Tipul angajării",
+    "schedule": "Program de lucru",
+    "requirements": "Cerințe pentru candidat",
+    "duties": "Responsabilități",
+    "conditions": "Condiții de muncă",
+    "contactName": "Persoana de contact a angajatorului",
+    "contactPhone": "Telefonul persoanei de contact",
+    "salaryFrom": "Salariu de la",
+    "salaryMax": "Salariu până la",
+    "salaryBasis": "NET sau BRUT",
+    "recruitmentFee": "Cost fix al recrutării",
+    "result": "Rezultatul final"
   },
   "statuses": {
-    "open": "Deschis",
-    "closed": "Închis"
+    "closed": "Închisă",
+    "new": "Nouă",
+    "in_progress": "În lucru",
+    "paused": "Suspendată",
+    "cancelled": "Anulată"
   },
   "sections": {
     "main": "Post vacant",
-    "terms": "Condiții"
+    "terms": "Condiții",
+    "dates": "Termene",
+    "work": "Muncă și contact"
   },
   "placeholders": {
     "commission": "10 sau 12,5"
   },
   "hints": {
-    "commission": "Opțional. Cel mult două zecimale, maximum 100."
+    "commission": "Opțional. Cel mult două zecimale, maximum 100.",
+    "openedAt": "Gol — data de azi.",
+    "sameCurrency": "În aceeași valută ca „salariu de la”."
   },
   "chooseEmployer": "Alegeți angajatorul",
   "filters": {
@@ -42,7 +65,8 @@
     "apply": "Caută",
     "reset": "Resetează",
     "includeArchived": "Afișează posturile angajatorilor arhivați",
-    "hiddenArchived": "Ascunse la angajatori arhivați: {count, number}"
+    "hiddenArchived": "Ascunse la angajatori arhivați: {count, number}",
+    "anyResponsible": "Toți recrutorii"
   },
   "placed": {
     "title": "Candidați angajați",
@@ -56,7 +80,85 @@
     "hasPlacements": "Postul nu poate fi șters: pe el sunt angajați candidați. Închideți postul în loc să îl ștergeți.",
     "salaryInvalid": "Introduceți o sumă, de exemplu 1200 sau 1200,50",
     "commissionInvalid": "Introduceți un procent între 0 și 100, cu cel mult două zecimale",
-    "employerArchived": "Angajatorul este în arhivă: mai întâi readuceți-l din arhivă"
+    "employerArchived": "Angajatorul este în arhivă: mai întâi readuceți-l din arhivă",
+    "feeInvalid": "Introduceți suma, de ex. 500 sau 500,50",
+    "salaryRange": "„Salariu până la” nu poate fi mai mic decât „salariu de la”",
+    "searchRange": "Sfârșitul căutării nu poate fi înaintea începutului",
+    "userNotFound": "Nu există un astfel de recrutor în această cameră",
+    "candidateNotFound": "Candidatul nu a fost găsit",
+    "candidateAlreadyAdded": "Acest candidat este deja pe post",
+    "fileNotFound": "Fișierul nu a fost găsit"
   },
-  "archivedEmployer": "{name} (în arhivă)"
+  "archivedEmployer": "{name} (în arhivă)",
+  "employmentTypes": {
+    "full": "Normă întreagă",
+    "part": "Normă parțială",
+    "shift": "Program în ture"
+  },
+  "salaryBases": {
+    "net": "NET",
+    "gross": "BRUT"
+  },
+  "nobody": "Neatribuit",
+  "notChosen": "Neales",
+  "salaryFromText": "de la {amount}",
+  "salaryToText": "până la {amount}",
+  "openDays": "{days, plural, one {deschisă # zi} few {deschisă # zile} other {deschisă # de zile}}",
+  "result": {
+    "title": "Rezultatul recrutării",
+    "hired": "Angajați {hired} din {headcount}",
+    "none": "Rezultatul final nu este încă notat."
+  },
+  "pipeline": {
+    "title": "Candidați pentru post",
+    "empty": "Încă nu au fost adăugați candidați pentru acest post",
+    "add": "Adaugă candidat",
+    "addHint": "Doar candidați activi care nu sunt încă pe acest post.",
+    "candidate": "Candidat",
+    "chooseCandidate": "Alegeți candidatul",
+    "stage": "Etapă",
+    "feedback": "Feedback-ul clientului",
+    "feedbackHint": "Ce a spus angajatorul despre candidat.",
+    "noFeedback": "fără feedback",
+    "edit": "Etapă și feedback",
+    "remove": "Scoate de pe post",
+    "removeConfirm": "Scoateți pe {name} de pe acest post? Înregistrarea rămâne în istoric.",
+    "stages": {
+      "proposed": "Propus",
+      "sent_to_client": "Trimis clientului",
+      "interview": "Interviu",
+      "approved": "Aprobat de client",
+      "hired": "Angajat",
+      "rejected": "Refuzat de client",
+      "withdrawn": "S-a retras"
+    }
+  },
+  "files": {
+    "title": "Descriere și fișiere",
+    "empty": "Încă nu sunt fișiere",
+    "add": "Atașează fișier",
+    "remove": "Șterge fișierul",
+    "removeConfirm": "Ștergeți fișierul „{name}”?"
+  },
+  "history": {
+    "title": "Istoric",
+    "empty": "Încă nu sunt înregistrări",
+    "unknownCandidate": "candidat șters",
+    "created": "Post creat",
+    "status": "Statut: {from} → {to}",
+    "changed": "{field}: {from} → {to}",
+    "candidateAdded": "Adăugat candidatul {name}",
+    "candidateStage": "{name}: {from} → {to}",
+    "feedback": "Feedback-ul clientului despre {name}: {text}",
+    "candidateRemoved": "Candidatul {name} scos de pe post",
+    "fileAdded": "Atașat fișierul „{name}”",
+    "fileRemoved": "Șters fișierul „{name}”"
+  },
+  "stale": {
+    "title": "Posturi deschise prea mult: {count}",
+    "hint": "Deschise de peste {days} zile sau termenul căutării a trecut.",
+    "overdue": "căutarea s-a încheiat {date}",
+    "openDays": "{days, plural, one {deschisă # zi} few {deschisă # zile} other {deschisă # de zile}}",
+    "more": "Încă {count} în lista posturilor"
+  }
 }

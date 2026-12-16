@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination } from '@/components/ui';
 import { roomDb } from '@/lib/room';
 import { listEmployerOptions } from '@/features/employers/service';
+import { listRoomPeople } from '@/features/settings/service';
 import { vacancyFilterSchema } from '@/features/vacancies/schema';
 import { listVacanciesPage } from '@/features/vacancies/service';
 import { VacancyFilters } from '@/features/vacancies/VacancyFilters';
@@ -19,12 +20,14 @@ export default async function VacanciesPage({ searchParams }: PageProps<'/vacanc
   const db = await roomDb();
   await requireUser();
   const { page, ...filter } = vacancyFilterSchema.parse(await searchParams);
-  const [t, list, employers] = await Promise.all([
+  const [t, list, employers, people] = await Promise.all([
     getTranslations('vacancies'),
     listVacanciesPage(db, { ...filter, page }),
     // Archived employers are offered in the filter only when their vacancies are shown.
     listEmployerOptions(db, filter.employerId, filter.includeArchived),
+    listRoomPeople(db),
   ]);
+  const users = people.filter((u) => u.disabledAt === null || u.id === filter.userId);
   const vacancies = list.rows;
   const filtered = list.hidden > 0 || Object.values(filter).some(Boolean);
   const { includeArchived, ...rest } = filter;
@@ -42,7 +45,7 @@ export default async function VacanciesPage({ searchParams }: PageProps<'/vacanc
           </Link>
         }
       />
-      <VacancyFilters filter={filter} employers={employers} hidden={list.hidden} showAllHref={pageHref('/vacancies', { ...params, archived: '1' }, 1)} />
+      <VacancyFilters filter={filter} employers={employers} users={users} hidden={list.hidden} showAllHref={pageHref('/vacancies', { ...params, archived: '1' }, 1)} />
       <Card>
         {vacancies.length === 0 ? (
           <EmptyState

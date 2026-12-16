@@ -29,6 +29,8 @@ import {
   stageHistory,
   users,
   vacancies,
+  vacancyCandidates,
+  vacancyFiles,
 } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { storage } from '@/lib/storage';
@@ -70,6 +72,8 @@ export const ROOM_TABLES: readonly RoomTable[] = [
   deadlines,
   placements,
   stageHistory,
+  vacancyCandidates,
+  vacancyFiles,
   vacancies,
   candidates,
   employers,
@@ -184,6 +188,7 @@ export async function deleteRoom(db: BaseDb, id: number): Promise<void> {
     .from(housingLeases)
     .where(and(eq(housingLeases.roomId, id), isNotNull(housingLeases.storedPath)));
   for (const { storedPath } of leaseFiles) if (storedPath) files.push({ storedPath });
+  files.push(...(await room.select({ storedPath: vacancyFiles.storedPath }).from(vacancyFiles).where(eq(vacancyFiles.roomId, id))));
 
   await db.transaction(async (tx) => {
     for (const table of ROOM_TABLES) await tx.delete(table).where(eq(table.roomId, id));

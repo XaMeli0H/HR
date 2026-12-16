@@ -19,6 +19,9 @@ import {
   REIMBURSABLE_BY,
   REIMBURSEMENT_PAYERS,
   VACANCY_STATUSES,
+  EMPLOYMENT_TYPES,
+  SALARY_BASES,
+  VACANCY_CANDIDATE_STAGES,
 } from './enums';
 
 /*
@@ -196,10 +199,79 @@ export const vacancies = sqliteTable(
     salaryMinor: integer('salaryMinor'),
     salaryCurrency: currency('salaryCurrency').default('MDL'),
     defaultCommissionBps: integer('defaultCommissionBps'),
-    status: text('status', { enum: VACANCY_STATUSES }).notNull().default('open'),
+    status: text('status', { enum: VACANCY_STATUSES })
+      .notNull()
+      .default('new')
+      // Old databases keep the column default `open` (see 0005): the application always sends it.
+      .$defaultFn(() => 'new'),
     notes: text('notes'),
+    /** dates `YYYY-MM-DD`; null on vacancies made before 0005 */
+    openedAt: text('openedAt'),
+    searchFrom: text('searchFrom'),
+    searchUntil: text('searchUntil'),
+    employmentType: text('employmentType', { enum: EMPLOYMENT_TYPES }),
+    schedule: text('schedule'),
+    requirements: text('requirements'),
+    duties: text('duties'),
+    conditions: text('conditions'),
+    /** the employer's person for this vacancy (the employer card has a general contact) */
+    contactName: text('contactName'),
+    contactPhone: text('contactPhone'),
+    /** `salaryMinor` is the lower bound ("from"); this is the upper one, same currency */
+    salaryMaxMinor: integer('salaryMaxMinor'),
+    salaryBasis: text('salaryBasis', { enum: SALARY_BASES }),
+    /** fixed recruitment fee agreed with the client, in `salaryCurrency` */
+    recruitmentFeeMinor: integer('recruitmentFeeMinor'),
+    responsibleUserId: integer('responsibleUserId').references(() => users.id, { onDelete: 'set null' }),
+    /** the outcome written when the vacancy is closed or cancelled */
+    result: text('result'),
   },
   (t) => [index('vacancies_room').on(t.roomId)],
+);
+
+/** Candidates considered for a vacancy: one row per pair, with the client's feedback. */
+export const vacancyCandidates = sqliteTable(
+  'vacancyCandidates',
+  {
+    id: id(),
+    roomId: roomId(),
+    vacancyId: integer('vacancyId')
+      .notNull()
+      .references(() => vacancies.id),
+    candidateId: integer('candidateId')
+      .notNull()
+      .references(() => candidates.id),
+    stage: text('stage', { enum: VACANCY_CANDIDATE_STAGES }).notNull().default('proposed'),
+    clientFeedback: text('clientFeedback'),
+    addedByUserId: integer('addedByUserId').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: integer('updatedAt')
+      .notNull()
+      .$defaultFn(() => Date.now()),
+  },
+  (t) => [
+    index('vacancyCandidates_room').on(t.roomId),
+    uniqueIndex('vacancyCandidates_pair').on(t.vacancyId, t.candidateId),
+  ],
+);
+
+/** Files of a vacancy: its description from the client and anything else. */
+export const vacancyFiles = sqliteTable(
+  'vacancyFiles',
+  {
+    id: id(),
+    roomId: roomId(),
+    vacancyId: integer('vacancyId')
+      .notNull()
+      .references(() => vacancies.id),
+    fileName: text('fileName').notNull(),
+    storedPath: text('storedPath').notNull(),
+    mimeType: text('mimeType').notNull(),
+    sizeBytes: integer('sizeBytes').notNull(),
+    uploadedByUserId: integer('uploadedByUserId').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('vacancyFiles_room').on(t.roomId)],
 );
 
 export const placements = sqliteTable(

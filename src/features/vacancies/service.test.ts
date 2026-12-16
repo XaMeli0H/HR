@@ -33,7 +33,7 @@ describe('createVacancy / getVacancy', () => {
       salaryMinor: null,
       salaryCurrency: 'MDL',
       defaultCommissionBps: null,
-      status: 'open',
+      status: 'new',
     });
   });
 
@@ -95,7 +95,7 @@ describe('listVacancies', () => {
   it('status open does not return closed vacancies', async () => {
     await createVacancy(db, { employerId, title: 'Open one' });
     await createVacancy(db, { employerId, title: 'Closed one', status: 'closed' });
-    expect((await listVacancies(db, { status: 'open' })).map((v) => v.title)).toEqual(['Open one']);
+    expect((await listVacancies(db, { status: 'new' })).map((v) => v.title)).toEqual(['Open one']);
     expect(await listVacancies(db)).toHaveLength(2);
   });
 
@@ -188,7 +188,7 @@ describe('vacancies of archived employers', () => {
     await expect(updateVacancy(db, openId, { employerId: archived, title: 'Open one' })).rejects.toThrow(
       new AppError('vacancies.errors.employerArchived', 'employerId'),
     );
-    await expect(updateVacancy(db, oldId, { employerId: archived, title: 'Old one', status: 'open' })).rejects.toThrow(
+    await expect(updateVacancy(db, oldId, { employerId: archived, title: 'Old one', status: 'in_progress' })).rejects.toThrow(
       new AppError('vacancies.errors.employerArchived', 'employerId'),
     );
     const edited = await updateVacancy(db, oldId, { employerId: archived, title: 'Old one (2025)', status: 'closed' });

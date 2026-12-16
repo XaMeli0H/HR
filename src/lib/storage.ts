@@ -80,8 +80,8 @@ const disk: Driver = {
 /** All blobs of this application live under one folder of the store. */
 export const BLOB_PREFIX = 'uploads/';
 
-/** Only paths this module has made itself: `<candidateId>/<uuid><.ext>`. */
-const STORED_PATH = /^[1-9]\d{0,15}\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\.[a-z0-9]{1,10})?$/;
+/** Only paths this module has made itself: `<candidateId>/<uuid><.ext>`, `housing/<uuid><.ext>` or `vacancies/<uuid><.ext>`. */
+const STORED_PATH = /^(?:[1-9]\d{0,15}|housing|vacancies)\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\.[a-z0-9]{1,10})?$/;
 
 function blobPathname(storedPath: string): string {
   if (!STORED_PATH.test(storedPath)) throw new Error('storage: path is outside the upload root');
@@ -157,6 +157,12 @@ async function saveHousing(fileName: string, bytes: Uint8Array): Promise<{ store
   return { storedPath };
 }
 
+async function saveVacancy(fileName: string, bytes: Uint8Array): Promise<{ storedPath: string }> {
+  const storedPath = `vacancies/${randomUUID()}${safeExtension(fileName)}`;
+  await driver().write(storedPath, bytes);
+  return { storedPath };
+}
+
 async function read(storedPath: string): Promise<Buffer> {
   return driver().read(storedPath);
 }
@@ -166,4 +172,4 @@ async function remove(storedPath: string): Promise<void> {
   await driver().remove(storedPath);
 }
 
-export const storage = { save, saveHousing, read, remove };
+export const storage = { save, saveHousing, saveVacancy, read, remove };

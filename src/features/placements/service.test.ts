@@ -433,7 +433,7 @@ describe('placements under an archived employer', () => {
     const employerId = await employerOf(vacancyId);
     await archiveEmployer(db, employerId);
     // Not reachable through the services (archiving closes it, reopening is refused); forced to prove the guard.
-    await db.update(vacancies).set({ status: 'open' }).where(and(eq(vacancies.id, vacancyId), eq(vacancies.roomId, db.roomId)));
+    await db.update(vacancies).set({ status: 'in_progress' }).where(and(eq(vacancies.id, vacancyId), eq(vacancies.roomId, db.roomId)));
     await expect(link(ravi)).rejects.toMatchObject({ key: 'placements.errors.employerArchived' });
   });
 

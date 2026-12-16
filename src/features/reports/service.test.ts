@@ -81,13 +81,13 @@ async function seed(db: Db, login: string): Promise<Record<string, number>> {
   id.acme = (await createEmployer(db, { name: 'Acme' })).id;
   id.beta = (await createEmployer(db, { name: 'Beta' })).id;
   id.gamma = (await createEmployer(db, { name: 'Gamma' })).id;
-  const vacancy = async (key: string, employerKey: string, status: 'open' | 'closed', salaryCurrency: 'MDL' | 'EUR' = 'MDL') => {
+  const vacancy = async (key: string, employerKey: string, status: 'in_progress' | 'closed', salaryCurrency: 'MDL' | 'EUR' = 'MDL') => {
     id[key] = (await createVacancy(db, { employerId: id[employerKey], title: key, status, salaryCurrency })).id;
   };
-  await vacancy('v1', 'acme', 'open');
+  await vacancy('v1', 'acme', 'in_progress');
   await vacancy('v2', 'acme', 'closed');
-  await vacancy('v3', 'beta', 'open', 'EUR');
-  await vacancy('v4', 'beta', 'open', 'EUR');
+  await vacancy('v3', 'beta', 'in_progress', 'EUR');
+  await vacancy('v4', 'beta', 'in_progress', 'EUR');
   await createPlacement(db, { candidateId: id.A, vacancyId: id.v1, agreedAt: '2026-02-20', salaryMinor: 1_000_000, currency: 'MDL', commissionBps: 1000, startDate: '2026-03-01' });
   await createPlacement(db, { candidateId: id.B, vacancyId: id.v3, agreedAt: '2026-03-20', salaryMinor: 50_000, currency: 'EUR', commissionBps: 500, startDate: '2026-04-01' });
   await createPlacement(db, { candidateId: id.D, vacancyId: id.v4, agreedAt: '2026-04-20', salaryMinor: 40_000, currency: 'EUR', commissionBps: 500 });

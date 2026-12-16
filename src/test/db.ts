@@ -9,6 +9,8 @@ const ROOM_TABLES = [
   'stageHistory',
   'employers',
   'vacancies',
+  'vacancyCandidates',
+  'vacancyFiles',
   'placements',
   'commissionAccruals',
   'expenses',

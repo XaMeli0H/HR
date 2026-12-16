@@ -182,8 +182,14 @@ describe('storage in Vercel Blob', () => {
     await expect(storage.remove(storedPath)).resolves.toBeUndefined();
   });
 
+  it('keeps lease and vacancy files too', async () => {
+    for (const { storedPath } of [await storage.saveHousing('c.pdf', bytes('h')), await storage.saveVacancy('v.pdf', bytes('v'))]) {
+      expect(new TextDecoder().decode(await storage.read(storedPath))).toBe(storedPath.startsWith('housing/') ? 'h' : 'v');
+    }
+  });
+
   it('refuses any path it did not make itself', async () => {
-    for (const p of ['../secret', '7/../../x', '', '.', '7/\0x', '/etc/passwd', 'uploads/7/x.pdf', '7/not-a-uuid.pdf', '0/123e4567-e89b-12d3-a456-426614174000.pdf']) {
+    for (const p of ['../secret', '7/../../x', '', '.', '7/\0x', '/etc/passwd', 'uploads/7/x.pdf', '7/not-a-uuid.pdf', '0/123e4567-e89b-12d3-a456-426614174000.pdf', 'other/123e4567-e89b-12d3-a456-426614174000.pdf']) {
       await expect(storage.read(p), p).rejects.toThrow(/outside the upload root/);
       await expect(storage.remove(p), p).rejects.toThrow(/outside the upload root/);
     }

@@ -16,7 +16,8 @@ import {
   Textarea,
   useActionForm,
 } from '@/components/ui';
-import { VACANCY_STATUSES } from '@/db/enums';
+import { EMPLOYMENT_TYPES, SALARY_BASES, VACANCY_STATUSES } from '@/db/enums';
+import { minorToInput } from '@/lib/money';
 import { createVacancyAction, updateVacancyAction } from './actions';
 import { bpsToPercentInput } from './percent';
 import type { Vacancy } from './service';
@@ -26,12 +27,14 @@ type VacancyFormProps = {
   vacancy?: Vacancy;
   /** Non-archived employers, plus the vacancy's own employer when it is archived. */
   employers: { id: number; name: string; archived: boolean }[];
+  /** People who can be made responsible for the vacancy. */
+  users: { id: number; name: string }[];
   /** Employer preselected for a new vacancy. */
   employerId?: number;
 };
 
 /** Create and edit form; after saving it opens the vacancy page. */
-export function VacancyForm({ vacancy, employers, employerId }: VacancyFormProps) {
+export function VacancyForm({ vacancy, employers, users, employerId }: VacancyFormProps) {
   const t = useTranslations('vacancies');
   const tc = useTranslations('common');
   const router = useRouter();
@@ -51,6 +54,37 @@ export function VacancyForm({ vacancy, employers, employerId }: VacancyFormProps
       {control}
     </Field>
   );
+  const text = (name: keyof Vacancy & string, opts: { type?: string; className?: string } = {}) =>
+    field(
+      name,
+      <Input
+        id={`vacancy-${name}`}
+        name={name}
+        type={opts.type}
+        defaultValue={(vacancy?.[name] as string | null | undefined) ?? ''}
+        aria-invalid={fieldError(name) ? true : undefined}
+      />,
+      { className: opts.className },
+    );
+  const area = (name: keyof Vacancy & string, rows = 4) =>
+    field(
+      name,
+      <Textarea id={`vacancy-${name}`} name={name} rows={rows} defaultValue={(vacancy?.[name] as string | null | undefined) ?? ''} />,
+      { className: 'sm:col-span-2' },
+    );
+  const amount = (name: string, minor: number | null | undefined) =>
+    field(
+      name,
+      <Input
+        id={`vacancy-${name}`}
+        name={name}
+        inputMode="decimal"
+        autoComplete="off"
+        defaultValue={minor == null ? '' : minorToInput(minor)}
+        aria-invalid={fieldError(name) ? true : undefined}
+      />,
+      { hint: t('hints.sameCurrency') },
+    );
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
@@ -86,7 +120,7 @@ export function VacancyForm({ vacancy, employers, employerId }: VacancyFormProps
               aria-invalid={fieldError('title') ? true : undefined}
             />,
           )}
-          {field('location', <Input id="vacancy-location" name="location" defaultValue={vacancy?.location ?? ''} />)}
+          {text('location')}
           {field(
             'headcount',
             <Input
@@ -102,7 +136,7 @@ export function VacancyForm({ vacancy, employers, employerId }: VacancyFormProps
           )}
           {field(
             'status',
-            <Select id="vacancy-status" name="status" defaultValue={vacancy?.status ?? 'open'}>
+            <Select id="vacancy-status" name="status" defaultValue={vacancy?.status ?? 'new'}>
               {VACANCY_STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {t(`statuses.${s}`)}
@@ -110,6 +144,56 @@ export function VacancyForm({ vacancy, employers, employerId }: VacancyFormProps
               ))}
             </Select>,
           )}
+          {field(
+            'responsibleUserId',
+            <Select
+              id="vacancy-responsibleUserId"
+              name="responsibleUserId"
+              defaultValue={vacancy?.responsibleUserId ?? ''}
+              aria-invalid={fieldError('responsibleUserId') ? true : undefined}
+            >
+              <option value="">{t('nobody')}</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </Select>,
+          )}
+        </div>
+      </Card>
+
+      <Card title={t('sections.dates')}>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {field(
+            'openedAt',
+            <Input id="vacancy-openedAt" name="openedAt" type="date" defaultValue={vacancy?.openedAt ?? ''} />,
+            { hint: vacancy ? undefined : t('hints.openedAt') },
+          )}
+          {text('searchFrom', { type: 'date' })}
+          {text('searchUntil', { type: 'date' })}
+        </div>
+      </Card>
+
+      <Card title={t('sections.work')}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field(
+            'employmentType',
+            <Select id="vacancy-employmentType" name="employmentType" defaultValue={vacancy?.employmentType ?? ''}>
+              <option value="">{t('notChosen')}</option>
+              {EMPLOYMENT_TYPES.map((e) => (
+                <option key={e} value={e}>
+                  {t(`employmentTypes.${e}`)}
+                </option>
+              ))}
+            </Select>,
+          )}
+          {text('schedule')}
+          {area('requirements')}
+          {area('duties')}
+          {area('conditions')}
+          {text('contactName')}
+          {text('contactPhone', { type: 'tel' })}
         </div>
       </Card>
 
@@ -125,7 +209,21 @@ export function VacancyForm({ vacancy, employers, employerId }: VacancyFormProps
               defaultCurrency={vacancy?.salaryCurrency}
               invalid={!!fieldError('salary')}
             />,
+            { label: t('fields.salaryFrom') },
           )}
+          {amount('salaryMax', vacancy?.salaryMaxMinor)}
+          {field(
+            'salaryBasis',
+            <Select id="vacancy-salaryBasis" name="salaryBasis" defaultValue={vacancy?.salaryBasis ?? ''}>
+              <option value="">{t('notChosen')}</option>
+              {SALARY_BASES.map((b) => (
+                <option key={b} value={b}>
+                  {t(`salaryBases.${b}`)}
+                </option>
+              ))}
+            </Select>,
+          )}
+          {amount('recruitmentFee', vacancy?.recruitmentFeeMinor)}
           {field(
             'commission',
             <Input
@@ -139,11 +237,8 @@ export function VacancyForm({ vacancy, employers, employerId }: VacancyFormProps
             />,
             { hint: t('hints.commission') },
           )}
-          {field(
-            'notes',
-            <Textarea id="vacancy-notes" name="notes" rows={4} defaultValue={vacancy?.notes ?? ''} />,
-            { className: 'sm:col-span-2' },
-          )}
+          {area('notes')}
+          {vacancy && area('result', 3)}
         </div>
       </Card>
 

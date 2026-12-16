@@ -15,8 +15,35 @@ export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
 export const CANDIDATE_STATUS_FILTERS = [...CANDIDATE_STATUSES, 'all'] as const;
 export type CandidateStatusFilter = (typeof CANDIDATE_STATUS_FILTERS)[number];
 
-export const VACANCY_STATUSES = ['open', 'closed'] as const;
+/**
+ * `new`, `in_progress` and `paused` are active: the search goes on (or will resume) and
+ * placements may be made; `closed` (filled) and `cancelled` (the client gave up) are final.
+ */
+export const VACANCY_STATUSES = ['new', 'in_progress', 'paused', 'closed', 'cancelled'] as const;
 export type VacancyStatus = (typeof VACANCY_STATUSES)[number];
+export const ACTIVE_VACANCY_STATUSES = ['new', 'in_progress', 'paused'] as const satisfies readonly VacancyStatus[];
+export function isVacancyActive(status: VacancyStatus): boolean {
+  return (ACTIVE_VACANCY_STATUSES as readonly VacancyStatus[]).includes(status);
+}
+
+export const EMPLOYMENT_TYPES = ['full', 'part', 'shift'] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+
+/** Whether the salary of a vacancy is stated after (net) or before (gross, "BRUT") taxes. */
+export const SALARY_BASES = ['net', 'gross'] as const;
+export type SalaryBasis = (typeof SALARY_BASES)[number];
+
+/** Where a candidate stands in the selection for one vacancy, in the usual order. */
+export const VACANCY_CANDIDATE_STAGES = [
+  'proposed',
+  'sent_to_client',
+  'interview',
+  'approved',
+  'hired',
+  'rejected',
+  'withdrawn',
+] as const;
+export type VacancyCandidateStage = (typeof VACANCY_CANDIDATE_STAGES)[number];
 
 export const PLACEMENT_STATUSES = ['agreed', 'working', 'ended', 'cancelled'] as const;
 export type PlacementStatus = (typeof PLACEMENT_STATUSES)[number];

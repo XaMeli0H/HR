@@ -1,14 +1,22 @@
-import { and, desc, eq, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
-import type { VacancyStatus } from '@/db/enums';
-import { employers, placements, vacancies } from '@/db/schema';
+import { ACTIVE_VACANCY_STATUSES, type EmploymentType, type SalaryBasis, type VacancyStatus } from '@/db/enums';
+import { auditLog, employers, placements, users, vacancies, vacancyCandidates, vacancyFiles } from '@/db/schema';
+import { audit } from '@/features/housing/service';
+import { today } from '@/lib/dates';
+import { storage } from '@/lib/storage';
 import { AppError } from '@/lib/action';
 import { isAmountInRange, type Currency } from '@/lib/money';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
 
 export type Vacancy = typeof vacancies.$inferSelect;
 /** A vacancy plus the name of its employer and whether that employer is archived. */
-export type VacancyListItem = Vacancy & { employerName: string; employerArchived: boolean };
+export type VacancyListItem = Vacancy & {
+  employerName: string;
+  employerArchived: boolean;
+  /** name of the responsible recruiter, if any */
+  responsibleName: string | null;
+};
 
 export type VacancyInput = {
   employerId: number;
@@ -21,10 +29,44 @@ export type VacancyInput = {
   defaultCommissionBps?: number | null;
   status?: VacancyStatus;
   notes?: string | null;
+  /** `YYYY-MM-DD`; a new vacancy without it opens today */
+  openedAt?: string | null;
+  searchFrom?: string | null;
+  searchUntil?: string | null;
+  employmentType?: EmploymentType | null;
+  schedule?: string | null;
+  requirements?: string | null;
+  duties?: string | null;
+  conditions?: string | null;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  /** upper bound of the salary, minor units in `salaryCurrency` */
+  salaryMaxMinor?: number | null;
+  salaryBasis?: SalaryBasis | null;
+  recruitmentFeeMinor?: number | null;
+  responsibleUserId?: number | null;
+  result?: string | null;
 };
+
+const text = (value: string | null | undefined) => value?.trim() || null;
 
 function toRow(input: VacancyInput) {
   return {
+    openedAt: input.openedAt || null,
+    searchFrom: input.searchFrom || null,
+    searchUntil: input.searchUntil || null,
+    employmentType: input.employmentType ?? null,
+    schedule: text(input.schedule),
+    requirements: text(input.requirements),
+    duties: text(input.duties),
+    conditions: text(input.conditions),
+    contactName: text(input.contactName),
+    contactPhone: text(input.contactPhone),
+    salaryMaxMinor: input.salaryMaxMinor ?? null,
+    salaryBasis: input.salaryBasis ?? null,
+    recruitmentFeeMinor: input.recruitmentFeeMinor ?? null,
+    responsibleUserId: input.responsibleUserId ?? null,
+    result: text(input.result),
     employerId: input.employerId,
     title: input.title.trim(),
     location: input.location?.trim() || null,
@@ -32,7 +74,7 @@ function toRow(input: VacancyInput) {
     salaryMinor: input.salaryMinor ?? null,
     salaryCurrency: input.salaryCurrency ?? 'MDL',
     defaultCommissionBps: input.defaultCommissionBps ?? null,
-    status: input.status ?? 'open',
+    status: input.status ?? ('new' as VacancyStatus),
     notes: input.notes?.trim() || null,
   };
 }
@@ -55,31 +97,57 @@ function employerArchived(): never {
   throw new AppError('vacancies.errors.employerArchived', 'employerId');
 }
 
-function checkSalary(input: VacancyInput): void {
-  if (input.salaryMinor != null && !isAmountInRange(input.salaryMinor)) {
-    throw new AppError('common.errors.amountTooLarge', 'salary');
+/** Amounts, ranges and the responsible person; throws on the first problem. */
+async function checkInput(db: Db, input: VacancyInput): Promise<void> {
+  for (const [value, field] of [
+    [input.salaryMinor, 'salary'],
+    [input.salaryMaxMinor, 'salaryMax'],
+    [input.recruitmentFeeMinor, 'recruitmentFee'],
+  ] as const) {
+    if (value != null && !isAmountInRange(value)) throw new AppError('common.errors.amountTooLarge', field);
+  }
+  if (input.salaryMinor != null && input.salaryMaxMinor != null && input.salaryMaxMinor < input.salaryMinor) {
+    throw new AppError('vacancies.errors.salaryRange', 'salaryMax');
+  }
+  if (input.searchFrom && input.searchUntil && input.searchUntil < input.searchFrom) {
+    throw new AppError('vacancies.errors.searchRange', 'searchUntil');
+  }
+  if (input.responsibleUserId != null) {
+    const [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.id, input.responsibleUserId), or(eq(users.roomId, db.roomId), isNull(users.roomId))));
+    if (!user) throw new AppError('vacancies.errors.userNotFound', 'responsibleUserId');
   }
 }
 
-export async function createVacancy(db: Db, input: VacancyInput): Promise<Vacancy> {
-  checkSalary(input);
+/** Fields whose change is written to the vacancy history with old and new value. */
+const TRACKED = ['status', 'responsibleUserId', 'headcount', 'searchUntil', 'salaryMinor', 'salaryMaxMinor'] as const;
+
+export async function createVacancy(db: Db, input: VacancyInput, userId: number | null = null): Promise<Vacancy> {
+  await checkInput(db, input);
   if (await requireEmployer(db, input.employerId)) employerArchived();
-  const [vacancy] = await db
-    .insert(vacancies)
-    .values({ ...toRow(input), roomId: db.roomId })
-    .returning();
-  return vacancy;
+  const row = toRow(input);
+  return db.transaction(async (tx) => {
+    const [vacancy] = await tx
+      .insert(vacancies)
+      .values({ ...row, openedAt: row.openedAt ?? today(), roomId: db.roomId })
+      .returning();
+    await audit(tx, db.roomId, userId, 'vacancy', vacancy.id, 'created', { status: vacancy.status });
+    return vacancy;
+  });
 }
 
-export async function updateVacancy(db: Db, id: number, input: VacancyInput): Promise<Vacancy> {
-  checkSalary(input);
+export async function updateVacancy(db: Db, id: number, input: VacancyInput, userId: number | null = null): Promise<Vacancy> {
+  await checkInput(db, input);
   const archived = await requireEmployer(db, input.employerId);
   const [current] = await db
-    .select({ employerId: vacancies.employerId })
+    .select()
     .from(vacancies)
     .where(and(eq(vacancies.id, id), eq(vacancies.roomId, db.roomId)));
+  const reopened = (ACTIVE_VACANCY_STATUSES as readonly VacancyStatus[]).includes(toRow(input).status);
   // An archived employer's old vacancy stays editable, but cannot be reopened or gain an archived employer.
-  if (archived && (toRow(input).status === 'open' || (current && current.employerId !== input.employerId))) {
+  if (archived && ((reopened && current && !(ACTIVE_VACANCY_STATUSES as readonly VacancyStatus[]).includes(current.status)) || (current && current.employerId !== input.employerId))) {
     employerArchived();
   }
   if (current && current.employerId !== input.employerId) {
@@ -90,12 +158,25 @@ export async function updateVacancy(db: Db, id: number, input: VacancyInput): Pr
       .limit(1);
     if (placement) throw new AppError('vacancies.errors.employerLocked', 'employerId');
   }
-  const [vacancy] = await db
-    .update(vacancies)
-    .set(toRow(input))
-    .where(and(eq(vacancies.id, id), eq(vacancies.roomId, db.roomId)))
-    .returning();
-  return vacancy ?? notFound();
+  if (!current) notFound();
+  const row = toRow(input);
+  return db.transaction(async (tx) => {
+    const [vacancy] = await tx
+      .update(vacancies)
+      .set({ ...row, openedAt: row.openedAt ?? current.openedAt })
+      .where(and(eq(vacancies.id, id), eq(vacancies.roomId, db.roomId)))
+      .returning();
+    for (const field of TRACKED) {
+      if (current[field] !== vacancy[field]) {
+        await audit(tx, db.roomId, userId, 'vacancy', id, field === 'status' ? 'status' : 'changed', {
+          field,
+          from: current[field],
+          to: vacancy[field],
+        });
+      }
+    }
+    return vacancy;
+  });
 }
 
 export async function getVacancy(db: Db, id: number): Promise<Vacancy | null> {
@@ -106,7 +187,7 @@ export async function getVacancy(db: Db, id: number): Promise<Vacancy | null> {
   return vacancy ?? null;
 }
 
-export type VacancyFilter = { employerId?: number; status?: VacancyStatus; q?: string };
+export type VacancyFilter = { employerId?: number; status?: VacancyStatus; q?: string; userId?: number };
 
 function matches(item: VacancyListItem, q: string): boolean {
   const text = [item.title, item.location, item.employerName].filter(Boolean).join('\n');
@@ -122,17 +203,29 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
   const conditions: SQL[] = [eq(vacancies.roomId, db.roomId)];
   if (filter.employerId) conditions.push(eq(vacancies.employerId, filter.employerId));
   if (filter.status) conditions.push(eq(vacancies.status, filter.status));
+  if (filter.userId) conditions.push(eq(vacancies.responsibleUserId, filter.userId));
 
   const rows = await db
-    .select({ vacancy: vacancies, employerName: employers.name, employerArchivedAt: employers.archivedAt })
+    .select({
+      vacancy: vacancies,
+      employerName: employers.name,
+      employerArchivedAt: employers.archivedAt,
+      responsibleName: users.name,
+    })
     .from(vacancies)
     .innerJoin(employers, and(eq(employers.id, vacancies.employerId), eq(employers.roomId, db.roomId)))
+    .leftJoin(users, eq(users.id, vacancies.responsibleUserId))
     .where(and(...conditions))
     .orderBy(desc(vacancies.id));
 
   const q = filter.q?.trim().toLocaleLowerCase();
   return rows
-    .map((row) => ({ ...row.vacancy, employerName: row.employerName, employerArchived: row.employerArchivedAt !== null }))
+    .map((row) => ({
+      ...row.vacancy,
+      employerName: row.employerName,
+      employerArchived: row.employerArchivedAt !== null,
+      responsibleName: row.responsibleName,
+    }))
     .filter((item) => !q || matches(item, q));
 }
 
@@ -150,15 +243,17 @@ export async function listVacanciesPage(db: Db, filter: VacancyPageFilter, pageS
   return { ...paginate(rows, page, pageSize), hidden: all.length - rows.length };
 }
 
-/** Vacancies offered in the placement form: open ones of non-archived employers. */
+/** Vacancies offered in the placement form: active ones of non-archived employers. */
 export async function listVacancyOptions(db: Db): Promise<VacancyListItem[]> {
-  return (await listVacancies(db, { status: 'open' })).filter((v) => !v.employerArchived);
+  return (await listVacancies(db)).filter(
+    (v) => !v.employerArchived && (ACTIVE_VACANCY_STATUSES as readonly VacancyStatus[]).includes(v.status),
+  );
 }
 
 /** Refuses while any placement points at the vacancy: close it instead. */
 export async function deleteVacancy(db: Db, id: number): Promise<void> {
   const roomId = db.roomId;
-  await db.transaction(async (tx) => {
+  const removed = await db.transaction(async (tx) => {
     const [vacancy] = await tx
       .select({ id: vacancies.id })
       .from(vacancies)
@@ -170,6 +265,17 @@ export async function deleteVacancy(db: Db, id: number): Promise<void> {
       .where(and(eq(placements.vacancyId, id), eq(placements.roomId, roomId)))
       .limit(1);
     if (placement) throw new AppError('vacancies.errors.hasPlacements');
+    const files = await tx
+      .select({ storedPath: vacancyFiles.storedPath })
+      .from(vacancyFiles)
+      .where(and(eq(vacancyFiles.vacancyId, id), eq(vacancyFiles.roomId, roomId)));
+    await tx.delete(vacancyCandidates).where(and(eq(vacancyCandidates.vacancyId, id), eq(vacancyCandidates.roomId, roomId)));
+    await tx.delete(vacancyFiles).where(and(eq(vacancyFiles.vacancyId, id), eq(vacancyFiles.roomId, roomId)));
+    await tx
+      .delete(auditLog)
+      .where(and(eq(auditLog.roomId, roomId), eq(auditLog.entity, 'vacancy'), eq(auditLog.entityId, id)));
     await tx.delete(vacancies).where(and(eq(vacancies.id, id), eq(vacancies.roomId, roomId)));
+    return files;
   });
+  for (const { storedPath } of removed) await storage.remove(storedPath).catch(() => {});
 }

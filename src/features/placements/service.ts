@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, inArray, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
-import type { PlacementStatus } from '@/db/enums';
+import { isVacancyActive, type PlacementStatus } from '@/db/enums';
 import { candidates, commissionAccruals, employers, placements, vacancies } from '@/db/schema';
 import { isAccrualPeriod } from '@/features/commission/calc';
 import { AppError } from '@/lib/action';
@@ -99,7 +99,7 @@ export async function createPlacement(db: Db, input: PlacementInput): Promise<Pl
       .where(and(eq(vacancies.id, input.vacancyId), eq(vacancies.roomId, roomId)));
     if (!vacancy) throw new AppError('placements.errors.vacancyNotFound', 'vacancyId');
     await assertEmployerNotArchived(tx, roomId, vacancy.id);
-    if (vacancy.status !== 'open') throw new AppError('placements.errors.vacancyClosed', 'vacancyId');
+    if (!isVacancyActive(vacancy.status)) throw new AppError('placements.errors.vacancyClosed', 'vacancyId');
 
     const fromVacancy = input.salaryMinor == null;
     const terms = checkTerms(

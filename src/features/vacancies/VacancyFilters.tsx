@@ -8,17 +8,19 @@ import type { VacancyPageFilter } from './service';
 type VacancyFiltersProps = {
   filter: VacancyPageFilter;
   employers: { id: number; name: string; archived: boolean }[];
+  /** People to filter by the responsible recruiter. */
+  users: { id: number; name: string }[];
   /** Vacancies of archived employers hidden by the switch; shown as a link to `showAllHref`. */
   hidden?: number;
   showAllHref?: string;
 };
 
 /** Search and filters as a plain GET form: the state lives in the URL. */
-export function VacancyFilters({ filter, employers, hidden = 0, showAllHref }: VacancyFiltersProps) {
+export function VacancyFilters({ filter, employers, users, hidden = 0, showAllHref }: VacancyFiltersProps) {
   const t = useTranslations('vacancies');
   const active = Object.values(filter).some(Boolean);
   // Set controls behind the phone's "Filters" button (everything but the search field).
-  const setCount = [filter.status, filter.employerId, filter.includeArchived].filter(Boolean).length;
+  const setCount = [filter.status, filter.employerId, filter.userId, filter.includeArchived].filter(Boolean).length;
   return (
     <form method="get" action="/vacancies" className="mb-4 flex flex-wrap items-center gap-2">
       <Input
@@ -43,6 +45,14 @@ export function VacancyFilters({ filter, employers, hidden = 0, showAllHref }: V
           {employers.map((e) => (
             <option key={e.id} value={e.id}>
               {e.archived ? t('archivedEmployer', { name: e.name }) : e.name}
+            </option>
+          ))}
+        </Select>
+        <Select name="userId" defaultValue={filter.userId ?? ''} aria-label={t('fields.responsibleUserId')} className="sm:w-48">
+          <option value="">{t('filters.anyResponsible')}</option>
+          {users.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}
             </option>
           ))}
         </Select>

@@ -36,6 +36,13 @@
       "when": 1796056160560,
       "tag": "0004_housing",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797414228876,
+      "tag": "0005_vacancy_details",
+      "breakpoints": true
     }
   ]
 }

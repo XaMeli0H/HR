@@ -53,7 +53,7 @@ describe('employers of another room', () => {
     await expect(archiveEmployer(b, employerId)).rejects.toMatchObject(notFound);
     await expect(deleteEmployer(b, employerId)).rejects.toMatchObject(notFound);
     expect(await getEmployer(a, employerId)).toEqual(before);
-    expect((await getVacancy(a, vacancyId))?.status).toBe('open');
+    expect((await getVacancy(a, vacancyId))?.status).toBe('new');
 
     await archiveEmployer(a, employerId);
     const archived = await getEmployer(a, employerId);
@@ -65,7 +65,7 @@ describe('employers of another room', () => {
     const own = await createEmployer(b, { name: 'Own' });
     const ownVacancy = await createVacancy(b, { employerId: own.id, title: 'Driver' });
     await archiveEmployer(a, employerId);
-    expect((await getVacancy(b, ownVacancy.id))?.status).toBe('open');
+    expect((await getVacancy(b, ownVacancy.id))?.status).toBe('new');
     expect((await getVacancy(a, vacancyId))?.status).toBe('closed');
   });
 

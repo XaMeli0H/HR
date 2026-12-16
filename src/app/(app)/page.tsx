@@ -7,6 +7,8 @@ import { attentionList, commissionForPeriod, expensesForMonth, stageCounts } fro
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
 import { listReminders } from '@/features/deadlines/reminders';
 import { getBaseCurrency } from '@/features/settings/service';
+import { listStaleVacancies, STALE_VACANCY_DAYS } from '@/features/vacancies/pipeline';
+import { StaleVacancies } from '@/features/vacancies/StaleVacancies';
 import { requireUser } from '@/lib/auth';
 import { monthOf, today } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
@@ -29,7 +31,7 @@ export default async function DashboardPage() {
   const now = (await getNow()).getTime();
   // Open reminders are read once (no horizon): the "who waits longest" table needs overdue ones from long ago,
   // the nearest-deadlines block takes the 30-day window from the same list.
-  const [t, locale, baseCurrency, counts, allReminders, expenses, commission] = await Promise.all([
+  const [t, locale, baseCurrency, counts, allReminders, expenses, commission, staleVacancies] = await Promise.all([
     getTranslations('dashboard'),
     getLocale(),
     getBaseCurrency(db),
@@ -37,6 +39,7 @@ export default async function DashboardPage() {
     listReminders(db, { today: todayDate, horizonDays: null }),
     expensesForMonth(db, month),
     commissionForPeriod(db, month),
+    listStaleVacancies(db, todayDate),
   ]);
   const attention = await attentionList(db, { now, today: todayDate, limit: ATTENTION_LIMIT, reminders: allReminders });
   const reminders = allReminders.filter((r) => r.daysLeft <= HORIZON_DAYS);
@@ -55,6 +58,8 @@ export default async function DashboardPage() {
       <PageHeader title={t('title')} />
 
       <AttentionBlock counts={counts} rows={attention} />
+
+      <StaleVacancies rows={staleVacancies} days={STALE_VACANCY_DAYS} limit={ATTENTION_LIMIT} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title={t('expenses.title', { month: monthLabel })}>

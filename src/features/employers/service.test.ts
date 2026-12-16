@@ -131,7 +131,7 @@ describe('archiveEmployer', () => {
     await archiveEmployer(db, a.id);
     expect((await getVacancy(db, a1.id))?.status).toBe('closed');
     expect((await getVacancy(db, a2.id))?.status).toBe('closed');
-    expect((await getVacancy(db, b1.id))?.status).toBe('open');
+    expect((await getVacancy(db, b1.id))?.status).toBe('new');
     expect((await unarchiveEmployer(db, a.id)).archivedAt).toBeNull();
     expect((await getVacancy(db, a1.id))?.status).toBe('closed');
   });

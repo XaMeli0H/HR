@@ -27,8 +27,9 @@ import { withToday } from '@/features/housing/clock';
 import { createPlacement, listPlacements } from '@/features/placements/service';
 import { claimDemo, createRoom, getRoom, isRoomEmpty, listRooms, setDemoState } from '@/features/rooms/service';
 import { createFirstUser, getRates, hasUsers, setRate } from '@/features/settings/service';
+import { addVacancyCandidate, addVacancyFile, updateVacancyCandidate } from '@/features/vacancies/pipeline';
 import { createVacancy, type Vacancy } from '@/features/vacancies/service';
-import type { DocumentType } from '@/db/enums';
+import type { DocumentType, VacancyCandidateStage } from '@/db/enums';
 import { addMonths, dayOf, daysBetween, middayOf, monthOf } from '@/lib/dates';
 import type { Currency } from '@/lib/money';
 import { DEFAULT_UPLOAD_DIR } from '@/lib/storage';
@@ -70,7 +71,7 @@ async function ensureRates(db: Db): Promise<void> {
 
 type Demand = { retail: Employer; agro: Employer; shop: Vacancy; warehouse: Vacancy; field: Vacancy };
 
-async function seedEmployers({ db }: Ctx): Promise<Demand> {
+async function seedEmployers({ db, today }: Ctx): Promise<Demand> {
   const retail = await createEmployer(db, {
     name: 'Fresh Market SRL',
     idno: '1018600012345',
@@ -95,8 +96,19 @@ async function seedEmployers({ db }: Ctx): Promise<Demand> {
     location: 'Кишинёв',
     headcount: 4,
     salaryMinor: 1_100_000,
+    salaryMaxMinor: 1_400_000,
+    salaryBasis: 'net',
     salaryCurrency: 'MDL',
     defaultCommissionBps: 1000,
+    status: 'in_progress',
+    // Opened long ago: shows the "open too long" reminder on the dashboard.
+    openedAt: shiftDate(today, -45),
+    employmentType: 'full',
+    schedule: '5/2, 9:00–18:00',
+    requirements: 'Русский или румынский язык, опыт продаж от полугода.',
+    duties: 'Консультировать покупателей, выкладывать товар, работать с кассой.',
+    contactName: 'Ирина Чобану',
+    contactPhone: '+373 69 000 111',
   });
   const warehouse = await createVacancy(db, {
     employerId: retail.id,
@@ -115,6 +127,8 @@ async function seedEmployers({ db }: Ctx): Promise<Demand> {
     salaryMinor: 1_000_000,
     salaryCurrency: 'MDL',
     defaultCommissionBps: 800,
+    status: 'in_progress',
+    employmentType: 'shift',
   });
   return { retail, agro, shop, warehouse, field };
 }
@@ -410,6 +424,28 @@ async function seedDocuments(ctx: Ctx, people: Candidate[], list: Plan[]): Promi
   await add('Rakhimov', 'work_permit', 'Разрешение на работу', shiftDate(permitIssued, 365), permitIssued);
 }
 
+// Work on a vacancy: candidates at their stages with the client's feedback, the description file
+
+async function seedVacancyWork(ctx: Ctx, demand: Demand, people: Candidate[]): Promise<void> {
+  const by = (last: string) => people.find((p) => p.lastName === last)!;
+  const vacancyId = demand.shop.id;
+  const steps: [string, VacancyCandidateStage, string | null][] = [
+    ['Kumar', 'interview', 'Собеседование в пятницу, клиент просит резюме на русском.'],
+    ['Thapa', 'sent_to_client', null],
+    ['Santos', 'rejected', 'Клиенту нужен опыт работы с кассой.'],
+  ];
+  for (const [last, stage, feedback] of steps) {
+    const row = await addVacancyCandidate(ctx.db, vacancyId, by(last).id, ctx.userId);
+    await updateVacancyCandidate(ctx.db, row.id, { stage, clientFeedback: feedback }, ctx.userId);
+  }
+  await addVacancyFile(
+    ctx.db,
+    vacancyId,
+    { fileName: 'Описание вакансии.txt', bytes: new TextEncoder().encode('Демонстрационный файл: описание вакансии от клиента\n') },
+    ctx.userId,
+  );
+}
+
 // Deadlines
 
 async function seedDeadlines(ctx: Ctx, people: Candidate[]): Promise<void> {
@@ -465,6 +501,7 @@ export async function seedRoom(db: Db, userId: number, options: Pick<SeedOptions
   await seedMoney(ctx, people, list);
   await seedPlacements(ctx, people);
   await seedDocuments(ctx, people, list);
+  await seedVacancyWork(ctx, demand, people);
   await seedDeadlines(ctx, people);
   await withToday(ctx.today, () => seedHousing(ctx));
   if (options.bulk) await seedBulk(db, options.bulk, userId);

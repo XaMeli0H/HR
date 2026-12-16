@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Table, Td, Th } from '@/components/ui';
-import { formatMoney } from '@/lib/money';
 import { bpsToPercentInput } from './percent';
+import { formatSalaryRange } from './salary';
 import type { VacancyListItem } from './service';
 import { VacancyStatusBadge } from './StatusBadge';
 
@@ -10,6 +10,11 @@ import { VacancyStatusBadge } from './StatusBadge';
 export function VacancyTable({ vacancies, showEmployer = true }: { vacancies: VacancyListItem[]; showEmployer?: boolean }) {
   const t = useTranslations('vacancies');
   const locale = useLocale();
+  const salaryLabels = {
+    from: (amount: string) => t('salaryFromText', { amount }),
+    to: (amount: string) => t('salaryToText', { amount }),
+    basis: (b: 'net' | 'gross') => t(`salaryBases.${b}`),
+  };
   return (
     <Table>
       <thead>
@@ -20,6 +25,7 @@ export function VacancyTable({ vacancies, showEmployer = true }: { vacancies: Va
           <Th>{t('fields.headcount')}</Th>
           <Th>{t('fields.salary')}</Th>
           <Th>{t('fields.commission')}</Th>
+          <Th>{t('fields.responsibleUserId')}</Th>
           <Th>{t('fields.status')}</Th>
         </tr>
       </thead>
@@ -40,8 +46,9 @@ export function VacancyTable({ vacancies, showEmployer = true }: { vacancies: Va
             )}
             <Td label={t('fields.location')} className="text-muted">{v.location ?? t('notSet')}</Td>
             <Td label={t('fields.headcount')}>{v.headcount}</Td>
-            <Td label={t('fields.salary')}>{v.salaryMinor == null ? t('notSet') : formatMoney(v.salaryMinor, v.salaryCurrency, locale)}</Td>
+            <Td label={t('fields.salary')}>{formatSalaryRange(v, locale, salaryLabels) ?? t('notSet')}</Td>
             <Td label={t('fields.commission')}>{v.defaultCommissionBps == null ? t('notSet') : `${bpsToPercentInput(v.defaultCommissionBps)} %`}</Td>
+            <Td label={t('fields.responsibleUserId')} className="text-muted">{v.responsibleName ?? t('notSet')}</Td>
             <Td label={t('fields.status')}>
               <VacancyStatusBadge status={v.status} />
             </Td>

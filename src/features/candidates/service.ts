@@ -5,6 +5,7 @@ import {
   documents,
   expenses,
   housingBookings,
+  vacancyCandidates,
   housingStays,
   placements,
   reimbursements,
@@ -292,7 +293,7 @@ export async function listStageHistory(db: Db, candidateId: number): Promise<Sta
 }
 
 /**
- * Deletes a candidate with its stage history and deadlines. Refuses when money
+ * Deletes a candidate with its stage history, deadlines and places on vacancies. Refuses when money
  * or documents are attached: those must not disappear silently.
  */
 export async function deleteCandidate(db: Db, id: number): Promise<void> {
@@ -311,6 +312,8 @@ export async function deleteCandidate(db: Db, id: number): Promise<void> {
         .limit(1);
       if (row) throw new AppError('candidates.errors.hasRecords');
     }
+    // Being considered for a vacancy does not block: the vacancy's history keeps the record.
+    await tx.delete(vacancyCandidates).where(and(eq(vacancyCandidates.roomId, roomId), eq(vacancyCandidates.candidateId, id)));
     await tx.delete(candidates).where(and(eq(candidates.id, id), eq(candidates.roomId, roomId)));
   });
 }

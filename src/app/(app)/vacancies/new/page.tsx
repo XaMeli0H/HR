@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/ui';
 import { roomDb } from '@/lib/room';
 import { listEmployerOptions } from '@/features/employers/service';
+import { listRoomPeople } from '@/features/settings/service';
 import { vacancyFilterSchema } from '@/features/vacancies/schema';
 import { VacancyForm } from '@/features/vacancies/VacancyForm';
 import { requireUser } from '@/lib/auth';
@@ -15,13 +16,15 @@ export default async function NewVacancyPage({ searchParams }: PageProps<'/vacan
   const db = await roomDb();
   await requireUser();
   const { employerId } = vacancyFilterSchema.parse(await searchParams);
-  const [t, employers] = await Promise.all([getTranslations('vacancies'), listEmployerOptions(db)]);
+  const [t, employers, people] = await Promise.all([getTranslations('vacancies'), listEmployerOptions(db), listRoomPeople(db)]);
+  const users = people.filter((u) => u.disabledAt === null);
   return (
     <>
       <PageHeader title={t('new')} />
       <VacancyForm
         employerId={employerId}
         employers={employers}
+        users={users}
       />
     </>
   );

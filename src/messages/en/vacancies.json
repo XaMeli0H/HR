@@ -17,21 +17,44 @@
     "salary": "Salary",
     "commission": "Default commission, %",
     "status": "Status",
-    "notes": "Notes"
+    "notes": "Notes",
+    "responsibleUserId": "Responsible recruiter",
+    "openedAt": "Opened on",
+    "searchFrom": "Search starts",
+    "searchUntil": "Search ends",
+    "employmentType": "Employment type",
+    "schedule": "Work schedule",
+    "requirements": "Candidate requirements",
+    "duties": "Duties",
+    "conditions": "Working conditions",
+    "contactName": "Employer contact person",
+    "contactPhone": "Contact phone",
+    "salaryFrom": "Salary from",
+    "salaryMax": "Salary up to",
+    "salaryBasis": "NET or GROSS",
+    "recruitmentFee": "Fixed recruitment fee",
+    "result": "Final result"
   },
   "statuses": {
-    "open": "Open",
-    "closed": "Closed"
+    "closed": "Closed",
+    "new": "New",
+    "in_progress": "In progress",
+    "paused": "Paused",
+    "cancelled": "Cancelled"
   },
   "sections": {
     "main": "Vacancy",
-    "terms": "Terms"
+    "terms": "Terms",
+    "dates": "Dates",
+    "work": "Work and contact"
   },
   "placeholders": {
     "commission": "10 or 12.5"
   },
   "hints": {
-    "commission": "Optional. Up to two decimals, at most 100."
+    "commission": "Optional. Up to two decimals, at most 100.",
+    "openedAt": "Empty means today.",
+    "sameCurrency": "In the same currency as \"salary from\"."
   },
   "chooseEmployer": "Choose an employer",
   "filters": {
@@ -42,7 +65,8 @@
     "apply": "Search",
     "reset": "Reset",
     "includeArchived": "Show vacancies of archived employers",
-    "hiddenArchived": "Hidden with archived employers: {count, number}"
+    "hiddenArchived": "Hidden with archived employers: {count, number}",
+    "anyResponsible": "All recruiters"
   },
   "placed": {
     "title": "Placed candidates",
@@ -56,7 +80,85 @@
     "hasPlacements": "This vacancy cannot be deleted: candidates are placed on it. Close the vacancy instead.",
     "salaryInvalid": "Enter an amount, for example 1200 or 1200.50",
     "commissionInvalid": "Enter a percent from 0 to 100 with at most two decimals",
-    "employerArchived": "The employer is archived: unarchive it first"
+    "employerArchived": "The employer is archived: unarchive it first",
+    "feeInvalid": "Enter an amount, e.g. 500 or 500.50",
+    "salaryRange": "\"Salary up to\" cannot be less than \"salary from\"",
+    "searchRange": "The search cannot end before it starts",
+    "userNotFound": "No such recruiter in this room",
+    "candidateNotFound": "Candidate not found",
+    "candidateAlreadyAdded": "This candidate is already on the vacancy",
+    "fileNotFound": "File not found"
   },
-  "archivedEmployer": "{name} (archived)"
+  "archivedEmployer": "{name} (archived)",
+  "employmentTypes": {
+    "full": "Full-time",
+    "part": "Part-time",
+    "shift": "Shift work"
+  },
+  "salaryBases": {
+    "net": "NET",
+    "gross": "GROSS"
+  },
+  "nobody": "Not assigned",
+  "notChosen": "Not chosen",
+  "salaryFromText": "from {amount}",
+  "salaryToText": "up to {amount}",
+  "openDays": "{days, plural, one {open # day} other {open # days}}",
+  "result": {
+    "title": "Outcome",
+    "hired": "Hired {hired} of {headcount}",
+    "none": "No final result recorded yet."
+  },
+  "pipeline": {
+    "title": "Candidates for this vacancy",
+    "empty": "No candidates added to this vacancy yet",
+    "add": "Add candidate",
+    "addHint": "Only active candidates not yet on this vacancy.",
+    "candidate": "Candidate",
+    "chooseCandidate": "Choose a candidate",
+    "stage": "Stage",
+    "feedback": "Client feedback",
+    "feedbackHint": "What the employer said about the candidate.",
+    "noFeedback": "no feedback",
+    "edit": "Stage and feedback",
+    "remove": "Remove from vacancy",
+    "removeConfirm": "Remove {name} from this vacancy? The history keeps the record.",
+    "stages": {
+      "proposed": "Proposed",
+      "sent_to_client": "Sent to client",
+      "interview": "Interview",
+      "approved": "Approved by client",
+      "hired": "Hired",
+      "rejected": "Rejected by client",
+      "withdrawn": "Withdrew"
+    }
+  },
+  "files": {
+    "title": "Description and files",
+    "empty": "No files yet",
+    "add": "Attach file",
+    "remove": "Delete file",
+    "removeConfirm": "Delete the file \"{name}\"?"
+  },
+  "history": {
+    "title": "History",
+    "empty": "No entries yet",
+    "unknownCandidate": "deleted candidate",
+    "created": "Vacancy created",
+    "status": "Status: {from} → {to}",
+    "changed": "{field}: {from} → {to}",
+    "candidateAdded": "Candidate {name} added",
+    "candidateStage": "{name}: {from} → {to}",
+    "feedback": "Client feedback on {name}: {text}",
+    "candidateRemoved": "Candidate {name} removed from the vacancy",
+    "fileAdded": "File \"{name}\" attached",
+    "fileRemoved": "File \"{name}\" deleted"
+  },
+  "stale": {
+    "title": "Vacancies open too long: {count}",
+    "hint": "Open more than {days} days, or the search period has ended.",
+    "overdue": "search ended {date}",
+    "openDays": "{days, plural, one {open # day} other {open # days}}",
+    "more": "{count} more in the vacancy list"
+  }
 }

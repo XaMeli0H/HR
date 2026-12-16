@@ -1,4 +1,5 @@
 import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { ACTIVE_VACANCY_STATUSES } from '@/db/enums';
 import type { Db } from '@/db';
 import { employers, placements, vacancies } from '@/db/schema';
 import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
@@ -135,7 +136,7 @@ export async function archiveEmployer(db: Db, id: number): Promise<Employer> {
     await tx
       .update(vacancies)
       .set({ status: 'closed' })
-      .where(and(eq(vacancies.roomId, roomId), eq(vacancies.employerId, id), eq(vacancies.status, 'open')));
+      .where(and(eq(vacancies.roomId, roomId), eq(vacancies.employerId, id), inArray(vacancies.status, ACTIVE_VACANCY_STATUSES)));
     const [archived] = await tx
       .update(employers)
       .set({ archivedAt: Date.now() })
