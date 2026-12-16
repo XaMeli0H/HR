@@ -13,7 +13,7 @@ import { DeleteVacancyButton } from '@/features/vacancies/DeleteVacancyButton';
 import { loadVacancy } from '@/features/vacancies/load';
 import { PlacedCandidates } from '@/features/vacancies/PlacedCandidates';
 import { bpsToPercentInput } from '@/features/vacancies/percent';
-import { listVacancyCandidates, listVacancyFiles, listVacancyHistory, stageCounts } from '@/features/vacancies/pipeline';
+import { hiredCount, listVacancyCandidates, listVacancyFiles, listVacancyHistory, stageCounts } from '@/features/vacancies/pipeline';
 import { formatSalaryRange } from '@/features/vacancies/salary';
 import { STAGE_TONES } from '@/features/vacancies/stages';
 import { VacancyCandidates } from '@/features/vacancies/VacancyCandidates';
@@ -48,11 +48,7 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
   const userNames = new Map(people.map((u) => [u.id, u.name]));
   const onVacancy = new Set(pipeline.map((c) => c.candidateId));
   const counts = stageCounts(pipeline);
-  // Hired = marked «hired» on the vacancy or employed through it (a cancelled placement does not count), each person once.
-  const hired = new Set([
-    ...pipeline.filter((c) => c.stage === 'hired').map((c) => c.candidateId),
-    ...placements.filter((p) => p.status !== 'cancelled').map((p) => p.candidateId),
-  ]).size;
+  const hired = hiredCount(pipeline, placements);
   const date = (d: string | null) => (d ? formatDate(d) : null);
   const openDays = vacancy.openedAt ? daysBetween(vacancy.openedAt, today()) : null;
 

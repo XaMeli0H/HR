@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '@/db';
 import {
   ACTIVE_VACANCY_STATUSES,
+  type PlacementStatus,
   type VacancyCandidateStage,
   type VacancyStatus,
 } from '@/db/enums';
@@ -127,6 +128,20 @@ export function stageCounts(rows: { stage: VacancyCandidateStage }[]): Partial<R
   const counts: Partial<Record<VacancyCandidateStage, number>> = {};
   for (const r of rows) counts[r.stage] = (counts[r.stage] ?? 0) + 1;
   return counts;
+}
+
+/**
+ * How many people the vacancy has hired: marked «hired» on the vacancy or employed through it
+ * (a cancelled placement does not count). A person with both counts once.
+ */
+export function hiredCount(
+  rows: { candidateId: number; stage: VacancyCandidateStage }[],
+  placed: { candidateId: number; status: PlacementStatus }[],
+): number {
+  return new Set([
+    ...rows.filter((r) => r.stage === 'hired').map((r) => r.candidateId),
+    ...placed.filter((p) => p.status !== 'cancelled').map((p) => p.candidateId),
+  ]).size;
 }
 
 /* ---------- files ---------- */

@@ -17,6 +17,7 @@ import {
   listStaleVacancies,
   listVacancyCandidates,
   listVacancyFiles,
+  hiredCount,
   listVacancyHistory,
   removeVacancyCandidate,
   stageCounts,
@@ -146,5 +147,24 @@ describe('listStaleVacancies', () => {
   it('leaves out vacancies of an archived employer', async () => {
     await archiveEmployer(db, employerId);
     expect(await listStaleVacancies(db, '2026-12-16')).toEqual([]);
+  });
+});
+
+describe('hiredCount', () => {
+  it('counts hired on the vacancy and placed through it, each person once, without cancelled placements', () => {
+    const rows = [
+      { candidateId: 1, stage: 'hired' as const },
+      { candidateId: 2, stage: 'interview' as const },
+      { candidateId: 3, stage: 'hired' as const },
+    ];
+    const placed = [
+      { candidateId: 1, status: 'working' as const }, // both: hired on the vacancy and placed
+      { candidateId: 4, status: 'agreed' as const },
+      { candidateId: 5, status: 'ended' as const },
+      { candidateId: 6, status: 'cancelled' as const },
+    ];
+    expect(hiredCount(rows, placed)).toBe(4);
+    expect(hiredCount([], [])).toBe(0);
+    expect(hiredCount([{ candidateId: 6, stage: 'rejected' }], [{ candidateId: 6, status: 'cancelled' }])).toBe(0);
   });
 });
