@@ -34,15 +34,20 @@ export function MoneyInput({
         defaultValue={defaultMinor == null ? '' : minorToInput(defaultMinor)}
         aria-invalid={invalid || undefined}
         required={required}
-        className="flex-1"
+        className="min-w-0 flex-1"
       />
-      <Select name={currencyName} defaultValue={defaultCurrency} className="w-24">
-        {CURRENCIES.map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
-      </Select>
+      {/* The wrapper fixes the select's width: cn() does not resolve the
+          select's own w-full against a passed width, so w-full would win and
+          squeeze the amount field. */}
+      <div className="w-24 shrink-0">
+        <Select name={currencyName} defaultValue={defaultCurrency}>
+          {CURRENCIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </Select>
+      </div>
     </div>
   );
 }
