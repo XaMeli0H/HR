@@ -19,7 +19,9 @@ import { assertRoomUser } from '@/features/settings/service';
 import { AppError } from '@/lib/action';
 import { today } from '@/lib/dates';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
+import type { Currency } from '@/lib/money';
 import type { Stage } from '@/lib/stages';
+import type { RejectionReason } from '@/db/enums';
 
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
 export type Candidate = typeof candidates.$inferSelect;
@@ -37,6 +39,7 @@ const OPTIONAL_FIELDS = [
   'profession',
   'languages',
   'notes',
+  'experience',
 ] as const;
 
 export type CandidateInput = {
@@ -44,6 +47,9 @@ export type CandidateInput = {
   lastName: string;
   country: string;
   responsibleUserId?: number | null;
+  desiredSalaryMinor?: number | null;
+  /** stored only together with an amount */
+  desiredSalaryCurrency?: Currency | null;
 } & { [K in (typeof OPTIONAL_FIELDS)[number]]?: string | null };
 
 /** Trims the text fields; empty optional fields become null. */
@@ -53,7 +59,18 @@ function toRow(input: CandidateInput) {
     lastName: input.lastName.trim(),
     country: input.country.trim().toUpperCase(),
     responsibleUserId: input.responsibleUserId ?? null,
-  } as Pick<Candidate, 'firstName' | 'lastName' | 'country' | 'responsibleUserId' | (typeof OPTIONAL_FIELDS)[number]>;
+    desiredSalaryMinor: input.desiredSalaryMinor ?? null,
+    desiredSalaryCurrency: input.desiredSalaryMinor == null ? null : (input.desiredSalaryCurrency ?? 'MDL'),
+  } as Pick<
+    Candidate,
+    | 'firstName'
+    | 'lastName'
+    | 'country'
+    | 'responsibleUserId'
+    | 'desiredSalaryMinor'
+    | 'desiredSalaryCurrency'
+    | (typeof OPTIONAL_FIELDS)[number]
+  >;
   for (const field of OPTIONAL_FIELDS) row[field] = input[field]?.trim() || null;
   return row;
 }
@@ -262,7 +279,13 @@ export async function changeStage(db: Db, change: StageChange, userId: number): 
  * working is refused: the placement must be ended first (otherwise commission
  * would keep accruing for a person who is gone). An agreed placement does not block it.
  */
-export async function setStatus(db: Db, id: number, status: CandidateStatus): Promise<Candidate> {
+/** `rejection` is stored on `rejected` and cleared otherwise; the action demands a reason, the service stays lenient (seed, tests). */
+export async function setStatus(
+  db: Db,
+  id: number,
+  status: CandidateStatus,
+  rejection: { reason?: RejectionReason | null; comment?: string | null } = {},
+): Promise<Candidate> {
   if (status !== 'active') {
     const [working] = await db
       .select({ id: placements.id })
@@ -273,7 +296,12 @@ export async function setStatus(db: Db, id: number, status: CandidateStatus): Pr
   }
   const [candidate] = await db
     .update(candidates)
-    .set({ status, updatedAt: Date.now() })
+    .set({
+      status,
+      rejectionReason: status === 'rejected' ? (rejection.reason ?? null) : null,
+      rejectionComment: status === 'rejected' ? rejection.comment?.trim() || null : null,
+      updatedAt: Date.now(),
+    })
     .where(and(eq(candidates.id, id), eq(candidates.roomId, db.roomId)))
     .returning();
   return candidate ?? notFound();

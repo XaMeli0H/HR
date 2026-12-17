@@ -261,7 +261,7 @@ async function seedCandidate(ctx: Ctx, plan: Plan): Promise<Candidate> {
   }
   const at = { ...created, stage: STAGES[Math.min(target, agreement)] } as Candidate;
   await advance(ctx, at, plan.stage);
-  if (plan.rejected) await setStatus(ctx.db, created.id, 'rejected');
+  if (plan.rejected) await setStatus(ctx.db, created.id, 'rejected', { reason: 'candidate_declined' });
   return created;
 }
 

@@ -2,7 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { authedAction } from '@/lib/action';
+import { isVacancyActive } from '@/db/enums';
+import { addVacancyCandidate } from '@/features/vacancies/pipeline';
+import { getVacancy } from '@/features/vacancies/service';
+import { AppError, authedAction } from '@/lib/action';
 import {
   changeStageSchema,
   createCandidateSchema,
@@ -10,21 +13,47 @@ import {
   setStatusSchema,
   updateCandidateSchema,
 } from './schema';
-import { changeStage, createCandidate, deleteCandidate, setStatus, updateCandidate } from './service';
+import {
+  changeStage,
+  createCandidate,
+  deleteCandidate,
+  setStatus,
+  updateCandidate,
+  type CandidateInput,
+} from './service';
 
 /** Candidates show up in the list and every card tab. */
 function revalidateCandidates() {
   revalidatePath('/candidates', 'layout');
 }
 
-export const createCandidateAction = authedAction(createCandidateSchema, async (input, user, db) => {
-  const { id } = await createCandidate(db, input, user.id);
+/** Form's `desiredSalary` (minor units) becomes the service's `desiredSalaryMinor`. */
+function withSalary<T extends { desiredSalary: number | null; desiredSalaryCurrency?: CandidateInput['desiredSalaryCurrency'] }>(
+  input: T,
+) {
+  const { desiredSalary, ...rest } = input;
+  return { ...rest, desiredSalaryMinor: desiredSalary };
+}
+
+/** Creates the candidate and, when a vacancy was chosen, adds them to its selection. */
+export const createCandidateAction = authedAction(createCandidateSchema, async ({ vacancyId, ...fields }, user, db) => {
+  if (vacancyId != null) {
+    // Checked before anything is created, so a bad choice leaves no half-made candidate.
+    const vacancy = await getVacancy(db, vacancyId);
+    if (!vacancy) throw new AppError('vacancies.errors.notFound', 'vacancyId');
+    if (!isVacancyActive(vacancy.status)) throw new AppError('candidates.errors.vacancyNotActive', 'vacancyId');
+  }
+  const { id } = await createCandidate(db, withSalary(fields), user.id);
+  if (vacancyId != null) {
+    await addVacancyCandidate(db, vacancyId, id, user.id);
+    revalidatePath(`/vacancies/${vacancyId}`);
+  }
   revalidateCandidates();
   return { id };
 });
 
 export const updateCandidateAction = authedAction(updateCandidateSchema, async ({ id, ...input }, _user, db) => {
-  await updateCandidate(db, id, input);
+  await updateCandidate(db, id, withSalary(input));
   revalidateCandidates();
   return { id };
 });
@@ -34,8 +63,11 @@ export const changeStageAction = authedAction(changeStageSchema, async (input, u
   revalidateCandidates();
 });
 
-export const setStatusAction = authedAction(setStatusSchema, async ({ id, status }, _user, db) => {
-  await setStatus(db, id, status);
+export const setStatusAction = authedAction(setStatusSchema, async ({ id, status, rejectionReason, rejectionComment }, _user, db) => {
+  if (status === 'rejected' && !rejectionReason) {
+    throw new AppError('candidates.errors.rejectionReasonRequired', 'rejectionReason');
+  }
+  await setStatus(db, id, status, { reason: rejectionReason, comment: rejectionComment });
   revalidateCandidates();
 });
 

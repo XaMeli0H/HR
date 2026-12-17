@@ -27,13 +27,22 @@
     "stage": "Stage",
     "status": "Status",
     "createdAt": "Added",
-    "daysOnStage": "On stage"
+    "daysOnStage": "On stage",
+    "desiredSalary": "Desired salary",
+    "experience": "Work experience",
+    "vacancy": "Vacancy",
+    "cvFile": "CV / resume",
+    "photoFile": "Photo",
+    "otherFiles": "Other documents",
+    "rejectionReason": "Rejection reason",
+    "rejectionComment": "Comment"
   },
   "sections": {
     "personal": "Personal details",
     "contacts": "Contacts",
     "passport": "Passport",
-    "work": "Work and notes"
+    "work": "Work and notes",
+    "files": "Documents"
   },
   "placeholders": {
     "messenger": "WhatsApp, Telegram, Viber…",
@@ -109,6 +118,24 @@
     "hasRecords": "This candidate cannot be deleted: expenses, reimbursements, documents or a placement are attached. Change the status instead.",
     "countryInvalid": "Choose a country from the list",
     "notActive": "The candidate is not active. Set the status back to “Active” first.",
-    "hasWorkingPlacement": "The person is still working in this placement: end the placement on the “Work” tab first"
+    "hasWorkingPlacement": "The person is still working in this placement: end the placement on the “Work” tab first",
+    "salaryInvalid": "Enter an amount, e.g. 1500 or 1500.50",
+    "rejectionReasonRequired": "State the rejection reason",
+    "vacancyNotActive": "The vacancy is not active"
+  },
+  "noVacancy": "No vacancy",
+  "uploadFailed": "The candidate was created, but some files could not be uploaded. You can add them on the documents tab.",
+  "openCreated": "Open the card",
+  "rejection": {
+    "title": "Reject candidate",
+    "choose": "Choose a reason"
+  },
+  "rejectionReasons": {
+    "employer_declined": "Employer declined",
+    "candidate_declined": "Candidate declined",
+    "failed_interview": "Failed the interview",
+    "no_documents": "No documents",
+    "no_contact": "Not responding",
+    "other": "Other"
   }
 }

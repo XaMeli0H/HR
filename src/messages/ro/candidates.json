@@ -27,13 +27,22 @@
     "stage": "Etapa",
     "status": "Statut",
     "createdAt": "Adăugat",
-    "daysOnStage": "Pe etapă"
+    "daysOnStage": "Pe etapă",
+    "desiredSalary": "Salariu dorit",
+    "experience": "Experiență de muncă",
+    "vacancy": "Vacanță",
+    "cvFile": "CV / rezumat",
+    "photoFile": "Fotografie",
+    "otherFiles": "Alte documente",
+    "rejectionReason": "Motivul refuzului",
+    "rejectionComment": "Comentariu"
   },
   "sections": {
     "personal": "Date personale",
     "contacts": "Contacte",
     "passport": "Pașaport",
-    "work": "Muncă și notițe"
+    "work": "Muncă și notițe",
+    "files": "Documente"
   },
   "placeholders": {
     "messenger": "WhatsApp, Telegram, Viber…",
@@ -109,6 +118,24 @@
     "hasRecords": "Candidatul nu poate fi șters: are cheltuieli, rambursări, documente sau angajare atașate. Schimbați statutul în loc de ștergere.",
     "countryInvalid": "Alegeți o țară din listă",
     "notActive": "Candidatul nu este în lucru. Mai întâi readuceți-i statutul „În lucru”.",
-    "hasWorkingPlacement": "Persoana încă lucrează la această angajare: încheiați mai întâi angajarea în fila „Lucru”"
+    "hasWorkingPlacement": "Persoana încă lucrează la această angajare: încheiați mai întâi angajarea în fila „Lucru”",
+    "salaryInvalid": "Introduceți o sumă, de ex. 1500 sau 1500,50",
+    "rejectionReasonRequired": "Indicați motivul refuzului",
+    "vacancyNotActive": "Vacanța nu este activă"
+  },
+  "noVacancy": "Fără vacanță",
+  "uploadFailed": "Candidatul a fost creat, dar unele fișiere nu au putut fi încărcate. Le puteți adăuga în fila de documente.",
+  "openCreated": "Deschide fișa",
+  "rejection": {
+    "title": "Refuz candidat",
+    "choose": "Alegeți motivul"
+  },
+  "rejectionReasons": {
+    "employer_declined": "Refuzul angajatorului",
+    "candidate_declined": "Candidatul a refuzat",
+    "failed_interview": "Nu a trecut interviul",
+    "no_documents": "Fără documente",
+    "no_contact": "Nu răspunde",
+    "other": "Altele"
   }
 }

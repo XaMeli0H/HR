@@ -7,6 +7,7 @@ import { loadCandidate } from '@/features/candidates/load';
 import { listRoomPeople } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { formatDate, formatDay } from '@/lib/dates';
+import { formatMoney } from '@/lib/money';
 
 export default async function CandidateOverviewPage({ params }: PageProps<'/candidates/[id]'>) {
   const db = await roomDb();
@@ -49,6 +50,11 @@ export default async function CandidateOverviewPage({ params }: PageProps<'/cand
       'work',
       [
         ['source', candidate.source],
+        [
+          'desiredSalary',
+          candidate.desiredSalaryMinor != null &&
+            formatMoney(candidate.desiredSalaryMinor, candidate.desiredSalaryCurrency ?? 'MDL', locale),
+        ],
         ['responsibleUserId', responsible ?? t('nobody')],
         ['createdAt', formatDay(candidate.createdAt)],
       ],
@@ -57,6 +63,16 @@ export default async function CandidateOverviewPage({ params }: PageProps<'/cand
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      {candidate.status === 'rejected' && (
+        <Card title={t('fields.rejectionReason')} className="lg:col-span-2">
+          <p className="text-sm font-medium">
+            {candidate.rejectionReason ? t(`rejectionReasons.${candidate.rejectionReason}`) : t('notSet')}
+          </p>
+          {candidate.rejectionComment && (
+            <p className="text-muted mt-1 text-sm whitespace-pre-wrap">{candidate.rejectionComment}</p>
+          )}
+        </Card>
+      )}
       {sections.map(([section, rows]) => (
         <Card key={section} title={t(`sections.${section}`)}>
           <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-2 text-sm">
@@ -69,6 +85,11 @@ export default async function CandidateOverviewPage({ params }: PageProps<'/cand
           </dl>
         </Card>
       ))}
+      {candidate.experience && (
+        <Card title={t('fields.experience')} className="lg:col-span-2">
+          <p className="text-sm whitespace-pre-wrap">{candidate.experience}</p>
+        </Card>
+      )}
       {candidate.notes && (
         <Card title={t('fields.notes')} className="lg:col-span-2">
           <p className="text-sm whitespace-pre-wrap">{candidate.notes}</p>

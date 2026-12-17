@@ -21,6 +21,7 @@
   },
   "types": {
     "passport": "Паспорт",
+    "cv": "CV / резюме",
     "visa": "Виза",
     "work_permit": "Разрешение на работу",
     "residence_permit": "Вид на жительство",

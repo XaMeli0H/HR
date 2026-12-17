@@ -1,9 +1,21 @@
 import { z } from 'zod';
-import { CANDIDATE_STATUS_FILTERS, CANDIDATE_STATUSES } from '@/db/schema';
+import { CANDIDATE_STATUS_FILTERS, CANDIDATE_STATUSES, REJECTION_REASONS } from '@/db/schema';
+import { CURRENCIES, parseMoney } from '@/lib/money';
 import { STAGES } from '@/lib/stages';
 
 const optionalText = (max: number) => z.string().trim().max(max).optional();
 const optionalDate = z.union([z.literal(''), z.iso.date()]).optional();
+
+/** Empty text stays null; otherwise the amount must parse. */
+const optionalMoney = z
+  .string()
+  .optional()
+  .transform((text, ctx) => {
+    if (!text?.trim()) return null;
+    const value = parseMoney(text);
+    if (value === null) ctx.addIssue({ code: 'custom', message: 'candidates.errors.salaryInvalid' });
+    return value;
+  });
 
 /** Fields of the create/edit form; empty strings mean "not set". */
 export const candidateFieldsSchema = z.object({
@@ -20,12 +32,21 @@ export const candidateFieldsSchema = z.object({
   profession: optionalText(200),
   languages: optionalText(200),
   notes: optionalText(5000),
+  experience: optionalText(5000),
+  desiredSalary: optionalMoney,
+  desiredSalaryCurrency: z.enum(CURRENCIES).optional(),
   responsibleUserId: z
     .union([z.literal('').transform(() => null), z.coerce.number().int().positive()])
     .optional(),
 });
 
-export const createCandidateSchema = candidateFieldsSchema;
+/** On create a vacancy may be chosen: the candidate is added to its selection. */
+export const createCandidateSchema = candidateFieldsSchema.extend({
+  vacancyId: z
+    .union([z.literal('').transform(() => null), z.coerce.number().int().positive()])
+    .optional()
+    .transform((v) => v ?? null),
+});
 export const updateCandidateSchema = candidateFieldsSchema.extend({ id: z.coerce.number().int().positive() });
 
 export const changeStageSchema = z.object({
@@ -37,6 +58,11 @@ export const changeStageSchema = z.object({
 export const setStatusSchema = z.object({
   id: z.coerce.number().int().positive(),
   status: z.enum(CANDIDATE_STATUSES),
+  /** required (by the service) when the status is `rejected`; ignored otherwise */
+  rejectionReason: z
+    .union([z.literal('').transform(() => undefined), z.enum(REJECTION_REASONS)])
+    .optional(),
+  rejectionComment: optionalText(1000),
 });
 
 export const idSchema = z.object({ id: z.coerce.number().int().positive() });

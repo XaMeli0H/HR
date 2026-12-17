@@ -11,6 +11,17 @@
 export const CANDIDATE_STATUSES = ['active', 'archived', 'rejected', 'withdrawn'] as const;
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
 
+/** Why a candidate was rejected; stored with the `rejected` status. */
+export const REJECTION_REASONS = [
+  'employer_declined',
+  'candidate_declined',
+  'failed_interview',
+  'no_documents',
+  'no_contact',
+  'other',
+] as const;
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
+
 /** Status choice of the candidates list: one status or `all`; the list defaults to `active`. */
 export const CANDIDATE_STATUS_FILTERS = [...CANDIDATE_STATUSES, 'all'] as const;
 export type CandidateStatusFilter = (typeof CANDIDATE_STATUS_FILTERS)[number];
@@ -74,6 +85,7 @@ export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 
 export const DOCUMENT_TYPES = [
   'passport',
+  'cv',
   'visa',
   'work_permit',
   'residence_permit',

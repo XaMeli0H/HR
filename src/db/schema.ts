@@ -16,6 +16,7 @@ import {
   HOUSING_OWNERSHIPS,
   HOUSING_UNIT_KINDS,
   PLACEMENT_STATUSES,
+  REJECTION_REASONS,
   REIMBURSABLE_BY,
   REIMBURSEMENT_PAYERS,
   VACANCY_STATUSES,
@@ -134,8 +135,15 @@ export const candidates = sqliteTable(
     /** optional; used only to warn when a room's kind does not fit */
     gender: text('gender', { enum: GENDERS }),
     notes: text('notes'),
+    desiredSalaryMinor: integer('desiredSalaryMinor'),
+    /** set only together with `desiredSalaryMinor` */
+    desiredSalaryCurrency: text('desiredSalaryCurrency', { enum: CURRENCIES }),
+    experience: text('experience'),
     stage: text('stage', { enum: STAGES }).notNull().default('search'),
     status: text('status', { enum: CANDIDATE_STATUSES }).notNull().default('active'),
+    /** set only while the status is `rejected` */
+    rejectionReason: text('rejectionReason', { enum: REJECTION_REASONS }),
+    rejectionComment: text('rejectionComment'),
     responsibleUserId: integer('responsibleUserId').references(() => users.id, {
       onDelete: 'set null',
     }),

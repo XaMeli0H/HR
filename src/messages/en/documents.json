@@ -21,6 +21,7 @@
   },
   "types": {
     "passport": "Passport",
+    "cv": "CV / resume",
     "visa": "Visa",
     "work_permit": "Work permit",
     "residence_permit": "Residence permit",
