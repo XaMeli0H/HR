@@ -69,6 +69,12 @@
     "userNotFound": "Angajatul nu a fost găsit",
     "deactivateSelf": "Nu vă puteți dezactiva pe dumneavoastră",
     "lastActiveUser": "Nu puteți dezactiva ultimul angajat activ",
-    "alreadyDeactivated": "Angajatul este deja dezactivat"
+    "alreadyDeactivated": "Angajatul este deja dezactivat",
+    "staleDaysInvalid": "Introduceți un număr întreg de zile între 1 și 365"
+  },
+  "candidates": {
+    "title": "Candidați",
+    "staleDays": "Pragul „mult timp pe etapă”, zile",
+    "staleDaysHint": "Un candidat activ care stă mai mult de acest număr de zile pe aceeași etapă este evidențiat în listă."
   }
 }

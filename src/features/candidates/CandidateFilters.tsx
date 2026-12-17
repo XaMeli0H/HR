@@ -7,21 +7,31 @@ import { STAGES } from '@/lib/stages';
 import { CountrySelect } from './CountrySelect';
 import type { CandidatePageFilter } from './service';
 
+/** The list's URL parameters as the filter form shows them. */
+export type CandidateFilterParams = Omit<CandidatePageFilter, 'page' | 'stuckDays'> & { stuck?: '1' };
+export type PickOption = { id: number; name: string };
+
 /** Search and filters as a plain GET form: the state lives in the URL. */
 export function CandidateFilters({
   filter,
   hidden = 0,
   showAllHref,
+  people = [],
+  vacancies = [],
+  employers = [],
 }: {
-  filter: CandidatePageFilter;
+  filter: CandidateFilterParams;
+  people?: PickOption[];
+  vacancies?: PickOption[];
+  employers?: PickOption[];
   /** How many people the status choice hides; shown as a link to `showAllHref` (status "all"). */
   hidden?: number;
   showAllHref?: string;
 }) {
   const t = useTranslations();
-  const { status = 'active', ...rest } = filter;
-  const active = status !== 'active' || Object.values(rest).some(Boolean);
-  // Set controls behind the phone's "Filters" button (everything but the search field).
+  const { status = 'active', sort, ...rest } = filter;
+  const active = status !== 'active' || Boolean(sort) || Object.values(rest).some(Boolean);
+  // Set controls behind the phone's "Filters" button (everything but the search field; the sort has no control here).
   const selectsSet = (status !== 'active' ? 1 : 0) + Object.entries(rest).filter(([k, v]) => k !== 'q' && v).length;
   return (
     <form method="get" action="/candidates" className="mb-4 flex flex-wrap items-center gap-2">
@@ -61,6 +71,49 @@ export function CandidateFilters({
           emptyLabel={t('candidates.filters.anyCountry')}
           className="sm:w-48"
         />
+        <Select
+          name="responsible"
+          defaultValue={filter.responsible ?? ''}
+          aria-label={t('candidates.fields.responsibleUserId')}
+          className="sm:w-auto sm:min-w-44"
+        >
+          <option value="">{t('candidates.filters.anyResponsible')}</option>
+          <option value="none">{t('candidates.filters.noResponsible')}</option>
+          {people.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </Select>
+        <Select name="vacancy" defaultValue={filter.vacancy ?? ''} aria-label={t('candidates.filters.vacancy')} className="sm:w-56">
+          <option value="">{t('candidates.filters.anyVacancy')}</option>
+          {vacancies.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.name}
+            </option>
+          ))}
+        </Select>
+        <Select name="employer" defaultValue={filter.employer ?? ''} aria-label={t('candidates.filters.employer')} className="sm:w-48">
+          <option value="">{t('candidates.filters.anyEmployer')}</option>
+          {employers.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
+        </Select>
+        <label className="flex items-center gap-1.5 text-sm">
+          {t('candidates.filters.addedFrom')}
+          <Input type="date" name="addedFrom" defaultValue={filter.addedFrom ?? ''} className="sm:w-40" />
+        </label>
+        <label className="flex items-center gap-1.5 text-sm">
+          {t('candidates.filters.addedTo')}
+          <Input type="date" name="addedTo" defaultValue={filter.addedTo ?? ''} className="sm:w-40" />
+        </label>
+        <label className="flex items-center gap-1.5 text-sm">
+          <input type="checkbox" name="stuck" value="1" defaultChecked={filter.stuck === '1'} className="accent-accent size-4" />
+          {t('candidates.filters.stuck')}
+        </label>
+        {sort && <input type="hidden" name="sort" value={sort} />}
         <Button type="submit" variant="secondary">
           <Search className="size-4" aria-hidden />
           {t('candidates.filters.apply')}

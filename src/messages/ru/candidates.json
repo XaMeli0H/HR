@@ -72,7 +72,16 @@
     "apply": "Найти",
     "reset": "Сбросить",
     "hiddenInactive": "Скрыто неактивных: {count, number}",
-    "hiddenOther": "Скрыто другими статусами: {count, number}"
+    "hiddenOther": "Скрыто другими статусами: {count, number}",
+    "anyResponsible": "Все ответственные",
+    "noResponsible": "Без ответственного",
+    "vacancy": "Вакансия",
+    "anyVacancy": "Все вакансии",
+    "employer": "Работодатель",
+    "anyEmployer": "Все работодатели",
+    "addedFrom": "Добавлен с",
+    "addedTo": "по",
+    "stuck": "Только застрявшие"
   },
   "tabs": {
     "overview": "Обзор",
@@ -137,5 +146,6 @@
     "no_documents": "Нет документов",
     "no_contact": "Не выходит на связь",
     "other": "Другое"
-  }
+  },
+  "stale": "долго на этапе"
 }

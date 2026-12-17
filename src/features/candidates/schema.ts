@@ -77,6 +77,16 @@ export const candidateFilterSchema = z.object({
   /** Absent = `active` (the page default); `all` includes the inactive ones. */
   status: optionalParam(z.enum(CANDIDATE_STATUS_FILTERS)),
   country: optionalParam(z.string().regex(/^[A-Za-z]{2}$/)),
+  /** a user id, or `none` for candidates without a responsible person */
+  responsible: optionalParam(z.union([z.literal('none'), z.coerce.number().int().positive()])),
+  vacancy: optionalParam(z.coerce.number().int().positive()),
+  employer: optionalParam(z.coerce.number().int().positive()),
+  addedFrom: optionalParam(z.iso.date()),
+  addedTo: optionalParam(z.iso.date()),
+  /** absent = newest added first */
+  sort: optionalParam(z.enum(['days', 'days_asc'])),
+  /** `1` = only active candidates who stay on their stage longer than the room's `staleDays` */
+  stuck: optionalParam(z.literal('1')),
   /** 1-based page of the list; clamped by the service. */
   page: optionalParam(z.coerce.number().int().positive()),
 });

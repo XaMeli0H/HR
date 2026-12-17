@@ -1,13 +1,18 @@
 import { Plus, Users } from 'lucide-react';
 import Link from 'next/link';
 import { getLocale, getNow, getTranslations } from 'next-intl/server';
-import { buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination, Table, Td, Th } from '@/components/ui';
+import { Badge, buttonClass, Card, EmptyState, pageHref, PageHeader, Pagination, Table, Td, Th } from '@/components/ui';
 import { roomDb } from '@/lib/room';
 import { CandidateFilters } from '@/features/candidates/CandidateFilters';
 import { RememberListQuery } from '@/features/candidates/ListReturn';
 import { countryName } from '@/features/candidates/countries';
 import { candidateFilterSchema } from '@/features/candidates/schema';
 import { listCandidatesPage } from '@/features/candidates/service';
+import { lastContacts } from '@/features/contacts/service';
+import { listEmployerOptions } from '@/features/employers/service';
+import { getStaleDays, listRoomPeople } from '@/features/settings/service';
+import { listVacancies } from '@/features/vacancies/service';
+import { formatDate, today } from '@/lib/dates';
 import { StageStrip } from '@/features/candidates/StageStrip';
 import { StatusBadge } from '@/features/candidates/StatusBadge';
 import { daysOnStage, daysOnStageText } from '@/features/candidates/tracker';
@@ -22,11 +27,22 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
   const db = await roomDb();
   await requireUser();
   const { page, ...filter } = candidateFilterSchema.parse(await searchParams);
-  const [t, locale, list] = await Promise.all([
+  const { stuck, ...serviceFilter } = filter;
+  const staleDays = await getStaleDays(db);
+  const [t, locale, list, contacts, people, vacancyList, employerList] = await Promise.all([
     getTranslations(),
     getLocale(),
-    listCandidatesPage(db, { ...filter, page }),
+    listCandidatesPage(db, { ...serviceFilter, stuckDays: stuck ? staleDays : undefined, page }),
+    lastContacts(db),
+    listRoomPeople(db),
+    listVacancies(db),
+    listEmployerOptions(db, undefined, true),
   ]);
+  const todayDate = today();
+  // The «days on stage» header toggles: default order → longest first → shortest first → default.
+  const nextSort = filter.sort === undefined ? 'days' : filter.sort === 'days' ? 'days_asc' : undefined;
+  const sortHref = pageHref('/candidates', { ...filter, sort: nextSort }, 1);
+  const sortMark = filter.sort === 'days' ? ' ↓' : filter.sort === 'days_asc' ? ' ↑' : '';
   const candidates = list.rows;
   const filtered = list.hidden > 0 || Object.values(filter).some(Boolean);
   const now = (await getNow()).getTime();
@@ -45,7 +61,12 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
       />
       {/* The card's back link returns to these filters and this page. */}
       <RememberListQuery query={pageHref('', filter, list.page)} />
-      <CandidateFilters filter={filter} hidden={list.hidden} showAllHref={pageHref('/candidates', { ...filter, status: 'all' }, 1)} />
+      <CandidateFilters
+        filter={filter}
+        people={people.map((u) => ({ id: u.id, name: u.name }))}
+        vacancies={vacancyList.map((v) => ({ id: v.id, name: `${v.title} — ${v.employerName}` }))}
+        employers={employerList.map((e) => ({ id: e.id, name: e.name }))}
+        hidden={list.hidden} showAllHref={pageHref('/candidates', { ...filter, status: 'all' }, 1)} />
       <Card>
         {candidates.length === 0 ? (
           <EmptyState
@@ -59,13 +80,23 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                 <Th>{t('candidates.fields.name')}</Th>
                 <Th>{t('candidates.fields.country')}</Th>
                 <Th>{t('candidates.fields.stage')}</Th>
-                <Th>{t('candidates.fields.daysOnStage')}</Th>
+                <Th aria-sort={filter.sort === 'days' ? 'descending' : filter.sort === 'days_asc' ? 'ascending' : undefined}>
+                  <Link href={sortHref} className="hover:text-fg">
+                    {t('candidates.fields.daysOnStage')}
+                    {sortMark}
+                  </Link>
+                </Th>
                 <Th>{t('candidates.fields.status')}</Th>
                 <Th>{t('candidates.fields.passportNumber')}</Th>
+                <Th>{t('contacts.fields.nextContactOn')}</Th>
               </tr>
             </thead>
             <tbody>
-              {candidates.map((c) => (
+              {candidates.map((c) => {
+                const days = daysOnStage(c.stageSince, now);
+                const stale = c.status === 'active' && days > staleDays;
+                const next = contacts.get(c.id)?.nextContactOn;
+                return (
                 <tr key={c.id} className="hover:bg-surface-hover">
                   <Td className="font-medium">
                     <Link href={`/candidates/${c.id}`} className="hover:text-accent">
@@ -76,13 +107,25 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                   <Td label={t('candidates.fields.stage')}>
                     <StageStrip stage={c.stage} />
                   </Td>
-                  <Td label={t('candidates.fields.daysOnStage')} className="text-muted">{c.status === 'active' ? daysOnStageText(t, daysOnStage(c.stageSince, now)) : t('candidates.notSet')}</Td>
+                  <Td label={t('candidates.fields.daysOnStage')} className={stale ? 'text-warning font-medium' : 'text-muted'}>
+                    {c.status === 'active' ? daysOnStageText(t, days) : t('candidates.notSet')}
+                    {stale && (
+                      <>
+                        {' '}
+                        <Badge tone="warning">{t('candidates.stale')}</Badge>
+                      </>
+                    )}
+                  </Td>
                   <Td label={t('candidates.fields.status')}>
                     <StatusBadge status={c.status} stage={c.stage} />
                   </Td>
                   <Td label={t('candidates.fields.passportNumber')} className="text-muted">{c.passportNumber ?? t('candidates.notSet')}</Td>
+                  <Td label={t('contacts.fields.nextContactOn')} className={next && next < todayDate ? 'text-danger' : 'text-muted'}>
+                    {next ? formatDate(next) : t('candidates.notSet')}
+                  </Td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </Table>
         )}

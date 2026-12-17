@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, max, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
 import {
   candidates,
@@ -12,13 +12,15 @@ import {
   stageHistory,
   candidateContacts,
   users,
+  vacancies,
   type CANDIDATE_STATUSES,
   type CandidateStatusFilter,
 } from '@/db/schema';
 import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { assertRoomUser } from '@/features/settings/service';
 import { AppError } from '@/lib/action';
-import { today } from '@/lib/dates';
+import { dayOf, today } from '@/lib/dates';
+import { daysOnStage } from './tracker';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
 import type { Currency } from '@/lib/money';
 import type { Stage } from '@/lib/stages';
@@ -120,12 +122,35 @@ export async function getCandidate(db: Db, id: number): Promise<Candidate | null
   return candidate ?? null;
 }
 
-export type CandidateFilter = { q?: string; stage?: Stage; status?: CandidateStatus; country?: string };
+export type CandidateSort = 'days' | 'days_asc';
 
+export type CandidateFilter = {
+  q?: string;
+  stage?: Stage;
+  status?: CandidateStatus;
+  country?: string;
+  /** a user id, or `none` for candidates without a responsible person */
+  responsible?: number | 'none';
+  /** candidates proposed for this vacancy (any stage) */
+  vacancy?: number;
+  /** candidates proposed for a vacancy of this employer, or placed with it */
+  employer?: number;
+  /** `YYYY-MM-DD`, inclusive, by the day the candidate was added (app time zone) */
+  addedFrom?: string;
+  addedTo?: string;
+  /** absent = newest added first; `days` = longest on the current stage first */
+  sort?: CandidateSort;
+  /** only active candidates who have been on their stage for more than this many days */
+  stuckDays?: number;
+};
+
+/** Name and passport (case-insensitive); a query with 3+ digits also matches inside the phone number. */
 function matches(candidate: Candidate, q: string): boolean {
-  const { firstName, lastName, passportNumber } = candidate;
+  const { firstName, lastName, passportNumber, phone } = candidate;
   const text = [`${firstName} ${lastName}`, `${lastName} ${firstName}`, passportNumber ?? ''].join('\n');
-  return text.toLocaleLowerCase().includes(q);
+  if (text.toLocaleLowerCase().includes(q)) return true;
+  const digits = q.replace(/\D/g, '');
+  return digits.length >= 3 && (phone ?? '').replace(/\D/g, '').includes(digits);
 }
 
 /**
@@ -154,6 +179,45 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
   if (filter.status) conditions.push(eq(candidates.status, filter.status));
   if (filter.country) conditions.push(eq(candidates.country, filter.country.toUpperCase()));
 
+  if (filter.responsible === 'none') conditions.push(isNull(candidates.responsibleUserId));
+  else if (filter.responsible) conditions.push(eq(candidates.responsibleUserId, filter.responsible));
+  const roomId = db.roomId;
+  if (filter.vacancy) {
+    conditions.push(
+      inArray(
+        candidates.id,
+        db
+          .select({ id: vacancyCandidates.candidateId })
+          .from(vacancyCandidates)
+          .where(and(eq(vacancyCandidates.roomId, roomId), eq(vacancyCandidates.vacancyId, filter.vacancy))),
+      ),
+    );
+  }
+  if (filter.employer) {
+    const employerVacancies = db
+      .select({ id: vacancies.id })
+      .from(vacancies)
+      .where(and(eq(vacancies.roomId, roomId), eq(vacancies.employerId, filter.employer)));
+    conditions.push(
+      or(
+        inArray(
+          candidates.id,
+          db
+            .select({ id: vacancyCandidates.candidateId })
+            .from(vacancyCandidates)
+            .where(and(eq(vacancyCandidates.roomId, roomId), inArray(vacancyCandidates.vacancyId, employerVacancies))),
+        ),
+        inArray(
+          candidates.id,
+          db
+            .select({ id: placements.candidateId })
+            .from(placements)
+            .where(and(eq(placements.roomId, roomId), inArray(placements.vacancyId, employerVacancies))),
+        ),
+      )!,
+    );
+  }
+
   const lastChange = lastStageChange(db);
 
   const rows = await db
@@ -167,9 +231,22 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
     .orderBy(desc(candidates.createdAt), desc(candidates.id));
 
   const q = filter.q?.trim().toLocaleLowerCase();
-  return rows
+  const { addedFrom, addedTo, stuckDays, sort } = filter;
+  const now = Date.now();
+  const list = rows
     .filter((row) => !q || matches(row.candidate, q))
-    .map((row) => ({ ...row.candidate, stageSince: Number(row.stageSince) }));
+    // Day bounds are compared as app-time-zone dates, so DST days need no special care.
+    .filter((row) => {
+      if (!addedFrom && !addedTo) return true;
+      const day = dayOf(row.candidate.createdAt);
+      return (!addedFrom || day >= addedFrom) && (!addedTo || day <= addedTo);
+    })
+    .map((row) => ({ ...row.candidate, stageSince: Number(row.stageSince) }))
+    .filter((c) => stuckDays === undefined || (c.status === 'active' && daysOnStage(c.stageSince, now) > stuckDays));
+  // Array.sort is stable: equal days keep the newest-added-first order.
+  if (sort === 'days') list.sort((a, b) => a.stageSince - b.stageSince);
+  else if (sort === 'days_asc') list.sort((a, b) => b.stageSince - a.stageSince);
+  return list;
 }
 
 export type CandidatePageFilter = Omit<CandidateFilter, 'status'> & {

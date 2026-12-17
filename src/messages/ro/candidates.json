@@ -72,7 +72,16 @@
     "apply": "Caută",
     "reset": "Resetează",
     "hiddenInactive": "Inactivi ascunși: {count, number}",
-    "hiddenOther": "Ascunși de alte statuturi: {count, number}"
+    "hiddenOther": "Ascunși de alte statuturi: {count, number}",
+    "anyResponsible": "Toți responsabilii",
+    "noResponsible": "Fără responsabil",
+    "vacancy": "Vacanță",
+    "anyVacancy": "Toate vacanțele",
+    "employer": "Angajator",
+    "anyEmployer": "Toți angajatorii",
+    "addedFrom": "Adăugat din",
+    "addedTo": "până",
+    "stuck": "Doar cei blocați"
   },
   "tabs": {
     "overview": "Prezentare",
@@ -137,5 +146,6 @@
     "no_documents": "Fără documente",
     "no_contact": "Nu răspunde",
     "other": "Altele"
-  }
+  },
+  "stale": "mult timp pe etapă"
 }

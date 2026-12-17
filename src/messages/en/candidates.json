@@ -72,7 +72,16 @@
     "apply": "Search",
     "reset": "Reset",
     "hiddenInactive": "Inactive hidden: {count, number}",
-    "hiddenOther": "Hidden by other statuses: {count, number}"
+    "hiddenOther": "Hidden by other statuses: {count, number}",
+    "anyResponsible": "All responsible",
+    "noResponsible": "No responsible person",
+    "vacancy": "Vacancy",
+    "anyVacancy": "All vacancies",
+    "employer": "Employer",
+    "anyEmployer": "All employers",
+    "addedFrom": "Added from",
+    "addedTo": "to",
+    "stuck": "Stuck only"
   },
   "tabs": {
     "overview": "Overview",
@@ -137,5 +146,6 @@
     "no_documents": "No documents",
     "no_contact": "Not responding",
     "other": "Other"
-  }
+  },
+  "stale": "long on stage"
 }

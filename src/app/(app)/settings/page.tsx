@@ -5,9 +5,10 @@ import { AddUserButton } from '@/features/settings/AddUserButton';
 import { BackupCard } from '@/features/settings/BackupCard';
 import { getBackupOverview } from '@/features/settings/backup-status';
 import { BaseCurrencyForm } from '@/features/settings/BaseCurrencyForm';
+import { StaleDaysForm } from '@/features/settings/StaleDaysForm';
 import { RateForm } from '@/features/settings/RateForm';
 import { UserRowActions } from '@/features/settings/UserRowActions';
-import { getBaseCurrency, getRates, listUsers } from '@/features/settings/service';
+import { getBaseCurrency, getRates, getStaleDays, listUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { formatDay } from '@/lib/dates';
 import { CURRENCIES } from '@/lib/money';
@@ -20,11 +21,12 @@ export async function generateMetadata() {
 export default async function SettingsPage() {
   const db = await roomDb();
   const me = await requireUser();
-  const [t, users, base, rates, backup] = await Promise.all([
+  const [t, users, base, rates, staleDays, backup] = await Promise.all([
     getTranslations('settings'),
     listUsers(db),
     getBaseCurrency(db),
     getRates(db),
+    getStaleDays(db),
     // A copy holds every room: only a host sees its state.
     me.isHost ? getBackupOverview(process.env) : null,
   ]);
@@ -80,6 +82,9 @@ export default async function SettingsPage() {
               ))}
             </div>
           </div>
+        </Card>
+        <Card title={t('candidates.title')}>
+          <StaleDaysForm key={staleDays} days={staleDays} />
         </Card>
         {backup && <BackupCard overview={backup} />}
       </div>

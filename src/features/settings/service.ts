@@ -19,6 +19,30 @@ export async function getBaseCurrency(db: Db): Promise<Currency> {
   return value && CURRENCIES.includes(value) ? value : DEFAULT_BASE_CURRENCY;
 }
 
+const STALE_DAYS_KEY = 'staleDays';
+export const DEFAULT_STALE_DAYS = 14;
+export const MAX_STALE_DAYS = 365;
+
+/** After how many days on one stage an active candidate counts as stuck (default 14). */
+export async function getStaleDays(db: Db): Promise<number> {
+  const [row] = await db
+    .select()
+    .from(roomSettings)
+    .where(and(eq(roomSettings.roomId, db.roomId), eq(roomSettings.key, STALE_DAYS_KEY)));
+  const n = Number(row?.value);
+  return Number.isInteger(n) && n >= 1 && n <= MAX_STALE_DAYS ? n : DEFAULT_STALE_DAYS;
+}
+
+export async function setStaleDays(db: Db, days: number): Promise<void> {
+  if (!Number.isInteger(days) || days < 1 || days > MAX_STALE_DAYS) {
+    throw new AppError('settings.errors.staleDaysInvalid', 'days');
+  }
+  await db
+    .insert(roomSettings)
+    .values({ roomId: db.roomId, key: STALE_DAYS_KEY, value: String(days) })
+    .onConflictDoUpdate({ target: [roomSettings.roomId, roomSettings.key], set: { value: String(days) } });
+}
+
 /**
  * Rates to the base currency × 1 000 000. The base currency is always
  * 1 000 000; a rate that was never entered is 0 (not set).

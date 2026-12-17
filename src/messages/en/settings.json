@@ -69,6 +69,12 @@
     "userNotFound": "Employee not found",
     "deactivateSelf": "You cannot deactivate yourself",
     "lastActiveUser": "The last active employee cannot be deactivated",
-    "alreadyDeactivated": "This employee is already deactivated"
+    "alreadyDeactivated": "This employee is already deactivated",
+    "staleDaysInvalid": "Enter a whole number of days from 1 to 365"
+  },
+  "candidates": {
+    "title": "Candidates",
+    "staleDays": "\"Long on stage\" threshold, days",
+    "staleDaysHint": "An active candidate who stays on one stage longer than this is highlighted in the list."
   }
 }

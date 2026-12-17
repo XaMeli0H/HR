@@ -15,6 +15,8 @@ export const userIdSchema = z.object({ id });
 
 export const baseCurrencySchema = z.object({ currency: z.enum(CURRENCIES) });
 
+export const staleDaysSchema = z.object({ days: z.coerce.number().int().min(1).max(365) });
+
 export const rateSchema = z.object({
   currency: z.enum(CURRENCIES),
   rate: z
