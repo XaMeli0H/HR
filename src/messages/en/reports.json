@@ -2,6 +2,7 @@
   "title": "Reports",
   "tabs": {
     "funnel": "Stages",
+    "candidates": "Candidates",
     "expenses": "Expenses",
     "commission": "Commission",
     "payback": "Payback",
@@ -44,7 +45,13 @@
     "balance": "Balance",
     "employer": "Employer",
     "openVacancies": "Open vacancies",
-    "workingPlacements": "Working"
+    "workingPlacements": "Working",
+    "total": "Total",
+    "approved": "Approved by employer",
+    "hired": "Hired",
+    "rejected": "Rejected",
+    "recruiter": "Responsible",
+    "reason": "Reason"
   },
   "inactive": {
     "label": "Include inactive",
@@ -60,5 +67,17 @@
         "off": "Showing employers not in the archive only. The total covers these rows."
       }
     }
+  },
+  "candidates": {
+    "byRecruiter": "By responsible person",
+    "noRecruiter": "No responsible person",
+    "byStage": "Active now, by stage",
+    "rejections": "Rejections by reason",
+    "noRejections": "No rejections",
+    "noReason": "No reason given",
+    "avgDaysToWork": "Average time to start work",
+    "avgDaysToWorkHint": "From adding the candidate to moving to the “Started work” stage, in days",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "reachedWork": "{count, plural, one {over # candidate} other {over # candidates}}"
   }
 }

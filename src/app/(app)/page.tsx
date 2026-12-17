@@ -3,10 +3,12 @@ import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { Card, PageHeader } from '@/components/ui';
 import { roomDb } from '@/lib/room';
 import { AttentionBlock } from '@/features/dashboard/AttentionBlock';
+import { FollowUpBlock } from '@/features/dashboard/FollowUpBlock';
+import { followUpList } from '@/features/dashboard/followUps';
 import { attentionList, commissionForPeriod, expensesForMonth, stageCounts } from '@/features/dashboard/service';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
 import { listReminders } from '@/features/deadlines/reminders';
-import { getBaseCurrency } from '@/features/settings/service';
+import { getBaseCurrency, getStaleDays } from '@/features/settings/service';
 import { listStaleVacancies, STALE_VACANCY_DAYS } from '@/features/vacancies/pipeline';
 import { StaleVacancies } from '@/features/vacancies/StaleVacancies';
 import { requireUser } from '@/lib/auth';
@@ -41,6 +43,8 @@ export default async function DashboardPage() {
     commissionForPeriod(db, month),
     listStaleVacancies(db, todayDate),
   ]);
+  const staleDays = await getStaleDays(db);
+  const followUps = await followUpList(db, { now, today: todayDate, staleDays });
   const attention = await attentionList(db, { now, today: todayDate, limit: ATTENTION_LIMIT, reminders: allReminders });
   const reminders = allReminders.filter((r) => r.daysLeft <= HORIZON_DAYS);
   const [y, m] = month.split('-').map(Number);
@@ -58,6 +62,8 @@ export default async function DashboardPage() {
       <PageHeader title={t('title')} />
 
       <AttentionBlock counts={counts} rows={attention} />
+
+      <FollowUpBlock rows={followUps} staleDays={staleDays} limit={ATTENTION_LIMIT} />
 
       <StaleVacancies rows={staleVacancies} days={STALE_VACANCY_DAYS} limit={ATTENTION_LIMIT} />
 

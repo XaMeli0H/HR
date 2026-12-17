@@ -1,5 +1,6 @@
 import type { Db } from '@/db';
 import { CANDIDATE_STATUSES } from '@/db/enums';
+import { candidatesReport } from './candidatesReport';
 import { toCsv, type CsvCell } from './csv';
 import type { ReportId, ReportOptions } from './filter';
 import {
@@ -33,6 +34,35 @@ export async function reportCsv(db: Db, report: ReportId, range: ReportOptions, 
           [total, totals.active, null],
           [t('reports.funnel.statusTotals'), null, null],
           ...CANDIDATE_STATUSES.map((status): CsvCell[] => [t(`candidates.statuses.${status}`), byStatus[status], null]),
+        ],
+      );
+    }
+    case 'candidates': {
+      const r = await candidatesReport(db, range);
+      const counts = (x: { total: number; active: number; approved: number; hired: number; rejected: number }): CsvCell[] => [
+        x.total,
+        x.active,
+        x.approved,
+        x.hired,
+        x.rejected,
+      ];
+      const section = (key: string) => t(`reports.candidates.${key}`);
+      return toCsv(
+        [col('section'), col('name'), col('total'), col('active'), col('approved'), col('hired'), col('rejected')],
+        [
+          ...r.byRecruiter.map((row): CsvCell[] => [section('byRecruiter'), row.name ?? section('noRecruiter'), ...counts(row)]),
+          [total, null, ...counts(r.totals)],
+          ...r.byStage.map((s): CsvCell[] => [section('byStage'), t(`stages.${s.stage}`), null, s.active, null, null, null]),
+          ...r.rejections.map((x): CsvCell[] => [
+            section('rejections'),
+            x.reason ? t(`candidates.rejectionReasons.${x.reason}`) : section('noReason'),
+            null,
+            null,
+            null,
+            null,
+            x.count,
+          ]),
+          [section('avgDaysToWork'), r.avgDaysToWork, r.reachedWork, null, null, null, null],
         ],
       );
     }

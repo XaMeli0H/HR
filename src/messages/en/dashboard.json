@@ -23,5 +23,12 @@
     "title": "Upcoming deadlines",
     "all": "All deadlines",
     "empty": "No upcoming deadlines"
+  },
+  "followUp": {
+    "title": "Time to contact candidates: {count}",
+    "hint": "The planned contact date has come, or there has been no stage change and no contact for more than {days} days.",
+    "due": "contact planned for {date}",
+    "quiet": "{days, plural, one {quiet for # day} other {quiet for # days}}",
+    "more": "{count} more — stuck candidates in the list"
   }
 }

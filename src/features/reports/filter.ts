@@ -1,8 +1,8 @@
-export const REPORT_IDS = ['funnel', 'expenses', 'commission', 'payback', 'employers'] as const;
+export const REPORT_IDS = ['funnel', 'candidates', 'expenses', 'commission', 'payback', 'employers'] as const;
 export type ReportId = (typeof REPORT_IDS)[number];
 
 /** Reports that can be narrowed to a period. */
-export const PERIOD_REPORTS: readonly ReportId[] = ['expenses', 'commission'];
+export const PERIOD_REPORTS: readonly ReportId[] = ['candidates', 'expenses', 'commission'];
 
 /** Per-person / per-employer reports with an "include inactive" switch (default off). */
 export const ACTIVE_SWITCH_REPORTS: readonly ReportId[] = ['payback', 'employers'];

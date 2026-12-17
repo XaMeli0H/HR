@@ -4,6 +4,7 @@ import { Card, EmptyState, Table, Td, Th } from '@/components/ui';
 import { formatPeriod } from '@/lib/dates';
 import type { Currency } from '@/lib/money';
 import { formatMoney } from '@/lib/money';
+import type { CandidatesCounts, CandidatesReport } from './candidatesReport';
 import type {
   CommissionReport,
   EmployersReport,
@@ -236,5 +237,119 @@ export function EmployersTable({ report, baseCurrency, pager }: { report: Employ
       </Table>
       {pager}
     </Card>
+  );
+}
+
+export function CandidatesTables({ report }: { report: CandidatesReport }) {
+  const t = useTranslations();
+  const r = report;
+  const counts = (x: CandidatesCounts) => (
+    <>
+      <Td className={num}>{x.total}</Td>
+      <Td className={num}>{x.active}</Td>
+      <Td className={num}>{x.approved}</Td>
+      <Td className={num}>{x.hired}</Td>
+      <Td className={num}>{x.rejected}</Td>
+    </>
+  );
+  if (r.totals.total === 0) {
+    return (
+      <Card>
+        <EmptyState title={t('reports.emptyPeriod')} />
+      </Card>
+    );
+  }
+  return (
+    <div className="grid gap-4">
+      <Card>
+        <dl className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {(['total', 'active', 'approved', 'hired', 'rejected'] as const).map((key) => (
+            <div key={key}>
+              <dt className="text-muted text-xs">{t(`reports.columns.${key}`)}</dt>
+              <dd className="text-xl font-semibold tabular-nums">{r.totals[key]}</dd>
+            </div>
+          ))}
+          <div>
+            <dt className="text-muted text-xs" title={t('reports.candidates.avgDaysToWorkHint')}>
+              {t('reports.candidates.avgDaysToWork')}
+            </dt>
+            <dd className="text-xl font-semibold tabular-nums">
+              {r.avgDaysToWork === null ? '—' : t('reports.candidates.days', { count: r.avgDaysToWork })}
+            </dd>
+            {r.avgDaysToWork !== null && (
+              <dd className="text-muted text-xs">{t('reports.candidates.reachedWork', { count: r.reachedWork })}</dd>
+            )}
+          </div>
+        </dl>
+      </Card>
+      <Card title={t('reports.candidates.byRecruiter')}>
+        <Table stack={false}>
+          <thead>
+            <tr>
+              <Th>{t('reports.columns.recruiter')}</Th>
+              <Th className="text-right">{t('reports.columns.total')}</Th>
+              <Th className="text-right">{t('reports.columns.active')}</Th>
+              <Th className="text-right">{t('reports.columns.approved')}</Th>
+              <Th className="text-right">{t('reports.columns.hired')}</Th>
+              <Th className="text-right">{t('reports.columns.rejected')}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.byRecruiter.map((row) => (
+              <tr key={row.userId ?? 'none'}>
+                <Td className={row.name ? undefined : 'text-muted'}>{row.name ?? t('reports.candidates.noRecruiter')}</Td>
+                {counts(row)}
+              </tr>
+            ))}
+            <tr className={totalRow}>
+              <Td>{t('reports.total')}</Td>
+              {counts(r.totals)}
+            </tr>
+          </tbody>
+        </Table>
+      </Card>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card title={t('reports.candidates.byStage')}>
+          <Table stack={false}>
+            <thead>
+              <tr>
+                <Th>{t('reports.columns.stage')}</Th>
+                <Th className="text-right">{t('reports.columns.active')}</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.byStage.map((s) => (
+                <tr key={s.stage}>
+                  <Td>{t(`stages.${s.stage}`)}</Td>
+                  <Td className={num}>{s.active}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </Card>
+        <Card title={t('reports.candidates.rejections')}>
+          {r.rejections.length === 0 ? (
+            <p className="text-muted text-sm">{t('reports.candidates.noRejections')}</p>
+          ) : (
+            <Table stack={false}>
+              <thead>
+                <tr>
+                  <Th>{t('reports.columns.reason')}</Th>
+                  <Th className="text-right">{t('reports.columns.rejected')}</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.rejections.map((x) => (
+                  <tr key={x.reason ?? 'none'}>
+                    <Td>{x.reason ? t(`candidates.rejectionReasons.${x.reason}`) : t('reports.candidates.noReason')}</Td>
+                    <Td className={num}>{x.count}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </Card>
+      </div>
+    </div>
   );
 }

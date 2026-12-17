@@ -2,6 +2,7 @@
   "title": "Rapoarte",
   "tabs": {
     "funnel": "Etape",
+    "candidates": "Candidați",
     "expenses": "Cheltuieli",
     "commission": "Comision",
     "payback": "Recuperare",
@@ -44,7 +45,13 @@
     "balance": "Sold",
     "employer": "Angajator",
     "openVacancies": "Posturi deschise",
-    "workingPlacements": "Lucrează"
+    "workingPlacements": "Lucrează",
+    "total": "Total",
+    "approved": "Aprobați de angajator",
+    "hired": "Angajați",
+    "rejected": "Refuzuri",
+    "recruiter": "Responsabil",
+    "reason": "Motiv"
   },
   "inactive": {
     "label": "Inclusiv inactivii",
@@ -60,5 +67,17 @@
         "off": "Se afișează doar angajatorii care nu sunt în arhivă. Totalul este pe aceste rânduri."
       }
     }
+  },
+  "candidates": {
+    "byRecruiter": "După responsabil",
+    "noRecruiter": "Fără responsabil",
+    "byStage": "Activi acum, pe etape",
+    "rejections": "Refuzuri după motiv",
+    "noRejections": "Nu există refuzuri",
+    "noReason": "Motiv neindicat",
+    "avgDaysToWork": "Timp mediu până la începerea muncii",
+    "avgDaysToWorkHint": "De la adăugarea candidatului până la trecerea în etapa „Începerea lucrului”, în zile",
+    "days": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
+    "reachedWork": "{count, plural, one {pentru # candidat} few {pentru # candidați} other {pentru # de candidați}}"
   }
 }

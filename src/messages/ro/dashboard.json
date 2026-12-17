@@ -23,5 +23,12 @@
     "title": "Termene apropiate",
     "all": "Toate termenele",
     "empty": "Nu există termene apropiate"
+  },
+  "followUp": {
+    "title": "E timpul să contactați candidații: {count}",
+    "hint": "A venit data planificată a contactului sau de peste {days} zile nu a existat nicio schimbare de etapă și niciun contact.",
+    "due": "contact planificat pe {date}",
+    "quiet": "{days, plural, one {liniște # zi} few {liniște # zile} other {liniște # de zile}}",
+    "more": "Încă {count} — candidații blocați în listă"
   }
 }

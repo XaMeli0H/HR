@@ -2,6 +2,7 @@
   "title": "Отчёты",
   "tabs": {
     "funnel": "Этапы",
+    "candidates": "Кандидаты",
     "expenses": "Расходы",
     "commission": "Процент",
     "payback": "Окупаемость",
@@ -44,7 +45,13 @@
     "balance": "Баланс",
     "employer": "Работодатель",
     "openVacancies": "Открытых вакансий",
-    "workingPlacements": "Работает"
+    "workingPlacements": "Работает",
+    "total": "Всего",
+    "approved": "Согласованы работодателем",
+    "hired": "Трудоустроены",
+    "rejected": "Отказы",
+    "recruiter": "Ответственный",
+    "reason": "Причина"
   },
   "inactive": {
     "label": "Включая неактивных",
@@ -60,5 +67,17 @@
         "off": "Показаны только работодатели не в архиве. Итог — по этим строкам."
       }
     }
+  },
+  "candidates": {
+    "byRecruiter": "По ответственным",
+    "noRecruiter": "Без ответственного",
+    "byStage": "Сейчас в работе по этапам",
+    "rejections": "Отказы по причинам",
+    "noRejections": "Отказов нет",
+    "noReason": "Причина не указана",
+    "avgDaysToWork": "Среднее время до выхода на работу",
+    "avgDaysToWorkHint": "От добавления кандидата до перехода на этап «Выход на работу», в днях",
+    "days": "{count, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
+    "reachedWork": "{count, plural, one {по # кандидату} other {по # кандидатам}}"
   }
 }

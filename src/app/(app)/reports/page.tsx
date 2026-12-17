@@ -14,6 +14,7 @@ import { InactiveSwitch } from '@/features/reports/InactiveSwitch';
 import { PeriodFilter } from '@/features/reports/PeriodFilter';
 import { ReportNav } from '@/features/reports/ReportNav';
 import {
+  CandidatesTables,
   CommissionTable,
   EmployersTable,
   ExpensesTables,
@@ -27,6 +28,7 @@ import {
   funnelReport,
   paybackReport,
 } from '@/features/reports/service';
+import { candidatesReport } from '@/features/reports/candidatesReport';
 import { getBaseCurrency } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { paginate } from '@/lib/paginate';
@@ -96,6 +98,8 @@ async function Report({
   switch (tab) {
     case 'funnel':
       return <FunnelTable report={await funnelReport(db)} />;
+    case 'candidates':
+      return <CandidatesTables report={await candidatesReport(db, range)} />;
     case 'expenses': {
       const report = await expensesReport(db, range);
       const view = paginate(report.byCandidate, page);
