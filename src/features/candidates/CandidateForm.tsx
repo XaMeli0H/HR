@@ -30,6 +30,8 @@ export function CandidateForm({ candidate, users, vacancies = [] }: CandidateFor
   const td = useTranslations('documents');
   const t = useTranslations('candidates');
   const tc = useTranslations('common');
+  // Upload errors come back as full keys (documents.errors.*, common.errors.*).
+  const tr = useTranslations();
   const router = useRouter();
   const action = candidate ? updateCandidateAction : createCandidateAction;
   const roomId = useRoomId();
@@ -56,7 +58,7 @@ export function CandidateForm({ candidate, users, vacancies = [] }: CandidateFor
         form.set('file', file);
         if (roomId !== undefined) form.set(ROOM_FIELD, String(roomId));
         const result = await uploadDocument(form);
-        if (!result.ok) errors.push(`${file.name}: ${t(result.error)}`);
+        if (!result.ok) errors.push(`${file.name}: ${tr(result.error)}`);
       }
     }
     return errors;

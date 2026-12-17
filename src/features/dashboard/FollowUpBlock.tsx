@@ -32,9 +32,7 @@ export function FollowUpBlock({ rows, staleDays, limit }: { rows: FollowUpRow[];
         ))}
       </ul>
       {rows.length > limit && (
-        <Link href="/candidates?stuck=1" className="text-accent mt-2 inline-block text-sm hover:underline">
-          {t('more', { count: rows.length - limit })}
-        </Link>
+        <p className="text-muted mt-2 text-sm">{t('more', { count: rows.length - limit })}</p>
       )}
     </Card>
   );

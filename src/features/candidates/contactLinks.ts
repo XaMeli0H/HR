@@ -28,10 +28,11 @@ export function contactLinks(phone: string | null | undefined, messenger: string
     // A local number (no + or 00 in front) is dialled as typed, without a country code.
     const international = /^\s*(\+|00)/.test(phone ?? '');
     links.call = international ? `tel:+${digits}` : `tel:${digits}`;
-    links.whatsapp = `https://wa.me/${digits}`;
+    // WhatsApp and Telegram need the country code: a local number gets no messenger link.
+    if (international) links.whatsapp = `https://wa.me/${digits}`;
   }
   const name = telegramName(messenger);
   if (name) links.telegram = `https://t.me/${name}`;
-  else if (digits) links.telegram = `https://t.me/+${digits}`;
+  else if (digits && /^\s*(\+|00)/.test(phone ?? '')) links.telegram = `https://t.me/+${digits}`;
   return links;
 }
