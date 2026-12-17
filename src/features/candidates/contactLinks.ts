@@ -1,3 +1,5 @@
+import { DIAL_CODES } from './dialCodes';
+
 export type ContactLinks = { call?: string; whatsapp?: string; telegram?: string };
 
 const USERNAME = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
@@ -18,21 +20,38 @@ function telegramName(messenger: string | null | undefined): string | null {
   return USERNAME.test(name) && !APP_NAMES.has(name.toLowerCase()) ? name : null;
 }
 
-/** Quick contact links built from the free-text phone and messenger fields. */
-export function contactLinks(phone: string | null | undefined, messenger: string | null | undefined): ContactLinks {
-  const links: ContactLinks = {};
+/**
+ * International digits of a phone: as typed after `+` / `00`, otherwise the candidate's
+ * country code in front of the local number (one leading trunk `0` dropped). A number
+ * that already begins with that country code and is longer than a local one is kept.
+ * Null when the country code is unknown.
+ */
+function internationalDigits(phone: string | null | undefined, country: string | null | undefined): string | null {
   const raw = phoneDigits(phone);
-  // "00" in front is the same as "+"; WhatsApp and Telegram links take the bare international digits.
-  const digits = raw?.replace(/^00/, '') ?? null;
-  if (digits) {
-    // A local number (no + or 00 in front) is dialled as typed, without a country code.
-    const international = /^\s*(\+|00)/.test(phone ?? '');
-    links.call = international ? `tel:+${digits}` : `tel:${digits}`;
-    // WhatsApp and Telegram need the country code: a local number gets no messenger link.
-    if (international) links.whatsapp = `https://wa.me/${digits}`;
-  }
+  if (!raw) return null;
+  if (/^\s*(\+|00)/.test(phone ?? '')) return raw.replace(/^00/, '');
+  const code = country ? DIAL_CODES[country.toUpperCase()] : undefined;
+  if (!code) return null;
+  if (raw.startsWith(code) && raw.length > 10) return raw;
+  return code + raw.replace(/^0/, '');
+}
+
+/** Quick contact links built from the free-text phone and messenger fields and the candidate's country. */
+export function contactLinks(
+  phone: string | null | undefined,
+  messenger: string | null | undefined,
+  country?: string | null,
+): ContactLinks {
+  const links: ContactLinks = {};
+  // With a known country code every link uses the full international number;
+  // otherwise a local number is dialled as typed and gets no messenger link.
+  const intl = internationalDigits(phone, country);
+  const raw = phoneDigits(phone);
+  if (intl) links.call = `tel:+${intl}`;
+  else if (raw) links.call = `tel:${raw}`;
+  if (intl) links.whatsapp = `https://wa.me/${intl}`;
   const name = telegramName(messenger);
   if (name) links.telegram = `https://t.me/${name}`;
-  else if (digits && /^\s*(\+|00)/.test(phone ?? '')) links.telegram = `https://t.me/+${digits}`;
+  else if (intl) links.telegram = `https://t.me/+${intl}`;
   return links;
 }

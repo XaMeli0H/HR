@@ -231,7 +231,10 @@ async function SearchTab({ db, params, locations, todayDate }: { db: RoomDb; par
       <form action="/housing" className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="tab" value="search" />
         <Field label={t('search.count')} htmlFor="search-count">
-          <Input id="search-count" name="count" type="number" min={1} max={100} required defaultValue={params.count ?? 1} className="w-24" />
+          {/* cn() keeps the Input's own w-full, so the width is set on a wrapper. */}
+          <div className="w-24">
+            <Input id="search-count" name="count" type="number" min={1} max={100} required defaultValue={params.count ?? 1} />
+          </div>
         </Field>
         <Field label={t('fields.location')} htmlFor="search-location">
           <Select id="search-location" name="location" defaultValue={params.location ?? ''}>

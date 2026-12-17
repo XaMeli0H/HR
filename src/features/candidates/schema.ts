@@ -87,6 +87,8 @@ export const candidateFilterSchema = z.object({
   sort: optionalParam(z.enum(['days', 'days_asc'])),
   /** `1` = only active candidates who stay on their stage longer than the room's `staleDays` */
   stuck: optionalParam(z.literal('1')),
+  /** `1` = only candidates it is time to contact (the dashboard «follow up» list) */
+  followup: optionalParam(z.literal('1')),
   /** 1-based page of the list; clamped by the service. */
   page: optionalParam(z.coerce.number().int().positive()),
 });

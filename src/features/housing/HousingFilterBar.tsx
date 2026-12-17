@@ -103,7 +103,10 @@ function FilterForm({ values, defaults, keep = {}, locations, properties, employ
       aria-busy={pending}
     >
       <Field label={t('onDate')} htmlFor="hf-date">
-        <Input id="hf-date" name="date" type="date" defaultValue={values.date} className="w-40" />
+        {/* cn() keeps the Input's own w-full, so the width is set on a wrapper. */}
+        <div className="w-40">
+          <Input id="hf-date" name="date" type="date" defaultValue={values.date} />
+        </div>
       </Field>
       {locations && (
         <Field label={t('fields.location')} htmlFor="hf-location">

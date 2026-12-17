@@ -81,6 +81,7 @@
     "anyEmployer": "All employers",
     "addedFrom": "Added from",
     "addedTo": "to",
+    "followup": "Time to contact",
     "stuck": "Stuck only"
   },
   "tabs": {
@@ -147,5 +148,13 @@
     "no_contact": "Not responding",
     "other": "Other"
   },
-  "stale": "long on stage"
+  "stale": "long on stage",
+  "phoneCode": {
+    "choose": "Country code",
+    "search": "Country or code",
+    "none": "Code",
+    "noMatches": "Nothing found",
+    "hint": "Not listed? Type the country name or code",
+    "clear": "No country code"
+  }
 }

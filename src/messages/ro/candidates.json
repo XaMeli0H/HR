@@ -81,6 +81,7 @@
     "anyEmployer": "Toți angajatorii",
     "addedFrom": "Adăugat din",
     "addedTo": "până",
+    "followup": "De contactat acum",
     "stuck": "Doar cei blocați"
   },
   "tabs": {
@@ -147,5 +148,13 @@
     "no_contact": "Nu răspunde",
     "other": "Altele"
   },
-  "stale": "mult timp pe etapă"
+  "stale": "mult timp pe etapă",
+  "phoneCode": {
+    "choose": "Prefixul țării",
+    "search": "Țara sau prefixul",
+    "none": "Prefix",
+    "noMatches": "Nimic găsit",
+    "hint": "Nu e în listă? Tastați numele țării sau prefixul",
+    "clear": "Fără prefix"
+  }
 }

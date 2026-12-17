@@ -12,6 +12,7 @@ import type { DocumentType } from '@/db/enums';
 import { ROOM_FIELD } from '@/lib/room-field';
 import { createCandidateAction, updateCandidateAction } from './actions';
 import { CountrySelect } from './CountrySelect';
+import { PhoneInput } from './PhoneInput';
 import type { Candidate } from './service';
 
 type CandidateFormProps = {
@@ -39,6 +40,7 @@ export function CandidateForm({ candidate, users, vacancies = [] }: CandidateFor
   const photoRef = useRef<HTMLInputElement>(null);
   const otherRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [country, setCountry] = useState(candidate?.country ?? '');
   /** Set when the candidate was created but some files could not be attached. */
   const [uploadIssue, setUploadIssue] = useState<{ id: number; errors: string[] }>();
 
@@ -119,6 +121,7 @@ export function CandidateForm({ candidate, users, vacancies = [] }: CandidateFor
               name="country"
               required
               defaultValue={candidate?.country ?? ''}
+              onChange={(e) => setCountry(e.target.value)}
               emptyLabel={t('country.choose')}
             />,
           )}
@@ -130,7 +133,16 @@ export function CandidateForm({ candidate, users, vacancies = [] }: CandidateFor
 
       <Card title={t('sections.contacts')}>
         <div className="grid gap-4 sm:grid-cols-3">
-          {input('phone', { type: 'tel' })}
+          {field(
+            'phone',
+            <PhoneInput
+              id="candidate-phone"
+              name="phone"
+              defaultValue={candidate?.phone ?? ''}
+              country={country}
+              invalid={Boolean(fieldError('phone'))}
+            />,
+          )}
           {input('email', { type: 'email' })}
           {input('messenger', { placeholder: t('placeholders.messenger') })}
         </div>

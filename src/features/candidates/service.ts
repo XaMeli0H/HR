@@ -142,6 +142,8 @@ export type CandidateFilter = {
   sort?: CandidateSort;
   /** only active candidates who have been on their stage for more than this many days */
   stuckDays?: number;
+  /** only these candidates (an empty list matches nobody) */
+  ids?: number[];
 };
 
 /** Name and passport (case-insensitive); a query with 3+ digits also matches inside the phone number. */
@@ -178,6 +180,7 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
   if (filter.stage) conditions.push(eq(candidates.stage, filter.stage));
   if (filter.status) conditions.push(eq(candidates.status, filter.status));
   if (filter.country) conditions.push(eq(candidates.country, filter.country.toUpperCase()));
+  if (filter.ids) conditions.push(filter.ids.length ? inArray(candidates.id, filter.ids) : sql`0`);
 
   if (filter.responsible === 'none') conditions.push(isNull(candidates.responsibleUserId));
   else if (filter.responsible) conditions.push(eq(candidates.responsibleUserId, filter.responsible));

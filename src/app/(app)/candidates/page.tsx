@@ -9,6 +9,7 @@ import { countryName } from '@/features/candidates/countries';
 import { candidateFilterSchema } from '@/features/candidates/schema';
 import { listCandidatesPage } from '@/features/candidates/service';
 import { lastContacts } from '@/features/contacts/service';
+import { followUpList } from '@/features/dashboard/followUps';
 import { listEmployerOptions } from '@/features/employers/service';
 import { getStaleDays, listRoomPeople } from '@/features/settings/service';
 import { listVacancies } from '@/features/vacancies/service';
@@ -27,12 +28,15 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
   const db = await roomDb();
   await requireUser();
   const { page, ...filter } = candidateFilterSchema.parse(await searchParams);
-  const { stuck, ...serviceFilter } = filter;
+  const { stuck, followup, ...serviceFilter } = filter;
   const staleDays = await getStaleDays(db);
+  const followUpIds = followup
+    ? (await followUpList(db, { now: (await getNow()).getTime(), today: today(), staleDays })).map((r) => r.candidateId)
+    : undefined;
   const [t, locale, list, contacts, people, vacancyList, employerList] = await Promise.all([
     getTranslations(),
     getLocale(),
-    listCandidatesPage(db, { ...serviceFilter, stuckDays: stuck ? staleDays : undefined, page }),
+    listCandidatesPage(db, { ...serviceFilter, stuckDays: stuck ? staleDays : undefined, ids: followUpIds, page }),
     lastContacts(db),
     listRoomPeople(db),
     listVacancies(db),

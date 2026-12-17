@@ -58,7 +58,7 @@ export default async function CandidateLayout({ params, children }: LayoutProps<
   );
   const base = `/candidates/${candidate.id}`;
   const name = `${candidate.firstName} ${candidate.lastName}`;
-  const links = contactLinks(candidate.phone, candidate.messenger);
+  const links = contactLinks(candidate.phone, candidate.messenger, candidate.country);
   const quickLinks = (
     [
       [links.call, 'call', Phone, false],

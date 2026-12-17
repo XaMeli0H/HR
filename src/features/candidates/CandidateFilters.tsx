@@ -8,7 +8,7 @@ import { CountrySelect } from './CountrySelect';
 import type { CandidatePageFilter } from './service';
 
 /** The list's URL parameters as the filter form shows them. */
-export type CandidateFilterParams = Omit<CandidatePageFilter, 'page' | 'stuckDays'> & { stuck?: '1' };
+export type CandidateFilterParams = Omit<CandidatePageFilter, 'page' | 'stuckDays'> & { stuck?: '1'; followup?: '1' };
 export type PickOption = { id: number; name: string };
 
 /** Search and filters as a plain GET form: the state lives in the URL. */
@@ -112,6 +112,10 @@ export function CandidateFilters({
         <label className="flex items-center gap-1.5 text-sm">
           <input type="checkbox" name="stuck" value="1" defaultChecked={filter.stuck === '1'} className="accent-accent size-4" />
           {t('candidates.filters.stuck')}
+        </label>
+        <label className="flex items-center gap-1.5 text-sm">
+          <input type="checkbox" name="followup" value="1" defaultChecked={filter.followup === '1'} className="accent-accent size-4" />
+          {t('candidates.filters.followup')}
         </label>
         {sort && <input type="hidden" name="sort" value={sort} />}
         <Button type="submit" variant="secondary">
