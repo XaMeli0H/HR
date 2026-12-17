@@ -3,6 +3,7 @@ import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { inRoom, type BaseDb, type Db } from '@/db';
 import {
   auditLog,
+  candidateContacts,
   candidates,
   commissionAccruals,
   deadlines,
@@ -75,6 +76,7 @@ export const ROOM_TABLES: readonly RoomTable[] = [
   vacancyCandidates,
   vacancyFiles,
   vacancies,
+  candidateContacts,
   candidates,
   employers,
   roomRates,

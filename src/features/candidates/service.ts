@@ -10,6 +10,7 @@ import {
   placements,
   reimbursements,
   stageHistory,
+  candidateContacts,
   users,
   type CANDIDATE_STATUSES,
   type CandidateStatusFilter,
@@ -342,6 +343,7 @@ export async function deleteCandidate(db: Db, id: number): Promise<void> {
     }
     // Being considered for a vacancy does not block: the vacancy's history keeps the record.
     await tx.delete(vacancyCandidates).where(and(eq(vacancyCandidates.roomId, roomId), eq(vacancyCandidates.candidateId, id)));
+    await tx.delete(candidateContacts).where(and(eq(candidateContacts.roomId, roomId), eq(candidateContacts.candidateId, id)));
     await tx.delete(candidates).where(and(eq(candidates.id, id), eq(candidates.roomId, roomId)));
   });
 }

@@ -1,8 +1,9 @@
-import { ChevronLeft, Pencil } from 'lucide-react';
+import { ChevronLeft, MessageCircle, Pencil, Phone, Send } from 'lucide-react';
 import Link from 'next/link';
 import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { Badge, buttonClass, PageHeader, Tabs } from '@/components/ui';
 import { roomDb } from '@/lib/room';
+import { contactLinks } from '@/features/candidates/contactLinks';
 import { countryName } from '@/features/candidates/countries';
 import { DeleteCandidateButton } from '@/features/candidates/DeleteCandidateButton';
 import { BackToList } from '@/features/candidates/ListReturn';
@@ -57,6 +58,14 @@ export default async function CandidateLayout({ params, children }: LayoutProps<
   );
   const base = `/candidates/${candidate.id}`;
   const name = `${candidate.firstName} ${candidate.lastName}`;
+  const links = contactLinks(candidate.phone, candidate.messenger);
+  const quickLinks = (
+    [
+      [links.call, 'call', Phone, false],
+      [links.whatsapp, 'whatsapp', MessageCircle, true],
+      [links.telegram, 'telegram', Send, true],
+    ] as const
+  ).flatMap(([href, key, Icon, external]) => (href ? [{ href, key, Icon, external }] : []));
 
   return (
     <>
@@ -70,6 +79,17 @@ export default async function CandidateLayout({ params, children }: LayoutProps<
           <span className="flex flex-wrap items-center gap-2">
             {countryName(candidate.country, locale)}
             <Badge tone={tracker.completed ? 'success' : 'accent'}>{t(`stages.${candidate.stage}`)}</Badge>
+            {quickLinks.map(({ href, key, Icon, external }) => (
+              <a
+                key={key}
+                href={href}
+                className={buttonClass('secondary', 'sm')}
+                {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+              >
+                <Icon className="size-4" aria-hidden />
+                {t(`contacts.quick.${key}`)}
+              </a>
+            ))}
           </span>
         }
         actions={

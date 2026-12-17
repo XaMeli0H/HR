@@ -129,3 +129,7 @@ export type HousingBookingStatus = (typeof HOUSING_BOOKING_STATUSES)[number];
 /** Housing events shown in the notification feed. */
 export const HOUSING_EVENT_TYPES = ['checkout_changed', 'checkout_cleared', 'checkout_conflict'] as const;
 export type HousingEventType = (typeof HOUSING_EVENT_TYPES)[number];
+
+/** How a candidate was contacted (the contact log). */
+export const CONTACT_CHANNELS = ['call', 'whatsapp', 'telegram', 'viber', 'email', 'meeting', 'other'] as const;
+export type ContactChannel = (typeof CONTACT_CHANNELS)[number];

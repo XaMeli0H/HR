@@ -7,6 +7,7 @@ import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
 import { candidates, housingBeds, housingLocations, stageHistory } from '@/db/schema';
 import { changeStage, createCandidate, setStatus, type Candidate, type CandidateInput } from '@/features/candidates/service';
 import { generateAccruals, listAccruals, markReceived } from '@/features/commission/service';
+import { addContact } from '@/features/contacts/service';
 import { completeDeadline, createDeadline } from '@/features/deadlines/service';
 import { addDocument } from '@/features/documents/service';
 import { createEmployer, type Employer } from '@/features/employers/service';
@@ -457,6 +458,20 @@ async function seedDeadlines(ctx: Ctx, people: Candidate[]): Promise<void> {
   await completeDeadline(ctx.db, done.id);
 }
 
+/** A few calls and messages: one with a missed next contact, one planned ahead. */
+async function seedContacts(ctx: Ctx, people: Candidate[]): Promise<void> {
+  const by = (last: string) => people.find((p) => p.lastName === last)!;
+  const add = (last: string, days: number, channel: 'call' | 'whatsapp' | 'telegram', result: string, next?: number) =>
+    addContact(
+      ctx.db,
+      { candidateId: by(last).id, contactedOn: daysFromToday(ctx, days), channel, result, nextContactOn: next == null ? null : daysFromToday(ctx, next) },
+      ctx.userId,
+    );
+  await add('Karimov', -12, 'call', 'Готов ехать, ждёт разрешение на работу', -2);
+  await add('Perera', -3, 'whatsapp', 'Купил билет, прилетает через три дня', 2);
+  await add('Hossain', -20, 'telegram', 'Прислал перевод диплома');
+}
+
 // Entry points
 
 export type SeedOptions = {
@@ -503,6 +518,7 @@ export async function seedRoom(db: Db, userId: number, options: Pick<SeedOptions
   await seedDocuments(ctx, people, list);
   await seedVacancyWork(ctx, demand, people);
   await seedDeadlines(ctx, people);
+  await seedContacts(ctx, people);
   await withToday(ctx.today, () => seedHousing(ctx));
   if (options.bulk) await seedBulk(db, options.bulk, userId);
 }

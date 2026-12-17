@@ -4,19 +4,23 @@ import { Card } from '@/components/ui';
 import { roomDb } from '@/lib/room';
 import { countryName } from '@/features/candidates/countries';
 import { loadCandidate } from '@/features/candidates/load';
+import { ContactLog } from '@/features/contacts/ContactLog';
+import { listContacts } from '@/features/contacts/service';
 import { listRoomPeople } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
-import { formatDate, formatDay } from '@/lib/dates';
+import { formatDate, formatDay, today } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 
 export default async function CandidateOverviewPage({ params }: PageProps<'/candidates/[id]'>) {
   const db = await roomDb();
   await requireUser();
-  const [candidate, t, locale, users] = await Promise.all([
-    loadCandidate((await params).id),
+  const candidate = await loadCandidate((await params).id);
+  const [t, locale, users, contacts, tContacts] = await Promise.all([
     getTranslations('candidates'),
     getLocale(),
     listRoomPeople(db),
+    listContacts(db, candidate.id),
+    getTranslations('contacts'),
   ]);
   const date = (value: string | null) => value && formatDate(value);
   const responsible = users.find((u) => u.id === candidate.responsibleUserId)?.name;
@@ -73,6 +77,9 @@ export default async function CandidateOverviewPage({ params }: PageProps<'/cand
           )}
         </Card>
       )}
+      <Card title={tContacts('title')} className="lg:col-span-2">
+        <ContactLog candidateId={candidate.id} today={today()} contacts={contacts} />
+      </Card>
       {sections.map(([section, rows]) => (
         <Card key={section} title={t(`sections.${section}`)}>
           <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-2 text-sm">

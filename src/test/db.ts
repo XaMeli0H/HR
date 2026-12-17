@@ -17,6 +17,7 @@ const ROOM_TABLES = [
   'reimbursements',
   'documents',
   'deadlines',
+  'candidateContacts',
   'roomSettings',
   'roomRates',
   'housingLocations',

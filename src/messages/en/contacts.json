@@ -1,0 +1,38 @@
+{
+  "title": "Contact log",
+  "last": "Last contact",
+  "next": "Next contact",
+  "overdue": "overdue",
+  "add": "Log contact",
+  "none": "No contacts yet",
+  "delete": "Delete contact",
+  "deleteConfirm": "Delete this contact record?",
+  "fields": {
+    "contactedOn": "Contact date",
+    "channel": "Channel",
+    "result": "Result of the conversation",
+    "nextContactOn": "Next contact"
+  },
+  "channels": {
+    "call": "Call",
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram",
+    "viber": "Viber",
+    "email": "Email",
+    "meeting": "Meeting",
+    "other": "Other"
+  },
+  "quick": {
+    "call": "Call",
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram"
+  },
+  "errors": {
+    "notFound": "Contact record not found",
+    "dateInvalid": "Enter a date",
+    "dateFuture": "The contact date cannot be in the future",
+    "channelInvalid": "Choose a channel",
+    "resultRequired": "Describe the result of the conversation (up to 2000 characters)",
+    "nextBeforeContact": "The next contact cannot be earlier than the contact date"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "title": "Jurnal de contacte",
+  "last": "Ultimul contact",
+  "next": "Următorul contact",
+  "overdue": "întârziat",
+  "add": "Înregistrează contact",
+  "none": "Niciun contact",
+  "delete": "Șterge contactul",
+  "deleteConfirm": "Ștergeți înregistrarea contactului?",
+  "fields": {
+    "contactedOn": "Data contactului",
+    "channel": "Canal",
+    "result": "Rezultatul discuției",
+    "nextContactOn": "Următorul contact"
+  },
+  "channels": {
+    "call": "Apel",
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram",
+    "viber": "Viber",
+    "email": "E-mail",
+    "meeting": "Întâlnire",
+    "other": "Altul"
+  },
+  "quick": {
+    "call": "Sună",
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram"
+  },
+  "errors": {
+    "notFound": "Înregistrarea contactului nu a fost găsită",
+    "dateInvalid": "Indicați o dată",
+    "dateFuture": "Data contactului nu poate fi în viitor",
+    "channelInvalid": "Alegeți canalul",
+    "resultRequired": "Descrieți rezultatul discuției (până la 2000 de caractere)",
+    "nextBeforeContact": "Următorul contact nu poate fi înainte de data contactului"
+  }
+}

@@ -4,6 +4,7 @@ import { STAGES } from '@/lib/stages';
 import {
   ACCRUAL_STATUSES,
   CANDIDATE_STATUSES,
+  CONTACT_CHANNELS,
   DOCUMENT_TYPES,
   EXPENSE_CATEGORIES,
   GENDERS,
@@ -398,6 +399,25 @@ export const documents = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index('documents_room').on(t.roomId)],
+);
+
+/** Contact log: every conversation with a candidate and what came of it. */
+export const candidateContacts = sqliteTable(
+  'candidateContacts',
+  {
+    id: id(),
+    roomId: roomId(),
+    candidateId: integer('candidateId')
+      .notNull()
+      .references(() => candidates.id, { onDelete: 'cascade' }),
+    contactedOn: text('contactedOn').notNull(),
+    channel: text('channel', { enum: CONTACT_CHANNELS }).notNull(),
+    result: text('result').notNull(),
+    nextContactOn: text('nextContactOn'),
+    userId: integer('userId').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('candidateContacts_room').on(t.roomId), index('candidateContacts_candidate').on(t.candidateId)],
 );
 
 export const deadlines = sqliteTable(

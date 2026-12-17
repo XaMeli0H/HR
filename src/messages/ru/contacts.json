@@ -1,0 +1,38 @@
+{
+  "title": "Журнал контактов",
+  "last": "Последний контакт",
+  "next": "Следующий контакт",
+  "overdue": "просрочен",
+  "add": "Записать контакт",
+  "none": "Нет контактов",
+  "delete": "Удалить контакт",
+  "deleteConfirm": "Удалить запись о контакте?",
+  "fields": {
+    "contactedOn": "Дата контакта",
+    "channel": "Способ",
+    "result": "Результат разговора",
+    "nextContactOn": "Следующий контакт"
+  },
+  "channels": {
+    "call": "Звонок",
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram",
+    "viber": "Viber",
+    "email": "Эл. почта",
+    "meeting": "Встреча",
+    "other": "Другое"
+  },
+  "quick": {
+    "call": "Позвонить",
+    "whatsapp": "WhatsApp",
+    "telegram": "Telegram"
+  },
+  "errors": {
+    "notFound": "Запись о контакте не найдена",
+    "dateInvalid": "Укажите дату",
+    "dateFuture": "Дата контакта не может быть в будущем",
+    "channelInvalid": "Выберите способ",
+    "resultRequired": "Опишите результат разговора (до 2000 знаков)",
+    "nextBeforeContact": "Следующий контакт не может быть раньше даты контакта"
+  }
+}
