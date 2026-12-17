@@ -2,9 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { isVacancyActive } from '@/db/enums';
-import { addVacancyCandidate } from '@/features/vacancies/pipeline';
-import { getVacancy } from '@/features/vacancies/service';
+import { getVacancy, listVacancyOptions } from '@/features/vacancies/service';
 import { AppError, authedAction } from '@/lib/action';
 import {
   changeStageSchema,
@@ -41,13 +39,12 @@ export const createCandidateAction = authedAction(createCandidateSchema, async (
     // Checked before anything is created, so a bad choice leaves no half-made candidate.
     const vacancy = await getVacancy(db, vacancyId);
     if (!vacancy) throw new AppError('vacancies.errors.notFound', 'vacancyId');
-    if (!isVacancyActive(vacancy.status)) throw new AppError('candidates.errors.vacancyNotActive', 'vacancyId');
+    // The same rule as the form's list: an open vacancy of an employer that is not archived.
+    const open = (await listVacancyOptions(db)).some((v) => v.id === vacancyId);
+    if (!open) throw new AppError('candidates.errors.vacancyNotActive', 'vacancyId');
   }
-  const { id } = await createCandidate(db, withSalary(fields), user.id);
-  if (vacancyId != null) {
-    await addVacancyCandidate(db, vacancyId, id, user.id);
-    revalidatePath(`/vacancies/${vacancyId}`);
-  }
+  const { id } = await createCandidate(db, withSalary(fields), user.id, vacancyId ?? undefined);
+  if (vacancyId != null) revalidatePath(`/vacancies/${vacancyId}`);
   revalidateCandidates();
   return { id };
 });

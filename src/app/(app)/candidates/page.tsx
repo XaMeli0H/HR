@@ -30,13 +30,14 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
   const { page, ...filter } = candidateFilterSchema.parse(await searchParams);
   const { stuck, followup, ...serviceFilter } = filter;
   const staleDays = await getStaleDays(db);
+  const now = (await getNow()).getTime();
   const followUpIds = followup
-    ? (await followUpList(db, { now: (await getNow()).getTime(), today: today(), staleDays })).map((r) => r.candidateId)
+    ? (await followUpList(db, { now, today: today(), staleDays })).map((r) => r.candidateId)
     : undefined;
   const [t, locale, list, contacts, people, vacancyList, employerList] = await Promise.all([
     getTranslations(),
     getLocale(),
-    listCandidatesPage(db, { ...serviceFilter, stuckDays: stuck ? staleDays : undefined, ids: followUpIds, page }),
+    listCandidatesPage(db, { ...serviceFilter, stuckDays: stuck ? staleDays : undefined, ids: followUpIds, now, page }),
     lastContacts(db),
     listRoomPeople(db),
     listVacancies(db),
@@ -49,7 +50,6 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
   const sortMark = filter.sort === 'days' ? ' ↓' : filter.sort === 'days_asc' ? ' ↑' : '';
   const candidates = list.rows;
   const filtered = list.hidden > 0 || Object.values(filter).some(Boolean);
-  const now = (await getNow()).getTime();
 
   return (
     <>

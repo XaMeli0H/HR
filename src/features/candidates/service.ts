@@ -16,6 +16,7 @@ import {
   type CANDIDATE_STATUSES,
   type CandidateStatusFilter,
 } from '@/db/schema';
+import { audit } from '@/features/housing/service';
 import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { assertRoomUser } from '@/features/settings/service';
 import { AppError } from '@/lib/action';
@@ -87,7 +88,11 @@ async function checkResponsible(db: Db, input: CandidateInput): Promise<void> {
   if (input.responsibleUserId != null) await assertRoomUser(db, input.responsibleUserId);
 }
 
-export async function createCandidate(db: Db, input: CandidateInput, userId: number): Promise<Candidate> {
+/**
+ * Creates the candidate on the first stage. With `vacancyId` (checked by the caller) the
+ * candidate joins that vacancy's selection in the same transaction: both or nothing.
+ */
+export async function createCandidate(db: Db, input: CandidateInput, userId: number, vacancyId?: number): Promise<Candidate> {
   await checkResponsible(db, input);
   const roomId = db.roomId;
   return db.transaction(async (tx) => {
@@ -99,6 +104,10 @@ export async function createCandidate(db: Db, input: CandidateInput, userId: num
     await tx
       .insert(stageHistory)
       .values({ roomId, candidateId: candidate.id, fromStage: null, toStage: 'search', at: now, userId });
+    if (vacancyId != null) {
+      await tx.insert(vacancyCandidates).values({ roomId, vacancyId, candidateId: candidate.id, addedByUserId: userId });
+      await audit(tx, roomId, userId, 'vacancy', vacancyId, 'candidate_added', { candidateId: candidate.id });
+    }
     return candidate;
   });
 }
@@ -144,6 +153,8 @@ export type CandidateFilter = {
   stuckDays?: number;
   /** only these candidates (an empty list matches nobody) */
   ids?: number[];
+  /** the moment «days on stage» is counted to (defaults to the clock) */
+  now?: number;
 };
 
 /** Name and passport (case-insensitive); a query with 3+ digits also matches inside the phone number. */
@@ -235,7 +246,7 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
 
   const q = filter.q?.trim().toLocaleLowerCase();
   const { addedFrom, addedTo, stuckDays, sort } = filter;
-  const now = Date.now();
+  const now = filter.now ?? Date.now();
   const list = rows
     .filter((row) => !q || matches(row.candidate, q))
     // Day bounds are compared as app-time-zone dates, so DST days need no special care.
