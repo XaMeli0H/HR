@@ -511,22 +511,34 @@ export async function vacancyCounts(
     } else counts.closedVacancies = 1;
     result.set(v.id, { id: v.id, direction: v.direction, responsibleUserId: v.responsibleUserId, openedAt: v.openedAt, counts });
   }
+  // A candidate counts once per vacancy; one with a placement was found and shown to the
+  // client even when the vacancy pipeline has no row for them.
+  const found = new Set<string>();
+  const presented = new Set<string>();
   const agreed = new Set<string>();
   const hired = new Set<string>();
   for (const p of pairs) {
-    const row = result.get(p.vacancyId);
-    if (!row) continue;
-    row.counts.found += 1;
-    if (PRESENTED_STAGES.includes(p.stage)) row.counts.presented += 1;
-    if (AGREED_STAGES.includes(p.stage)) agreed.add(`${p.vacancyId}:${p.candidateId}`);
+    if (!result.has(p.vacancyId)) continue;
+    const key = `${p.vacancyId}:${p.candidateId}`;
+    found.add(key);
+    if (PRESENTED_STAGES.includes(p.stage)) presented.add(key);
+    if (AGREED_STAGES.includes(p.stage)) agreed.add(key);
   }
   for (const p of placementRows) {
     if (!result.has(p.vacancyId) || p.status === 'cancelled') continue;
-    agreed.add(`${p.vacancyId}:${p.candidateId}`);
-    if (p.status === 'working' || p.status === 'ended') hired.add(`${p.vacancyId}:${p.candidateId}`);
+    const key = `${p.vacancyId}:${p.candidateId}`;
+    found.add(key);
+    presented.add(key);
+    agreed.add(key);
+    if (p.status === 'working' || p.status === 'ended') hired.add(key);
   }
-  for (const pair of agreed) result.get(Number(pair.split(':')[0]))!.counts.agreed += 1;
-  for (const pair of hired) result.get(Number(pair.split(':')[0]))!.counts.hired += 1;
+  const bump = (keys: Set<string>, field: 'found' | 'presented' | 'agreed' | 'hired') => {
+    for (const key of keys) result.get(Number(key.split(':')[0]))!.counts[field] += 1;
+  };
+  bump(found, 'found');
+  bump(presented, 'presented');
+  bump(agreed, 'agreed');
+  bump(hired, 'hired');
   return [...result.values()];
 }
 
