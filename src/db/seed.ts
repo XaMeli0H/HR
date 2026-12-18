@@ -10,6 +10,7 @@ import { generateAccruals, listAccruals, markReceived } from '@/features/commiss
 import { addContact } from '@/features/contacts/service';
 import { completeDeadline, createDeadline } from '@/features/deadlines/service';
 import { addDocument } from '@/features/documents/service';
+import { addInteraction, addOffer, updateOfferReaction } from '@/features/employers/crm';
 import { createEmployer, type Employer } from '@/features/employers/service';
 import { addReimbursement } from '@/features/expenses/reimbursements';
 import { addExpense } from '@/features/expenses/service';
@@ -72,9 +73,12 @@ async function ensureRates(db: Db): Promise<void> {
 
 type Demand = { retail: Employer; agro: Employer; shop: Vacancy; warehouse: Vacancy; field: Vacancy };
 
-async function seedEmployers({ db, today }: Ctx): Promise<Demand> {
+async function seedEmployers({ db, today, userId }: Ctx): Promise<Demand> {
   const retail = await createEmployer(db, {
     name: 'Fresh Market SRL',
+    salesUserId: userId,
+    source: 'Рекомендация',
+    contactPosition: 'HR-менеджер',
     idno: '1018600012345',
     address: 'мун. Кишинёв, ул. Алба Юлия 75',
     contactName: 'Виктория Руссу',
@@ -84,6 +88,9 @@ async function seedEmployers({ db, today }: Ctx): Promise<Demand> {
   });
   const agro = await createEmployer(db, {
     name: 'AgroVest Prim SRL',
+    salesUserId: userId,
+    source: 'Холодный звонок',
+    contactPosition: 'Директор',
     idno: '1021600054321',
     address: 'р-н Орхей, с. Пеляния',
     contactName: 'Андрей Чобану',
@@ -101,6 +108,8 @@ async function seedEmployers({ db, today }: Ctx): Promise<Demand> {
     salaryBasis: 'net',
     salaryCurrency: 'MDL',
     defaultCommissionBps: 1000,
+    direction: 'local',
+    acceptedByUserId: userId,
     status: 'in_progress',
     // Opened long ago: shows the "open too long" reminder on the dashboard.
     openedAt: shiftDate(today, -45),
@@ -119,6 +128,9 @@ async function seedEmployers({ db, today }: Ctx): Promise<Demand> {
     salaryMinor: 60_000,
     salaryCurrency: 'EUR',
     defaultCommissionBps: 1000,
+    // Not handed to a recruiter yet: shows on the dashboard.
+    direction: 'local',
+    acceptedByUserId: userId,
   });
   const field = await createVacancy(db, {
     employerId: agro.id,
@@ -128,10 +140,41 @@ async function seedEmployers({ db, today }: Ctx): Promise<Demand> {
     salaryMinor: 1_000_000,
     salaryCurrency: 'MDL',
     defaultCommissionBps: 800,
+    direction: 'foreign',
+    acceptedByUserId: userId,
     status: 'in_progress',
     employmentType: 'shift',
   });
   return { retail, agro, shop, warehouse, field };
+}
+
+/**
+ * Sales history: both clients went through a call and an accepted offer; a third employer is
+ * still being worked on and is due for a call soon.
+ */
+async function seedSales(ctx: Ctx, { retail, agro }: Demand): Promise<void> {
+  const { db, userId } = ctx;
+  const at = (days: number, hour = 0) => middayOf(daysFromToday(ctx, days)) + hour * 3_600_000;
+  await addInteraction(db, { employerId: retail.id, at: at(-62), type: 'call', direction: 'local', result: 'Познакомились, нужны продавцы в Кишинёв' }, userId);
+  const retailOffer = await addOffer(db, { employerId: retail.id, title: 'Подбор местного персонала', direction: 'local', sentOn: daysFromToday(ctx, -60) }, null, userId);
+  await updateOfferReaction(db, { id: retailOffer.id, reaction: 'accepted', agreedTerms: 'Комиссия 10% от зарплаты за первые 3 месяца; гарантия замены 1 месяц.' }, userId);
+  await addInteraction(db, { employerId: agro.id, at: at(-52), type: 'meeting', direction: 'foreign', result: 'Встреча на предприятии, нужны работники в теплицы' }, userId);
+  const agroOffer = await addOffer(db, { employerId: agro.id, title: 'Иностранный персонал на сезон', direction: 'foreign', sentOn: daysFromToday(ctx, -50) }, null, userId);
+  await updateOfferReaction(db, { id: agroOffer.id, reaction: 'accepted', agreedTerms: 'Комиссия 8%; оформление разрешений за счёт работодателя.' }, userId);
+
+  const build = await createEmployer(db, {
+    name: 'BuildCo Construct SRL',
+    address: 'мун. Кишинёв, ул. Узинелор 12',
+    contactName: 'Сергей Лупу',
+    contactPosition: 'Прораб',
+    contactPhone: '+373 79 333 444',
+    source: 'Сайт',
+    salesUserId: userId,
+    interest: 'both',
+  });
+  await addInteraction(db, { employerId: build.id, at: at(-6), type: 'call', result: 'Интересуются, просили прислать условия' }, userId);
+  await addOffer(db, { employerId: build.id, title: 'Строители: местные и иностранные', direction: 'both', sentOn: daysFromToday(ctx, -5) }, null, userId);
+  await addInteraction(db, { employerId: build.id, at: at(-2), type: 'follow_up', result: 'Изучают, ответят после совещания', nextContactOn: daysFromToday(ctx, 0) }, userId);
 }
 
 // Candidates
@@ -510,6 +553,7 @@ export async function seedRoom(db: Db, userId: number, options: Pick<SeedOptions
   const now = options.now ?? Date.now();
   const ctx: Ctx = { db, userId, now, today: dayOf(now) };
   const demand = await seedEmployers(ctx);
+  await seedSales(ctx, demand);
   const list = plans(demand, ctx);
   const people = await seedCandidates(ctx, list);
   await backdateStages(ctx, people, list);

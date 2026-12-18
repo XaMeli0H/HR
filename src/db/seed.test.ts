@@ -84,7 +84,7 @@ describe('seed', () => {
     expect(people.filter((p) => p.status === 'rejected')).toHaveLength(1);
     const stages = new Set(people.filter((p) => p.status === 'active').map((p) => p.stage));
     for (const stage of STAGES) expect(stages.has(stage)).toBe(true);
-    expect(await listEmployers(db)).toHaveLength(2);
+    expect(await listEmployers(db)).toHaveLength(3);
     expect(await listVacancies(db)).toHaveLength(3);
 
     const reminders = await listReminders(db, { today: today(), horizonDays: 30 });
