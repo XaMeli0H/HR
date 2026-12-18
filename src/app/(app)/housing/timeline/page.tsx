@@ -126,7 +126,7 @@ export default async function TimelinePage({ searchParams }: PageProps<'/housing
   const mondays = dates.map((d, i) => ({ d, i })).filter(({ d }) => weekday(d) === 1);
 
   // Drawn once over all rows (not per row): keeps the page small with many beds.
-  const Grid = () => (
+  const grid = (
     <div className="pointer-events-none absolute top-0 right-0 bottom-0" style={{ left: labelWidth }} aria-hidden>
       {(byDay ? dates.map((d, i) => ({ d, i })).filter(({ d }) => weekday(d) === 0 || weekday(d) === 6) : []).map(({ d, i }) => (
         <div key={d} className="bg-surface-hover/60 absolute top-0 bottom-0" style={{ left: pct(i), width: pct(1) }} />
@@ -239,7 +239,7 @@ export default async function TimelinePage({ searchParams }: PageProps<'/housing
               </div>
 
               <div className="relative">
-              <Grid />
+              {grid}
               {groups.map((g) => (
                 <section key={g.propertyId}>
                   {groups.length > 1 || !params.property ? (
