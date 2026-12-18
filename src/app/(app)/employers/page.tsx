@@ -28,9 +28,10 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
     status: filter.status,
     userId: filter.salesUserId ? String(filter.salesUserId) : undefined,
     direction: filter.direction,
+    show: filter.show,
     archived: filter.includeArchived ? '1' : undefined,
   };
-  const filtered = Boolean(filter.q || filter.status || filter.salesUserId || filter.direction);
+  const filtered = Boolean(filter.q || filter.status || filter.salesUserId || filter.direction || filter.show);
 
   return (
     <>
@@ -50,6 +51,7 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
         status={filter.status}
         userId={filter.salesUserId}
         direction={filter.direction}
+        show={filter.show}
         users={users.map((u) => ({ id: u.id, name: u.name }))}
         hidden={list.hidden}
         showAllHref={pageHref('/employers', { ...params, archived: '1' }, 1)}
@@ -99,7 +101,7 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
                     label={t('fields.nextContactOn')}
                     className={e.nextContactOn && e.nextContactOn <= now ? 'text-danger font-medium' : 'text-muted'}
                   >
-                    {e.nextContactOn ? formatDate(e.nextContactOn) : t('notSet')}
+                    {e.nextContactOn ? `${formatDate(e.nextContactOn)}${e.nextContactTime ? ` ${e.nextContactTime}` : ''}` : t('notSet')}
                   </Td>
                   <Td label={t('fields.vacancies')}>
                     {t('vacancyCounts', { open: e.openVacancyCount, closed: e.closedVacancyCount })}

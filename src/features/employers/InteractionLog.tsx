@@ -23,6 +23,7 @@ export type InteractionRow = {
   result: string;
   comment: string | null;
   nextContactOn: string | null;
+  nextContactTime: string | null;
   userName: string | null;
 };
 
@@ -119,6 +120,9 @@ function InteractionFormBody({
         <Field label={t('fields.nextContactOn')} htmlFor="int-next" error={fieldError('nextContactOn')}>
           <Input id="int-next" name="nextContactOn" type="date" min={today} />
         </Field>
+        <Field label={t('fields.nextContactTime')} htmlFor="int-next-time" error={fieldError('nextContactTime')}>
+          <Input id="int-next-time" name="nextContactTime" type="time" />
+        </Field>
         <Field label={t('history.fields.result')} htmlFor="int-result" error={fieldError('result')} className="sm:col-span-3">
           <Input id="int-result" name="result" required maxLength={2000} placeholder={t('history.resultPlaceholder')} />
         </Field>
@@ -159,6 +163,7 @@ export function InteractionLog({ entries, archived, ...formProps }: Props) {
                     <>
                       {' · '}
                       {t('history.next')}: <NextDate date={e.nextContactOn} today={formProps.today} />
+                      {e.nextContactTime && ` ${e.nextContactTime}`}
                     </>
                   )}
                 </div>

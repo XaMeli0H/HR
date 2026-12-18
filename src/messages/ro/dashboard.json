@@ -30,5 +30,99 @@
     "due": "contact planificat pe {date}",
     "quiet": "{days, plural, one {liniște # zi} few {liniște # zile} other {liniște # de zile}}",
     "more": "Arată toți (încă {count})"
+  },
+  "panel": {
+    "directions": {
+      "all": "Toate direcțiile",
+      "local": "Locali (Moldova)",
+      "foreign": "Străini"
+    },
+    "periods": {
+      "today": "Azi",
+      "week": "7 zile",
+      "month": "30 de zile"
+    },
+    "scopes": {
+      "mine": "Sarcinile mele",
+      "all": "Toată echipa"
+    },
+    "nobody": "nimeni",
+    "periodNote": "„Contactați”, „Oferte trimise” și „Posturi noi” — pentru perioada aleasă, restul — acum.",
+    "tasks": {
+      "titleMine": "Sarcinile mele de azi",
+      "titleAll": "Sarcinile echipei de azi",
+      "count": "{count, plural, one {# sarcină} few {# sarcini} other {# de sarcini}}",
+      "empty": "Nu sunt sarcini pentru azi.",
+      "what": "Ce de făcut",
+      "who": "Client, candidat sau post",
+      "when": "Când",
+      "responsible": "Responsabil",
+      "noDate": "fără termen",
+      "overdue": "întârziat",
+      "more": "Și încă {count, number} — deschideți listele din cifrele de mai jos."
+    },
+    "kinds": {
+      "call": "De sunat",
+      "offer": "De trimis oferta",
+      "followUp": "De revenit",
+      "candidate": "De contactat candidatul",
+      "feedback": "De obținut răspunsul angajatorului",
+      "deadline": "Sarcină"
+    },
+    "sales": {
+      "title": "Vânzări",
+      "newEmployers": "Angajatori noi",
+      "contacted": "Contactați",
+      "offersSent": "Oferte trimise",
+      "waiting": "Așteaptă răspuns la ofertă",
+      "interested": "Interesați",
+      "callback": "De resunat",
+      "vacanciesReceived": "Posturi noi primite"
+    },
+    "recruiting": {
+      "title": "Recrutare",
+      "newVacancies": "Posturi noi în perioadă",
+      "notHanded": "Netransmise recrutorilor",
+      "noResponsible": "Fără responsabil",
+      "inProgress": "În lucru",
+      "urgent": "Urgente",
+      "waitingFeedback": "Așteaptă răspunsul angajatorului",
+      "ready": "Gata de angajare",
+      "byStage": "Candidați pe etape"
+    },
+    "control": {
+      "title": "Controlul termenelor",
+      "callClients": "Clienți de sunat",
+      "contactCandidates": "Candidați de contactat",
+      "staleVacancies": "Posturi deschise de mult",
+      "overdueTasks": "Sarcini expirate",
+      "waitingAfterOffer": "Așteaptă răspuns la ofertă peste 7 zile"
+    },
+    "team": {
+      "title": "Activitatea echipei în perioadă",
+      "reports": "Rapoarte detaliate",
+      "person": "Angajat",
+      "calls": "Apeluri",
+      "offers": "Oferte",
+      "newClients": "Clienți noi",
+      "vacancies": "Posturi",
+      "candidates": "Candidați procesați",
+      "hired": "Angajați",
+      "total": "Total"
+    },
+    "activity": {
+      "title": "Ultimele acțiuni",
+      "empty": "Încă nu s-a întâmplat nimic.",
+      "kinds": {
+        "employer_added": "Angajator adăugat",
+        "call": "Apel către client",
+        "offer": "Ofertă trimisă",
+        "vacancy_received": "Post primit",
+        "vacancy_handed": "Post transmis recrutorului",
+        "candidate_added": "Candidat adăugat",
+        "candidate_approved": "Candidat aprobat",
+        "candidate_hired": "Candidat angajat"
+      }
+    }
   }
 }

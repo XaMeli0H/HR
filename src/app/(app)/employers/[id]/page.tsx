@@ -91,6 +91,7 @@ export default async function EmployerPage({ params }: PageProps<'/employers/[id
           employer.nextContactOn && (
             <span className={overdue ? 'text-danger font-medium' : undefined}>
               {formatDate(employer.nextContactOn)}
+              {employer.nextContactTime && ` ${employer.nextContactTime}`}
               {overdue && ` (${t('history.overdue')})`}
             </span>
           ),
@@ -165,6 +166,7 @@ export default async function EmployerPage({ params }: PageProps<'/employers/[id
               result: e.result,
               comment: e.comment,
               nextContactOn: e.nextContactOn,
+              nextContactTime: e.nextContactTime,
               userName: e.userName,
             }))}
           />

@@ -77,6 +77,10 @@ export const candidateFilterSchema = z.object({
   /** Absent = `active` (the page default); `all` includes the inactive ones. */
   status: optionalParam(z.enum(CANDIDATE_STATUS_FILTERS)),
   country: optionalParam(z.string().regex(/^[A-Za-z]{2}$/)),
+  /** `local` = Moldova, `foreign` = any other country */
+  direction: optionalParam(z.enum(['local', 'foreign'])),
+  /** where the candidate is with an employer: `waiting` sent / at an interview, `ready` approved */
+  pipeline: optionalParam(z.enum(['waiting', 'ready'])),
   /** a user id, or `none` for candidates without a responsible person */
   responsible: optionalParam(z.union([z.literal('none'), z.coerce.number().int().positive()])),
   vacancy: optionalParam(z.coerce.number().int().positive()),

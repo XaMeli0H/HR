@@ -35,7 +35,8 @@
     "recruitmentFee": "Cost fix al recrutării",
     "result": "Rezultatul final",
     "direction": "Direcție",
-    "acceptedByUserId": "Cine a preluat postul"
+    "acceptedByUserId": "Cine a preluat postul",
+    "urgent": "Urgentă"
   },
   "statuses": {
     "closed": "Închisă",
@@ -70,7 +71,10 @@
     "hiddenArchived": "Ascunse la angajatori arhivați: {count, number}",
     "anyResponsible": "Toți recrutorii",
     "anyDirection": "Orice direcție",
-    "unassigned": "Nepredate recrutorului"
+    "unassigned": "Nepredate recrutorului",
+    "urgent": "Doar urgente",
+    "openedFrom": "Deschisă din",
+    "openedTo": "până la"
   },
   "placed": {
     "title": "Candidați angajați",
@@ -166,5 +170,10 @@
     "more": "Încă {count} în lista posturilor"
   },
   "notHandedOver": "Nepredat recrutorului",
-  "chooseDirection": "Alegeți direcția"
+  "chooseDirection": "Alegeți direcția",
+  "urgentBadge": "Urgent",
+  "urgentValues": {
+    "yes": "da",
+    "no": "nu"
+  }
 }

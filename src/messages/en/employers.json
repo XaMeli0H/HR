@@ -25,6 +25,7 @@
     "interest": "Staff of interest",
     "status": "Status",
     "nextContactOn": "Next contact",
+    "nextContactTime": "Contact time",
     "refusalReason": "Refusal reason",
     "refusalComment": "Reason details"
   },
@@ -43,7 +44,14 @@
     "anyStatus": "Any status",
     "anyManager": "Any manager",
     "anyDirection": "Any direction",
-    "direction": "Direction"
+    "direction": "Direction",
+    "show": "Tasks",
+    "showAll": "All",
+    "shows": {
+      "call": "Contact due",
+      "waiting": "Waiting for an answer",
+      "late": "Waiting over 7 days"
+    }
   },
   "vacanciesTitle": "Vacancies",
   "vacanciesEmpty": "This employer has no vacancies yet",

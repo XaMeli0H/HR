@@ -35,7 +35,8 @@
     "recruitmentFee": "Fixed recruitment fee",
     "result": "Final result",
     "direction": "Direction",
-    "acceptedByUserId": "Accepted by"
+    "acceptedByUserId": "Accepted by",
+    "urgent": "Urgent"
   },
   "statuses": {
     "closed": "Closed",
@@ -70,7 +71,10 @@
     "hiddenArchived": "Hidden with archived employers: {count, number}",
     "anyResponsible": "All recruiters",
     "anyDirection": "Any direction",
-    "unassigned": "Not handed to a recruiter"
+    "unassigned": "Not handed to a recruiter",
+    "urgent": "Urgent only",
+    "openedFrom": "Opened from",
+    "openedTo": "to"
   },
   "placed": {
     "title": "Placed candidates",
@@ -166,5 +170,10 @@
     "more": "{count} more in the vacancy list"
   },
   "notHandedOver": "Not handed to a recruiter",
-  "chooseDirection": "Choose a direction"
+  "chooseDirection": "Choose a direction",
+  "urgentBadge": "Urgent",
+  "urgentValues": {
+    "yes": "yes",
+    "no": "no"
+  }
 }

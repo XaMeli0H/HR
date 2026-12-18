@@ -25,6 +25,7 @@
     "interest": "Personal de interes",
     "status": "Statut",
     "nextContactOn": "Următorul contact",
+    "nextContactTime": "Ora contactului",
     "refusalReason": "Motivul refuzului",
     "refusalComment": "Detalii despre motiv"
   },
@@ -43,7 +44,14 @@
     "anyStatus": "Orice statut",
     "anyManager": "Orice manager",
     "anyDirection": "Orice direcție",
-    "direction": "Direcție"
+    "direction": "Direcție",
+    "show": "Sarcini",
+    "showAll": "Toate",
+    "shows": {
+      "call": "Trebuie contactați",
+      "waiting": "Așteaptă răspuns la ofertă",
+      "late": "Așteaptă răspuns peste 7 zile"
+    }
   },
   "vacanciesTitle": "Posturi vacante",
   "vacanciesEmpty": "Angajatorul nu are încă posturi vacante",

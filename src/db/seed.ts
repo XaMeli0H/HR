@@ -131,6 +131,7 @@ async function seedEmployers({ db, today, userId }: Ctx): Promise<Demand> {
     // Not handed to a recruiter yet: shows on the dashboard.
     direction: 'local',
     acceptedByUserId: userId,
+    urgent: true,
   });
   const field = await createVacancy(db, {
     employerId: agro.id,
@@ -174,7 +175,7 @@ async function seedSales(ctx: Ctx, { retail, agro }: Demand): Promise<void> {
   });
   await addInteraction(db, { employerId: build.id, at: at(-6), type: 'call', result: 'Интересуются, просили прислать условия' }, userId);
   await addOffer(db, { employerId: build.id, title: 'Строители: местные и иностранные', direction: 'both', sentOn: daysFromToday(ctx, -5) }, null, userId);
-  await addInteraction(db, { employerId: build.id, at: at(-2), type: 'follow_up', result: 'Изучают, ответят после совещания', nextContactOn: daysFromToday(ctx, 0) }, userId);
+  await addInteraction(db, { employerId: build.id, at: at(-2), type: 'follow_up', result: 'Изучают, ответят после совещания', nextContactOn: daysFromToday(ctx, 0), nextContactTime: '11:00' }, userId);
 }
 
 // Candidates
@@ -495,7 +496,7 @@ async function seedVacancyWork(ctx: Ctx, demand: Demand, people: Candidate[]): P
 async function seedDeadlines(ctx: Ctx, people: Candidate[]): Promise<void> {
   const by = (last: string) => people.find((p) => p.lastName === last)!;
   await createDeadline(ctx.db, { title: 'Подать документы на разрешение', dueDate: daysFromToday(ctx, -5), candidateId: by('Karimov').id, assignedUserId: ctx.userId }, ctx.userId);
-  await createDeadline(ctx.db, { title: 'Встретить в аэропорту', dueDate: daysFromToday(ctx, 3), candidateId: by('Perera').id, assignedUserId: ctx.userId, notes: 'Рейс прибывает утром' }, ctx.userId);
+  await createDeadline(ctx.db, { title: 'Встретить в аэропорту', dueDate: daysFromToday(ctx, 3), dueTime: '07:30', candidateId: by('Perera').id, assignedUserId: ctx.userId, notes: 'Рейс прибывает утром' }, ctx.userId);
   await createDeadline(ctx.db, { title: 'Сверить акты с Fresh Market', dueDate: daysFromToday(ctx, 20), assignedUserId: ctx.userId }, ctx.userId);
   const done = await createDeadline(ctx.db, { title: 'Заказать перевод диплома', dueDate: daysFromToday(ctx, -10), candidateId: by('Hossain').id }, ctx.userId);
   await completeDeadline(ctx.db, done.id);

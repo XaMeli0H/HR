@@ -21,7 +21,7 @@ export function VacancyFilters({ filter, employers, users, hidden = 0, showAllHr
   const active = Object.values(filter).some(Boolean);
   // Set controls behind the phone's "Filters" button (everything but the search field).
   const td = useTranslations('common.directions');
-  const setCount = [filter.status, filter.employerId, filter.userId, filter.direction, filter.unassigned, filter.includeArchived].filter(Boolean).length;
+  const setCount = [filter.status, filter.employerId, filter.userId, filter.direction, filter.unassigned, filter.urgent, filter.from, filter.to, filter.includeArchived].filter(Boolean).length;
   return (
     <form method="get" action="/vacancies" className="mb-4 flex flex-wrap items-center gap-2">
       <Input
@@ -68,6 +68,18 @@ export function VacancyFilters({ filter, employers, users, hidden = 0, showAllHr
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="unassigned" value="1" defaultChecked={filter.unassigned} className="accent-accent size-4" />
           {t('filters.unassigned')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="urgent" value="1" defaultChecked={filter.urgent} className="accent-accent size-4" />
+          {t('filters.urgent')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          {t('filters.openedFrom')}
+          <Input type="date" name="from" defaultValue={filter.from ?? ''} className="sm:w-40" />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          {t('filters.openedTo')}
+          <Input type="date" name="to" defaultValue={filter.to ?? ''} className="sm:w-40" />
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input

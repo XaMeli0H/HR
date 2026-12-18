@@ -30,6 +30,8 @@ export async function VacancyHistory({
         return formatMoney(Number(raw), currency, locale);
       case 'searchUntil':
         return formatDate(String(raw));
+      case 'urgent':
+        return t(raw ? 'urgentValues.yes' : 'urgentValues.no');
       default:
         return String(raw);
     }

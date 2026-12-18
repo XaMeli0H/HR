@@ -82,7 +82,15 @@
     "addedFrom": "Adăugat din",
     "addedTo": "până",
     "followup": "De contactat acum",
-    "stuck": "Doar cei blocați"
+    "stuck": "Doar cei blocați",
+    "direction": "Direcție",
+    "anyDirection": "Toate direcțiile",
+    "pipeline": "La angajator",
+    "anyPipeline": "Orice etapă la angajator",
+    "pipelines": {
+      "waiting": "Așteaptă răspunsul angajatorului",
+      "ready": "Gata de angajare"
+    }
   },
   "tabs": {
     "overview": "Prezentare",

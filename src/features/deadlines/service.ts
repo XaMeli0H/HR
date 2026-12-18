@@ -9,6 +9,8 @@ export type DeadlineInput = {
   title: string;
   /** `YYYY-MM-DD`. */
   dueDate: string;
+  /** `HH:MM`, optional */
+  dueTime?: string | null;
   candidateId?: number | null;
   assignedUserId?: number | null;
   notes?: string | null;
@@ -54,6 +56,7 @@ export async function createDeadline(db: Db, input: DeadlineInput, _userId?: num
       roomId: db.roomId,
       title,
       dueDate: input.dueDate,
+      dueTime: input.dueTime || null,
       candidateId: input.candidateId ?? null,
       assignedUserId: input.assignedUserId ?? null,
       notes: input.notes?.trim() || null,

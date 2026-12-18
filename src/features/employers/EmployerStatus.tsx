@@ -67,6 +67,11 @@ export function ChangeStatusButton({ employerId, status, today }: Props) {
               <Input id="status-next" name="nextContactOn" type="date" min={today} required={next === 'callback'} />
             </Field>
           )}
+          {next !== 'refused' && next !== 'paused' && (
+            <Field label={t('fields.nextContactTime')} htmlFor="status-next-time" error={fieldError('nextContactTime')}>
+              <Input id="status-next-time" name="nextContactTime" type="time" />
+            </Field>
+          )}
           {next === 'refused' && (
             <>
               <Field label={t('fields.refusalReason')} htmlFor="status-reason" error={fieldError('refusalReason')}>

@@ -25,6 +25,7 @@
     "interest": "Интересует персонал",
     "status": "Статус",
     "nextContactOn": "Следующий контакт",
+    "nextContactTime": "Время контакта",
     "refusalReason": "Причина отказа",
     "refusalComment": "Подробнее о причине"
   },
@@ -43,7 +44,14 @@
     "anyStatus": "Любой статус",
     "anyManager": "Любой менеджер",
     "anyDirection": "Любое направление",
-    "direction": "Направление"
+    "direction": "Направление",
+    "show": "Задачи",
+    "showAll": "Все",
+    "shows": {
+      "call": "Пора связаться",
+      "waiting": "Ждут ответа на КП",
+      "late": "Ждут ответа больше 7 дней"
+    }
   },
   "vacanciesTitle": "Вакансии",
   "vacanciesEmpty": "У работодателя пока нет вакансий",

@@ -71,6 +71,16 @@ export function CandidateFilters({
           emptyLabel={t('candidates.filters.anyCountry')}
           className="sm:w-48"
         />
+        <Select name="direction" defaultValue={filter.direction ?? ''} aria-label={t('candidates.filters.direction')} className="sm:w-auto">
+          <option value="">{t('candidates.filters.anyDirection')}</option>
+          <option value="local">{t('common.directions.local')}</option>
+          <option value="foreign">{t('common.directions.foreign')}</option>
+        </Select>
+        <Select name="pipeline" defaultValue={filter.pipeline ?? ''} aria-label={t('candidates.filters.pipeline')} className="sm:w-auto">
+          <option value="">{t('candidates.filters.anyPipeline')}</option>
+          <option value="waiting">{t('candidates.filters.pipelines.waiting')}</option>
+          <option value="ready">{t('candidates.filters.pipelines.ready')}</option>
+        </Select>
         <Select
           name="responsible"
           defaultValue={filter.responsible ?? ''}

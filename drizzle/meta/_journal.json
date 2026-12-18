@@ -71,6 +71,13 @@
       "when": 1797591013345,
       "tag": "0009_melted_moira_mactaggert",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797612708873,
+      "tag": "0010_jittery_shaman",
+      "breakpoints": true
     }
   ]
 }

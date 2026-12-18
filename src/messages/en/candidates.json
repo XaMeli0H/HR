@@ -82,7 +82,15 @@
     "addedFrom": "Added from",
     "addedTo": "to",
     "followup": "Time to contact",
-    "stuck": "Stuck only"
+    "stuck": "Stuck only",
+    "direction": "Direction",
+    "anyDirection": "All directions",
+    "pipeline": "With employer",
+    "anyPipeline": "Any stage with employer",
+    "pipelines": {
+      "waiting": "Waiting for the employer",
+      "ready": "Ready to hire"
+    }
   },
   "tabs": {
     "overview": "Overview",

@@ -31,6 +31,9 @@ function DeadlineForm({ today, candidateId, candidates, users, onDone }: Props &
         <Field label={t('fields.dueDate')} htmlFor="deadline-date" error={fieldError('dueDate')}>
           <Input id="deadline-date" name="dueDate" type="date" required defaultValue={today} />
         </Field>
+        <Field label={t('fields.dueTime')} htmlFor="deadline-time" error={fieldError('dueTime')}>
+          <Input id="deadline-time" name="dueTime" type="time" />
+        </Field>
         <Field label={t('fields.assignee')} htmlFor="deadline-assignee" error={fieldError('assignedUserId')}>
           <Select id="deadline-assignee" name="assignedUserId" defaultValue="">
             <option value="">{t('noAssignee')}</option>

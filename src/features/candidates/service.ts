@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, max, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
 import {
   candidates,
@@ -25,7 +25,7 @@ import { daysOnStage } from './tracker';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
 import type { Currency } from '@/lib/money';
 import type { Stage } from '@/lib/stages';
-import type { RejectionReason } from '@/db/enums';
+import type { RejectionReason, VacancyCandidateStage } from '@/db/enums';
 
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
 export type Candidate = typeof candidates.$inferSelect;
@@ -138,6 +138,10 @@ export type CandidateFilter = {
   stage?: Stage;
   status?: CandidateStatus;
   country?: string;
+  /** `local` = Moldova, `foreign` = any other country */
+  direction?: 'local' | 'foreign';
+  /** proposed to a vacancy and `waiting` for the employer (sent / interview) or `ready` (approved) */
+  pipeline?: 'waiting' | 'ready';
   /** a user id, or `none` for candidates without a responsible person */
   responsible?: number | 'none';
   /** candidates proposed for this vacancy (any stage) */
@@ -191,6 +195,20 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
   if (filter.stage) conditions.push(eq(candidates.stage, filter.stage));
   if (filter.status) conditions.push(eq(candidates.status, filter.status));
   if (filter.country) conditions.push(eq(candidates.country, filter.country.toUpperCase()));
+  if (filter.direction === 'local') conditions.push(eq(candidates.country, 'MD'));
+  if (filter.direction === 'foreign') conditions.push(ne(candidates.country, 'MD'));
+  if (filter.pipeline) {
+    const stages: VacancyCandidateStage[] = filter.pipeline === 'waiting' ? ['sent_to_client', 'interview'] : ['approved'];
+    conditions.push(
+      inArray(
+        candidates.id,
+        db
+          .select({ id: vacancyCandidates.candidateId })
+          .from(vacancyCandidates)
+          .where(and(eq(vacancyCandidates.roomId, db.roomId), inArray(vacancyCandidates.stage, stages))),
+      ),
+    );
+  }
   if (filter.ids) conditions.push(filter.ids.length ? inArray(candidates.id, filter.ids) : sql`0`);
 
   if (filter.responsible === 'none') conditions.push(isNull(candidates.responsibleUserId));

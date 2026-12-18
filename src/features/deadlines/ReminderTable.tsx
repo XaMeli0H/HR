@@ -52,6 +52,7 @@ export function ReminderTable({ reminders, showCandidate = true, actions = true 
               <Td className="whitespace-nowrap">
                 <span className={cn('block', tone === 'danger' && 'text-danger font-medium', tone === 'warning' && 'text-warning font-medium')}>
                   {formatDate(r.dueDate)}
+                  {r.dueTime && ` ${r.dueTime}`}
                 </span>
                 <span className="text-muted block text-xs">
                   {r.overdue ? t('deadlines.overdueBy', { days: -r.daysLeft }) : t('deadlines.daysLeft', { days: r.daysLeft })}

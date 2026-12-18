@@ -30,8 +30,8 @@ export default async function VacanciesPage({ searchParams }: PageProps<'/vacanc
   const users = people.filter((u) => u.disabledAt === null || u.id === filter.userId);
   const vacancies = list.rows;
   const filtered = list.hidden > 0 || Object.values(filter).some(Boolean);
-  const { includeArchived, unassigned, ...rest } = filter;
-  const params = { ...rest, unassigned: unassigned ? '1' : undefined, archived: includeArchived ? '1' : undefined };
+  const { includeArchived, unassigned, urgent, ...rest } = filter;
+  const params = { ...rest, unassigned: unassigned ? '1' : undefined, urgent: urgent ? '1' : undefined, archived: includeArchived ? '1' : undefined };
 
   return (
     <>

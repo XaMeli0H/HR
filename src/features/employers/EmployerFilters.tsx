@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button, buttonClass, FilterToggle, Input, Select } from '@/components/ui';
+import { EMPLOYER_SHOW, type EmployerShow } from './schema';
 import { EMPLOYER_STATUSES, RECRUITMENT_DIRECTIONS, type EmployerStatus, type RecruitmentDirection } from '@/db/enums';
 
 type EmployerFiltersProps = {
@@ -13,6 +14,7 @@ type EmployerFiltersProps = {
   status?: EmployerStatus;
   userId?: number;
   direction?: RecruitmentDirection;
+  show?: EmployerShow;
   users: { id: number; name: string }[];
 };
 
@@ -25,12 +27,13 @@ export function EmployerFilters({
   status,
   userId,
   direction,
+  show,
   users,
 }: EmployerFiltersProps) {
   const t = useTranslations('employers.filters');
   const te = useTranslations('employers');
   const td = useTranslations('common.directions');
-  const active = [includeArchived, status, userId, direction].filter(Boolean).length;
+  const active = [includeArchived, status, userId, direction, show].filter(Boolean).length;
   return (
     <form method="get" action="/employers" className="mb-4 flex flex-wrap items-center gap-2">
       <Input
@@ -63,6 +66,14 @@ export function EmployerFilters({
           {RECRUITMENT_DIRECTIONS.map((d) => (
             <option key={d} value={d}>
               {td(d)}
+            </option>
+          ))}
+        </Select>
+        <Select name="show" defaultValue={show ?? ''} aria-label={t('show')} className="w-auto">
+          <option value="">{t('showAll')}</option>
+          {EMPLOYER_SHOW.map((s) => (
+            <option key={s} value={s}>
+              {t(`shows.${s}`)}
             </option>
           ))}
         </Select>

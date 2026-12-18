@@ -3,16 +3,23 @@ import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { Card, PageHeader } from '@/components/ui';
 import { roomDb } from '@/lib/room';
 import { AttentionBlock } from '@/features/dashboard/AttentionBlock';
-import { FollowUpBlock } from '@/features/dashboard/FollowUpBlock';
-import { followUpList } from '@/features/dashboard/followUps';
+import { loadPanel } from '@/features/dashboard/panel';
+import {
+  ActivityBlock,
+  ControlBlock,
+  MyTasksBlock,
+  PanelSwitches,
+  RecruitingBlock,
+  SalesBlock,
+  TeamBlock,
+} from '@/features/dashboard/PanelBlocks';
+import { PANEL_PERIODS, type PanelPeriod } from '@/features/dashboard/rules';
 import { attentionList, commissionForPeriod, expensesForMonth, stageCounts } from '@/features/dashboard/service';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
 import { listReminders } from '@/features/deadlines/reminders';
 import { getBaseCurrency, getStaleDays } from '@/features/settings/service';
 import { listStaleVacancies, STALE_VACANCY_DAYS } from '@/features/vacancies/pipeline';
 import { StaleVacancies } from '@/features/vacancies/StaleVacancies';
-import { SalesTasksBlock } from '@/features/employers/SalesTasksBlock';
-import { salesTasks } from '@/features/employers/tasks';
 import { requireUser } from '@/lib/auth';
 import { monthOf, today } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
@@ -30,7 +37,14 @@ const HORIZON_DAYS = 30;
 export default async function DashboardPage({ searchParams }: PageProps<'/'>) {
   const db = await roomDb();
   const user = await requireUser();
-  const scope = (await searchParams).tasks === 'all' ? 'all' : 'mine';
+  const params = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const scope = one(params.tasks) === 'all' ? 'all' : 'mine';
+  const periodParam = one(params.period);
+  const period: PanelPeriod = PANEL_PERIODS.includes(periodParam as PanelPeriod) ? (periodParam as PanelPeriod) : 'week';
+  const directionParam = one(params.direction);
+  const direction: 'local' | 'foreign' | undefined =
+    directionParam === 'local' || directionParam === 'foreign' ? directionParam : undefined;
   const todayDate = today();
   const month = monthOf(todayDate);
   const now = (await getNow()).getTime();
@@ -47,8 +61,15 @@ export default async function DashboardPage({ searchParams }: PageProps<'/'>) {
     listStaleVacancies(db, todayDate),
   ]);
   const staleDays = await getStaleDays(db);
-  const tasks = await salesTasks(db, { today: todayDate, userId: scope === 'mine' ? user.id : undefined });
-  const followUps = await followUpList(db, { now, today: todayDate, staleDays });
+  const panel = await loadPanel(db, {
+    today: todayDate,
+    now,
+    period,
+    direction,
+    staleDays,
+    userId: scope === 'mine' ? user.id : undefined,
+  });
+  const links = { direction, ...panel.range };
   const attention = await attentionList(db, { now, today: todayDate, limit: ATTENTION_LIMIT, reminders: allReminders });
   const reminders = allReminders.filter((r) => r.daysLeft <= HORIZON_DAYS);
   const [y, m] = month.split('-').map(Number);
@@ -64,14 +85,25 @@ export default async function DashboardPage({ searchParams }: PageProps<'/'>) {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} />
+      <PanelSwitches direction={direction} period={period} scope={scope} />
 
-      <SalesTasksBlock tasks={tasks} today={todayDate} scope={scope} limit={ATTENTION_LIMIT} />
+      <MyTasksBlock tasks={panel.tasks} scope={scope} />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <SalesBlock sales={panel.sales} links={links} />
+        <RecruitingBlock recruiting={panel.recruiting} links={links} />
+        <ControlBlock control={panel.control} links={links} />
+      </div>
+
+      <TeamBlock team={panel.team} links={links} />
+
+      <ActivityBlock items={panel.activity} />
+
+      <div id="stale" className="scroll-mt-4">
+        <StaleVacancies rows={staleVacancies} days={STALE_VACANCY_DAYS} limit={ATTENTION_LIMIT} />
+      </div>
 
       <AttentionBlock counts={counts} rows={attention} />
-
-      <FollowUpBlock rows={followUps} staleDays={staleDays} limit={ATTENTION_LIMIT} />
-
-      <StaleVacancies rows={staleVacancies} days={STALE_VACANCY_DAYS} limit={ATTENTION_LIMIT} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title={t('expenses.title', { month: monthLabel })}>

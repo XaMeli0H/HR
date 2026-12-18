@@ -59,6 +59,8 @@ const vacancyFieldsSchema = z.object({
   acceptedByUserId: optionalId,
   direction: optionalEnum(RECRUITMENT_DIRECTIONS),
   result: optionalText(5000),
+  /** Checkbox: present (any value) when ticked. */
+  urgent: z.preprocess((v) => v !== undefined && v !== null && v !== '' && v !== false, z.boolean()),
 });
 
 export const createVacancySchema = vacancyFieldsSchema;
@@ -79,14 +81,20 @@ export const vacancyFilterSchema = z
     direction: optionalParam(z.enum(RECRUITMENT_DIRECTIONS)),
     /** `unassigned=1`: active vacancies not yet handed to a recruiter. */
     unassigned: optionalParam(z.literal('1')),
+    /** `urgent=1`: only active vacancies marked urgent. */
+    urgent: optionalParam(z.literal('1')),
+    /** opened from / to, `YYYY-MM-DD` inclusive */
+    from: optionalParam(z.iso.date()),
+    to: optionalParam(z.iso.date()),
     /** `archived=1`: include vacancies of archived employers. */
     archived: optionalParam(z.literal('1')),
     /** 1-based page of the list; clamped by the service. */
     page: optionalParam(z.coerce.number().int().positive()),
   })
-  .transform(({ archived, unassigned, ...rest }) => ({
+  .transform(({ archived, unassigned, urgent, ...rest }) => ({
     ...rest,
     unassigned: unassigned === '1',
+    urgent: urgent === '1',
     includeArchived: archived === '1',
   }));
 

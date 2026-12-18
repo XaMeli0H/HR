@@ -207,6 +207,8 @@ export const employers = sqliteTable(
     status: text('status', { enum: EMPLOYER_STATUSES }).notNull().default('new'),
     /** the next planned contact, `YYYY-MM-DD`; required while the status is `callback` */
     nextContactOn: text('nextContactOn'),
+    /** optional time of the next contact, `HH:MM` */
+    nextContactTime: text('nextContactTime'),
     /** set only while the status is `refused` */
     refusalReason: text('refusalReason', { enum: EMPLOYER_REFUSAL_REASONS }),
     refusalComment: text('refusalComment'),
@@ -232,6 +234,7 @@ export const employerInteractions = sqliteTable(
     result: text('result').notNull(),
     comment: text('comment'),
     nextContactOn: text('nextContactOn'),
+    nextContactTime: text('nextContactTime'),
     /** the manager who did it */
     userId: integer('userId').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
@@ -313,6 +316,8 @@ export const vacancies = sqliteTable(
     direction: text('direction', { enum: RECRUITMENT_DIRECTIONS }),
     /** the sales manager who took the vacancy from the client */
     acceptedByUserId: integer('acceptedByUserId').references(() => users.id, { onDelete: 'set null' }),
+    /** marked urgent by the team; shown first and counted on the dashboard */
+    urgent: integer('urgent', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [index('vacancies_room').on(t.roomId)],
 );
@@ -507,6 +512,8 @@ export const deadlines = sqliteTable(
     candidateId: integer('candidateId').references(() => candidates.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
     dueDate: text('dueDate').notNull(),
+    /** optional time, `HH:MM` */
+    dueTime: text('dueTime'),
     doneAt: integer('doneAt'),
     assignedUserId: integer('assignedUserId').references(() => users.id, { onDelete: 'set null' }),
     notes: text('notes'),

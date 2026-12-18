@@ -28,6 +28,8 @@ export type Reminder = {
   /** Only for documents: the UI renders the localized type label. */
   documentType?: DocumentType;
   dueDate: string;
+  /** Manual tasks: optional `HH:MM`. */
+  dueTime?: string | null;
   /** Negative when overdue; due today is 0. */
   daysLeft: number;
   overdue: boolean;
@@ -108,6 +110,7 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
       candidateName: nameOf(d.candidateId),
       title: d.title,
       dueDate: d.dueDate,
+      dueTime: d.dueTime,
       notes: d.notes,
       assignedUserName: d.assignedUserId === null ? null : (userNames.get(d.assignedUserId) ?? null),
     });
@@ -200,6 +203,7 @@ export async function listCandidateReminders(db: Db, candidateId: number, today:
       candidateName: `${firstName} ${lastName}`,
       title: d.title,
       dueDate: d.dueDate,
+      dueTime: d.dueTime,
       notes: d.notes,
       assignedUserName: userName,
       daysLeft,

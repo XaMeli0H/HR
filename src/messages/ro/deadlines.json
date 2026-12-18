@@ -18,6 +18,7 @@
   "fields": {
     "title": "De făcut",
     "dueDate": "Termen",
+    "dueTime": "Ora",
     "candidate": "Candidat",
     "assignee": "Responsabil",
     "notes": "Notă",
@@ -43,7 +44,8 @@
     "titleRequired": "Indicați ce trebuie făcut",
     "dateInvalid": "Indicați data",
     "userNotFound": "Angajatul nu a fost găsit",
-    "userDeactivated": "Acest angajat este dezactivat, alegeți altul"
+    "userDeactivated": "Acest angajat este dezactivat, alegeți altul",
+    "timeInvalid": "Indicați ora în formatul HH:MM"
   },
   "doneHint": "Ultimele 50 finalizate, cele mai recente primele. Un termen marcat din greșeală poate fi redeschis.",
   "housingCheckout": "Plecare planificată: {place}",

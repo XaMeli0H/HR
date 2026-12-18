@@ -197,6 +197,10 @@ export function VacancyForm({ vacancy, employers, users, employerId, currentUser
               ))}
             </Select>,
           )}
+          <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
+            <input type="checkbox" name="urgent" value="1" defaultChecked={vacancy?.urgent ?? false} className="accent-accent size-4" />
+            {t('fields.urgent')}
+          </label>
         </div>
       </Card>
 

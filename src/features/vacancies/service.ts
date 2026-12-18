@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, lte, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '@/db';
 import { ACTIVE_VACANCY_STATUSES, isVacancyActive, type EmploymentType, type RecruitmentDirection, type SalaryBasis, type VacancyStatus } from '@/db/enums';
@@ -52,6 +52,7 @@ export type VacancyInput = {
   direction?: RecruitmentDirection | null;
   /** the sales manager who took the vacancy from the client */
   acceptedByUserId?: number | null;
+  urgent?: boolean;
 };
 
 const text = (value: string | null | undefined) => value?.trim() || null;
@@ -75,6 +76,7 @@ function toRow(input: VacancyInput) {
     result: text(input.result),
     direction: input.direction ?? null,
     acceptedByUserId: input.acceptedByUserId ?? null,
+    urgent: input.urgent ?? false,
     employerId: input.employerId,
     title: input.title.trim(),
     location: input.location?.trim() || null,
@@ -134,7 +136,7 @@ async function checkInput(db: Db, input: VacancyInput): Promise<void> {
 }
 
 /** Fields whose change is written to the vacancy history with old and new value. */
-const TRACKED = ['status', 'responsibleUserId', 'acceptedByUserId', 'direction', 'headcount', 'searchUntil', 'salaryMinor', 'salaryMaxMinor'] as const;
+const TRACKED = ['status', 'responsibleUserId', 'acceptedByUserId', 'direction', 'headcount', 'searchUntil', 'salaryMinor', 'salaryMaxMinor', 'urgent'] as const;
 
 export async function createVacancy(db: Db, input: VacancyInput, userId: number | null = null): Promise<Vacancy> {
   await checkInput(db, input);
@@ -207,6 +209,11 @@ export type VacancyFilter = {
   direction?: RecruitmentDirection;
   /** `1`: only active vacancies that have no responsible recruiter yet */
   unassigned?: boolean;
+  /** only active vacancies marked urgent */
+  urgent?: boolean;
+  /** opened on or after / on or before, `YYYY-MM-DD` */
+  from?: string;
+  to?: string;
 };
 
 function matches(item: VacancyListItem, q: string): boolean {
@@ -226,6 +233,9 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
   if (filter.userId) conditions.push(eq(vacancies.responsibleUserId, filter.userId));
   if (filter.direction) conditions.push(eq(vacancies.direction, filter.direction));
   if (filter.unassigned) conditions.push(isNull(vacancies.responsibleUserId));
+  if (filter.urgent) conditions.push(eq(vacancies.urgent, true));
+  if (filter.from) conditions.push(gte(vacancies.openedAt, filter.from));
+  if (filter.to) conditions.push(lte(vacancies.openedAt, filter.to));
   const acceptedBy = alias(users, 'acceptedBy');
 
   const rows = await db
@@ -253,7 +263,7 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
       acceptedByName: row.acceptedByName,
     }))
     .filter((item) => !q || matches(item, q))
-    .filter((item) => !filter.unassigned || isVacancyActive(item.status));
+    .filter((item) => !(filter.unassigned || filter.urgent) || isVacancyActive(item.status));
 }
 
 export type VacancyPageFilter = VacancyFilter & { includeArchived?: boolean; page?: number };

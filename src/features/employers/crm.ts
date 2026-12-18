@@ -75,6 +75,7 @@ async function writeEntry(
     comment?: string | null;
     direction?: EmployerInterest | null;
     nextContactOn?: string | null;
+    nextContactTime?: string | null;
     userId: number | null;
   },
 ) {
@@ -89,6 +90,7 @@ async function writeEntry(
       comment: entry.comment?.trim() || null,
       direction: entry.direction ?? null,
       nextContactOn: entry.nextContactOn || null,
+      nextContactTime: (entry.nextContactOn && entry.nextContactTime) || null,
       userId: entry.userId,
       createdAt: Date.now(),
     })
@@ -103,7 +105,7 @@ async function setStatus(
   employerId: number,
   status: EmployerStatus,
   userId: number | null,
-  extra: { comment?: string | null; nextContactOn?: string | null } = {},
+  extra: { comment?: string | null; nextContactOn?: string | null; nextContactTime?: string | null } = {},
 ) {
   const now = Date.now();
   await tx
@@ -112,8 +114,8 @@ async function setStatus(
       status,
       statusChangedAt: now,
       ...(status === 'refused' ? {} : { refusalReason: null, refusalComment: null }),
-      ...(CLOSED_STATUSES.includes(status) ? { nextContactOn: null } : {}),
-      ...(extra.nextContactOn ? { nextContactOn: extra.nextContactOn } : {}),
+      ...(CLOSED_STATUSES.includes(status) ? { nextContactOn: null, nextContactTime: null } : {}),
+      ...(extra.nextContactOn ? { nextContactOn: extra.nextContactOn, nextContactTime: extra.nextContactTime || null } : {}),
     })
     .where(and(eq(employers.id, employerId), eq(employers.roomId, roomId)));
   await writeEntry(tx, roomId, {
@@ -123,6 +125,7 @@ async function setStatus(
     result: status,
     comment: extra.comment,
     nextContactOn: extra.nextContactOn,
+    nextContactTime: extra.nextContactTime,
     userId,
   });
 }
@@ -131,6 +134,8 @@ export type StatusInput = {
   employerId: number;
   status: EmployerStatus;
   nextContactOn?: string | null;
+  /** `HH:MM`, only with a date */
+  nextContactTime?: string | null;
   refusalReason?: EmployerRefusalReason | null;
   refusalComment?: string | null;
   comment?: string | null;
@@ -160,6 +165,7 @@ export async function changeEmployerStatus(db: Db, input: StatusInput, userId: n
     await setStatus(tx, roomId, input.employerId, input.status, userId, {
       comment: input.status === 'refused' ? input.refusalComment : input.comment,
       nextContactOn: CLOSED_STATUSES.includes(input.status) ? null : input.nextContactOn,
+      nextContactTime: CLOSED_STATUSES.includes(input.status) ? null : input.nextContactTime,
     });
     if (input.status === 'refused') {
       await tx
@@ -200,6 +206,8 @@ export type InteractionInput = {
   result: string;
   comment?: string | null;
   nextContactOn?: string | null;
+  /** `HH:MM`, only with a date */
+  nextContactTime?: string | null;
   /** the manager who did it; defaults to the one who writes it down */
   userId?: number | null;
 };
@@ -237,7 +245,7 @@ export async function addInteraction(db: Db, input: InteractionInput, authorId: 
     if (latest?.id === row.id && !CLOSED_STATUSES.includes(employer.status)) {
       await tx
         .update(employers)
-        .set({ nextContactOn: input.nextContactOn || null })
+        .set({ nextContactOn: input.nextContactOn || null, nextContactTime: (input.nextContactOn && input.nextContactTime) || null })
         .where(and(eq(employers.id, input.employerId), eq(employers.roomId, roomId)));
     }
     return row;

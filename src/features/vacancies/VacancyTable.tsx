@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { Table, Td, Th } from '@/components/ui';
+import { Badge, Table, Td, Th } from '@/components/ui';
 import { isVacancyActive } from '@/db/enums';
 import { bpsToPercentInput } from './percent';
 import { formatSalaryRange } from './salary';
@@ -40,6 +40,11 @@ export function VacancyTable({ vacancies, showEmployer = true }: { vacancies: Va
               <Link href={`/vacancies/${v.id}`} className="hover:text-accent">
                 {v.title}
               </Link>
+              {v.urgent && (
+                <span className="ml-2">
+                  <Badge tone="danger">{t('urgentBadge')}</Badge>
+                </span>
+              )}
             </Td>
             {showEmployer && (
               <Td label={t('fields.employer')}>

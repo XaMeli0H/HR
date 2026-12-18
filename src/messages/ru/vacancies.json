@@ -35,7 +35,8 @@
     "recruitmentFee": "Фиксированная стоимость подбора",
     "result": "Итоговый результат",
     "direction": "Направление",
-    "acceptedByUserId": "Кто принял вакансию"
+    "acceptedByUserId": "Кто принял вакансию",
+    "urgent": "Срочная"
   },
   "statuses": {
     "closed": "Закрыта",
@@ -70,7 +71,10 @@
     "hiddenArchived": "Скрыто у архивных работодателей: {count, number}",
     "anyResponsible": "Все рекрутеры",
     "anyDirection": "Любое направление",
-    "unassigned": "Не переданы рекрутеру"
+    "unassigned": "Не переданы рекрутеру",
+    "urgent": "Только срочные",
+    "openedFrom": "Открыта с",
+    "openedTo": "по"
   },
   "placed": {
     "title": "Трудоустроенные кандидаты",
@@ -166,5 +170,10 @@
     "more": "Ещё {count} — в списке вакансий"
   },
   "notHandedOver": "Не передана рекрутеру",
-  "chooseDirection": "Выберите направление"
+  "chooseDirection": "Выберите направление",
+  "urgentBadge": "Срочно",
+  "urgentValues": {
+    "yes": "да",
+    "no": "нет"
+  }
 }

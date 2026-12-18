@@ -1,7 +1,9 @@
 import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { ACTIVE_VACANCY_STATUSES, type EmployerInterest, type EmployerStatus, isVacancyActive } from '@/db/enums';
 import type { Db } from '@/db';
-import { employers, placements, users, vacancies } from '@/db/schema';
+import { employerOffers, employers, placements, users, vacancies } from '@/db/schema';
+import { employerCallDue, employerWaiting, employerWaitingLong } from '@/features/dashboard/rules';
+import { dayOf, today as todayDate } from '@/lib/dates';
 import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { AppError } from '@/lib/action';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
@@ -98,6 +100,10 @@ export type EmployerListFilter = {
   salesUserId?: number;
   /** employers interested in this direction (or both) */
   direction?: 'local' | 'foreign';
+  /** dashboard lists: contact due, waiting for an answer, waiting too long */
+  show?: 'call' | 'waiting' | 'late';
+  /** «today» for `show` (defaults to the clock) */
+  today?: string;
 };
 
 /**
@@ -105,7 +111,7 @@ export type EmployerListFilter = {
  * for any alphabet. SQLite's LOWER/LIKE fold only ASCII, so the text search runs in JS.
  */
 export async function listEmployers(db: Db, filter: EmployerListFilter = {}): Promise<EmployerListItem[]> {
-  const [rows, vacancyRows] = await Promise.all([
+  const [rows, vacancyRows, offerRows] = await Promise.all([
     db
       .select({ employer: employers, salesName: users.name })
       .from(employers)
@@ -116,7 +122,22 @@ export async function listEmployers(db: Db, filter: EmployerListFilter = {}): Pr
       .select({ employerId: vacancies.employerId, status: vacancies.status, direction: vacancies.direction })
       .from(vacancies)
       .where(eq(vacancies.roomId, db.roomId)),
+    filter.show === 'late'
+      ? db
+          .select({ employerId: employerOffers.employerId, sentOn: employerOffers.sentOn })
+          .from(employerOffers)
+          .where(eq(employerOffers.roomId, db.roomId))
+      : Promise.resolve([]),
   ]);
+  const lastOffer = new Map<number, string>();
+  for (const o of offerRows) if ((lastOffer.get(o.employerId) ?? '') < o.sentOn) lastOffer.set(o.employerId, o.sentOn);
+  const day = filter.today ?? todayDate();
+  const shown = (e: Employer) =>
+    !filter.show ||
+    (filter.show === 'call' && employerCallDue(e, day)) ||
+    (filter.show === 'waiting' && employerWaiting(e)) ||
+    (filter.show === 'late' &&
+      employerWaitingLong(e, lastOffer.get(e.id) ?? (e.statusChangedAt ? dayOf(e.statusChangedAt) : dayOf(e.createdAt)), day));
   const counts = new Map<number, { open: number; closed: number; directions: Set<string> }>();
   for (const v of vacancyRows) {
     const c = counts.get(v.employerId) ?? { open: 0, closed: 0, directions: new Set<string>() };
@@ -130,6 +151,7 @@ export async function listEmployers(db: Db, filter: EmployerListFilter = {}): Pr
   return rows
     .filter((row) => !q || matches(row.employer, q))
     .filter((row) => !filter.status || row.employer.status === filter.status)
+    .filter((row) => shown(row.employer))
     .filter((row) => !filter.salesUserId || row.employer.salesUserId === filter.salesUserId)
     .filter(
       (row) =>
@@ -158,8 +180,8 @@ export type EmployerPage = Paginated<EmployerListItem> & {
 
 /** The employers list page: archived employers only when `includeArchived`, plus how many are hidden. */
 export async function listEmployersPage(db: Db, filter: EmployerPageFilter, pageSize = PAGE_SIZE): Promise<EmployerPage> {
-  const { q, status, salesUserId, direction } = filter;
-  const all = await listEmployers(db, { q, status, salesUserId, direction });
+  const { q, status, salesUserId, direction, show } = filter;
+  const all = await listEmployers(db, { q, status, salesUserId, direction, show });
   const rows = filter.includeArchived ? all : all.filter((e) => e.archivedAt === null);
   return { ...paginate(rows, filter.page ?? 1, pageSize), hidden: all.length - rows.length };
 }

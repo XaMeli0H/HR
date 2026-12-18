@@ -7,6 +7,10 @@ const optionalId = z.union([z.literal('').transform(() => null), id]).optional()
 export const createDeadlineSchema = z.object({
   title: z.string().trim().min(1, 'deadlines.errors.titleRequired').max(200),
   dueDate: z.iso.date('deadlines.errors.dateInvalid'),
+  dueTime: z
+    .union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'deadlines.errors.timeInvalid')])
+    .optional()
+    .transform((v) => v || null),
   candidateId: optionalId,
   assignedUserId: optionalId,
   notes: z.string().trim().max(1000).optional(),
