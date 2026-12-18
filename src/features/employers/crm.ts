@@ -244,7 +244,7 @@ export async function addInteraction(db: Db, input: InteractionInput, authorId: 
   });
 }
 
-/** Removes a manager's entry; automatic entries (status changes) stay. */
+/** Removes a manager's entry; automatic entries (offers, status changes) stay. */
 export async function deleteInteraction(db: Db, id: number): Promise<void> {
   const deleted = await db
     .delete(employerInteractions)

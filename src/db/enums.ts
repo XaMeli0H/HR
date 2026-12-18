@@ -161,12 +161,12 @@ export const EMPLOYER_REFUSAL_REASONS = ['own_hr', 'no_need', 'no_foreign', 'no_
 export type EmployerRefusalReason = (typeof EMPLOYER_REFUSAL_REASONS)[number];
 
 /**
- * Kinds of entries in an employer's history. The first five are written by a manager;
- * `status` is written automatically when the status changes.
+ * Kinds of entries in an employer's history. `offer` is written automatically when an offer
+ * is added in the offers block, `status` when the status changes; the rest are written by a manager.
  */
 export const EMPLOYER_INTERACTION_TYPES = ['call', 'message', 'meeting', 'offer', 'follow_up', 'status'] as const;
 export type EmployerInteractionType = (typeof EMPLOYER_INTERACTION_TYPES)[number];
-export const MANUAL_INTERACTION_TYPES = ['call', 'message', 'meeting', 'offer', 'follow_up'] as const satisfies readonly EmployerInteractionType[];
+export const MANUAL_INTERACTION_TYPES = ['call', 'message', 'meeting', 'follow_up'] as const satisfies readonly EmployerInteractionType[];
 
 /** The client's reaction to a commercial offer. */
 export const OFFER_REACTIONS = ['none', 'considering', 'interested', 'negotiating', 'accepted', 'declined'] as const;

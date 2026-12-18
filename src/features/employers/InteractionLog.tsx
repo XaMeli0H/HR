@@ -11,7 +11,7 @@ import {
   type EmployerInterest,
   type EmployerStatus,
 } from '@/db/enums';
-import { formatDate } from '@/lib/dates';
+import { formatDate, nowTime } from '@/lib/dates';
 import { addInteractionAction, deleteInteractionAction } from './crmActions';
 
 export type InteractionRow = {
@@ -39,6 +39,10 @@ type Props = {
   archived: boolean;
 };
 
+function isManual(type: string): boolean {
+  return (MANUAL_INTERACTION_TYPES as readonly string[]).includes(type);
+}
+
 function NextDate({ date, today }: { date: string; today: string }) {
   const t = useTranslations('employers.history');
   const overdue = date < today;
@@ -51,9 +55,16 @@ function NextDate({ date, today }: { date: string; today: string }) {
 }
 
 function InteractionForm(props: Omit<Props, 'entries' | 'archived'>) {
-  // Remounted after a save, which clears the typed values.
-  const [version, setVersion] = useState(0);
-  return <InteractionFormBody key={version} {...props} onSaved={() => setVersion((v) => v + 1)} />;
+  // Remounted after a save, which clears the typed values and puts the current time in.
+  const [fresh, setFresh] = useState({ version: 0, now: props.now });
+  return (
+    <InteractionFormBody
+      key={fresh.version}
+      {...props}
+      now={fresh.now}
+      onSaved={() => setFresh((f) => ({ version: f.version + 1, now: nowTime() }))}
+    />
+  );
 }
 
 function InteractionFormBody({
@@ -156,7 +167,7 @@ export function InteractionLog({ entries, archived, ...formProps }: Props) {
                 </p>
                 {e.comment && <p className="text-muted break-words whitespace-pre-wrap">{e.comment}</p>}
               </div>
-              {e.type !== 'status' && (
+              {isManual(e.type) && (
                 <ConfirmButton
                   variant="ghost"
                   size="sm"

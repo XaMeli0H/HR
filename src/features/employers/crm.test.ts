@@ -109,7 +109,10 @@ describe('offers', () => {
     expect((await getEmployer(db, employerId))?.status).toBe('client');
     const [saved] = await listOffers(db, employerId);
     expect(saved).toMatchObject({ reaction: 'accepted', agreedTerms: 'Комиссия 10 %', userName: 'Sales' });
-    expect((await listInteractions(db, employerId)).some((h) => h.type === 'offer')).toBe(true);
+    const offerEntry = (await listInteractions(db, employerId)).find((h) => h.type === 'offer');
+    expect(offerEntry).toBeDefined();
+    // The automatic entry stays as long as the offer does.
+    await expectAppError(deleteInteraction(db, offerEntry!.id), 'employers.errors.entryNotFound');
   });
 
   it('refuses a future date and an empty title', async () => {
