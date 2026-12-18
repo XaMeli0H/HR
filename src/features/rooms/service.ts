@@ -8,6 +8,8 @@ import {
   commissionAccruals,
   deadlines,
   documents,
+  employerInteractions,
+  employerOffers,
   employers,
   expenses,
   housingBeds,
@@ -78,6 +80,8 @@ export const ROOM_TABLES: readonly RoomTable[] = [
   vacancies,
   candidateContacts,
   candidates,
+  employerInteractions,
+  employerOffers,
   employers,
   roomRates,
   roomSettings,
@@ -191,6 +195,11 @@ export async function deleteRoom(db: BaseDb, id: number): Promise<void> {
     .where(and(eq(housingLeases.roomId, id), isNotNull(housingLeases.storedPath)));
   for (const { storedPath } of leaseFiles) if (storedPath) files.push({ storedPath });
   files.push(...(await room.select({ storedPath: vacancyFiles.storedPath }).from(vacancyFiles).where(eq(vacancyFiles.roomId, id))));
+  const offerFiles = await room
+    .select({ storedPath: employerOffers.storedPath })
+    .from(employerOffers)
+    .where(and(eq(employerOffers.roomId, id), isNotNull(employerOffers.storedPath)));
+  for (const { storedPath } of offerFiles) if (storedPath) files.push({ storedPath });
 
   await db.transaction(async (tx) => {
     for (const table of ROOM_TABLES) await tx.delete(table).where(eq(table.roomId, id));

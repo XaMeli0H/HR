@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull, or, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '@/db';
-import { ACTIVE_VACANCY_STATUSES, type EmploymentType, type SalaryBasis, type VacancyStatus } from '@/db/enums';
+import { ACTIVE_VACANCY_STATUSES, isVacancyActive, type EmploymentType, type RecruitmentDirection, type SalaryBasis, type VacancyStatus } from '@/db/enums';
 import { auditLog, employers, placements, users, vacancies, vacancyCandidates, vacancyFiles } from '@/db/schema';
 import { audit } from '@/features/housing/service';
 import { today } from '@/lib/dates';
@@ -16,6 +17,8 @@ export type VacancyListItem = Vacancy & {
   employerArchived: boolean;
   /** name of the responsible recruiter, if any */
   responsibleName: string | null;
+  /** name of the sales manager who took the vacancy from the client */
+  acceptedByName: string | null;
 };
 
 export type VacancyInput = {
@@ -46,6 +49,9 @@ export type VacancyInput = {
   recruitmentFeeMinor?: number | null;
   responsibleUserId?: number | null;
   result?: string | null;
+  direction?: RecruitmentDirection | null;
+  /** the sales manager who took the vacancy from the client */
+  acceptedByUserId?: number | null;
 };
 
 const text = (value: string | null | undefined) => value?.trim() || null;
@@ -67,6 +73,8 @@ function toRow(input: VacancyInput) {
     recruitmentFeeMinor: input.recruitmentFeeMinor ?? null,
     responsibleUserId: input.responsibleUserId ?? null,
     result: text(input.result),
+    direction: input.direction ?? null,
+    acceptedByUserId: input.acceptedByUserId ?? null,
     employerId: input.employerId,
     title: input.title.trim(),
     location: input.location?.trim() || null,
@@ -112,17 +120,21 @@ async function checkInput(db: Db, input: VacancyInput): Promise<void> {
   if (input.searchFrom && input.searchUntil && input.searchUntil < input.searchFrom) {
     throw new AppError('vacancies.errors.searchRange', 'searchUntil');
   }
-  if (input.responsibleUserId != null) {
+  for (const [userId, field] of [
+    [input.responsibleUserId, 'responsibleUserId'],
+    [input.acceptedByUserId, 'acceptedByUserId'],
+  ] as const) {
+    if (userId == null) continue;
     const [user] = await db
       .select({ id: users.id })
       .from(users)
-      .where(and(eq(users.id, input.responsibleUserId), or(eq(users.roomId, db.roomId), isNull(users.roomId))));
-    if (!user) throw new AppError('vacancies.errors.userNotFound', 'responsibleUserId');
+      .where(and(eq(users.id, userId), or(eq(users.roomId, db.roomId), isNull(users.roomId))));
+    if (!user) throw new AppError('vacancies.errors.userNotFound', field);
   }
 }
 
 /** Fields whose change is written to the vacancy history with old and new value. */
-const TRACKED = ['status', 'responsibleUserId', 'headcount', 'searchUntil', 'salaryMinor', 'salaryMaxMinor'] as const;
+const TRACKED = ['status', 'responsibleUserId', 'acceptedByUserId', 'direction', 'headcount', 'searchUntil', 'salaryMinor', 'salaryMaxMinor'] as const;
 
 export async function createVacancy(db: Db, input: VacancyInput, userId: number | null = null): Promise<Vacancy> {
   await checkInput(db, input);
@@ -187,7 +199,15 @@ export async function getVacancy(db: Db, id: number): Promise<Vacancy | null> {
   return vacancy ?? null;
 }
 
-export type VacancyFilter = { employerId?: number; status?: VacancyStatus; q?: string; userId?: number };
+export type VacancyFilter = {
+  employerId?: number;
+  status?: VacancyStatus;
+  q?: string;
+  userId?: number;
+  direction?: RecruitmentDirection;
+  /** `1`: only active vacancies that have no responsible recruiter yet */
+  unassigned?: boolean;
+};
 
 function matches(item: VacancyListItem, q: string): boolean {
   const text = [item.title, item.location, item.employerName].filter(Boolean).join('\n');
@@ -204,6 +224,9 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
   if (filter.employerId) conditions.push(eq(vacancies.employerId, filter.employerId));
   if (filter.status) conditions.push(eq(vacancies.status, filter.status));
   if (filter.userId) conditions.push(eq(vacancies.responsibleUserId, filter.userId));
+  if (filter.direction) conditions.push(eq(vacancies.direction, filter.direction));
+  if (filter.unassigned) conditions.push(isNull(vacancies.responsibleUserId));
+  const acceptedBy = alias(users, 'acceptedBy');
 
   const rows = await db
     .select({
@@ -211,10 +234,12 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
       employerName: employers.name,
       employerArchivedAt: employers.archivedAt,
       responsibleName: users.name,
+      acceptedByName: acceptedBy.name,
     })
     .from(vacancies)
     .innerJoin(employers, and(eq(employers.id, vacancies.employerId), eq(employers.roomId, db.roomId)))
     .leftJoin(users, eq(users.id, vacancies.responsibleUserId))
+    .leftJoin(acceptedBy, eq(acceptedBy.id, vacancies.acceptedByUserId))
     .where(and(...conditions))
     .orderBy(desc(vacancies.id));
 
@@ -225,8 +250,10 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
       employerName: row.employerName,
       employerArchived: row.employerArchivedAt !== null,
       responsibleName: row.responsibleName,
+      acceptedByName: row.acceptedByName,
     }))
-    .filter((item) => !q || matches(item, q));
+    .filter((item) => !q || matches(item, q))
+    .filter((item) => !filter.unassigned || isVacancyActive(item.status));
 }
 
 export type VacancyPageFilter = VacancyFilter & { includeArchived?: boolean; page?: number };

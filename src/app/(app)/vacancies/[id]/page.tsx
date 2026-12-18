@@ -6,6 +6,8 @@ import { Badge, buttonClass, Card, PageHeader } from '@/components/ui';
 import { VACANCY_CANDIDATE_STAGES } from '@/db/enums';
 import { roomDb } from '@/lib/room';
 import { getEmployer } from '@/features/employers/service';
+import { agreedOffers } from '@/features/employers/crm';
+import { EmployerStatusBadge } from '@/features/employers/EmployerStatus';
 import { listCandidateOptions } from '@/features/candidates/service';
 import { listPlacements } from '@/features/placements/service';
 import { listRoomPeople } from '@/features/settings/service';
@@ -33,9 +35,10 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
   const db = await roomDb();
   await requireUser();
   const vacancy = await loadVacancy((await params).id);
-  const [t, te, locale, employer, placements, pipeline, files, history, people, candidateOptions] = await Promise.all([
+  const [t, te, td, locale, employer, placements, pipeline, files, history, people, candidateOptions, offers] = await Promise.all([
     getTranslations('vacancies'),
     getTranslations('employers'),
+    getTranslations('common.directions'),
     getLocale(),
     getEmployer(db, vacancy.employerId),
     listPlacements(db, { vacancyId: vacancy.id }),
@@ -44,6 +47,7 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
     listVacancyHistory(db, vacancy.id),
     listRoomPeople(db),
     listCandidateOptions(db),
+    agreedOffers(db, vacancy.employerId),
   ]);
   const userNames = new Map(people.map((u) => [u.id, u.name]));
   const onVacancy = new Set(pipeline.map((c) => c.candidateId));
@@ -58,9 +62,18 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
     basis: (b) => t(`salaryBases.${b}`),
   });
   const rows: [string, ReactNode][] = [
+    ['direction', vacancy.direction ? td(vacancy.direction) : null],
     ['location', vacancy.location],
     ['headcount', vacancy.headcount],
-    ['responsibleUserId', vacancy.responsibleUserId == null ? null : (userNames.get(vacancy.responsibleUserId) ?? null)],
+    ['acceptedByUserId', vacancy.acceptedByUserId == null ? null : (userNames.get(vacancy.acceptedByUserId) ?? null)],
+    [
+      'responsibleUserId',
+      vacancy.responsibleUserId == null ? (
+        <span className="text-warning font-medium">{t('notHandedOver')}</span>
+      ) : (
+        (userNames.get(vacancy.responsibleUserId) ?? null)
+      ),
+    ],
     ['salary', salary],
     ['recruitmentFee', vacancy.recruitmentFeeMinor == null ? null : formatMoney(vacancy.recruitmentFeeMinor, vacancy.salaryCurrency, locale)],
     ['commission', vacancy.defaultCommissionBps == null ? null : `${bpsToPercentInput(vacancy.defaultCommissionBps)} %`],
@@ -91,11 +104,29 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
   // Same marker as the vacancies list and the vacancy form.
   const employerName =
     employer && (employer.archivedAt !== null ? t('archivedEmployer', { name: employer.name }) : employer.name);
-  const employerRows: [string, string | null | undefined][] = [
+  const employerRows: [string, ReactNode][] = [
+    ['status', employer && <EmployerStatusBadge status={employer.status} />],
     ['idno', employer?.idno],
+    ['address', employer?.address],
     ['contactName', employer?.contactName],
-    ['contactPhone', employer?.contactPhone],
-    ['contactEmail', employer?.contactEmail],
+    ['contactPosition', employer?.contactPosition],
+    [
+      'contactPhone',
+      employer?.contactPhone && (
+        <a href={`tel:${employer.contactPhone.replace(/[^\d+]/g, '')}`} className="hover:text-accent">
+          {employer.contactPhone}
+        </a>
+      ),
+    ],
+    [
+      'contactEmail',
+      employer?.contactEmail && (
+        <a href={`mailto:${employer.contactEmail}`} className="hover:text-accent">
+          {employer.contactEmail}
+        </a>
+      ),
+    ],
+    ['salesUserId', employer?.salesUserId == null ? null : (userNames.get(employer.salesUserId) ?? null)],
   ];
 
   return (
@@ -156,6 +187,20 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
             ))}
           </dl>
         </Card>
+        {offers.length > 0 && (
+          <Card title={te('offers.fields.agreedTerms')} className="lg:col-span-2">
+            <ul className="flex flex-col gap-3 text-sm">
+              {offers.map((o) => (
+                <li key={o.id}>
+                  <div className="text-muted">
+                    {o.title} · {formatDate(o.sentOn)} · {te(`offerReactions.${o.reaction}`)}
+                  </div>
+                  <p className="whitespace-pre-wrap">{o.agreedTerms}</p>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
         {texts.map((f) => (
           <Card key={f} title={t(`fields.${f}`)}>
             <p className="text-sm whitespace-pre-wrap">{vacancy[f]}</p>

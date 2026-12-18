@@ -18,6 +18,8 @@ const ROOM_TABLES = [
   'documents',
   'deadlines',
   'candidateContacts',
+  'employerInteractions',
+  'employerOffers',
   'roomSettings',
   'roomRates',
   'housingLocations',

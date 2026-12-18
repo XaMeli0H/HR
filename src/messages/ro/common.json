@@ -41,5 +41,9 @@
     "noMatches": "Nu s-a găsit nimeni"
   },
   "filters": "Filtre",
-  "filtersActive": "Filtre: {count}"
+  "filtersActive": "Filtre: {count}",
+  "directions": {
+    "local": "Personal local",
+    "foreign": "Personal străin"
+  }
 }

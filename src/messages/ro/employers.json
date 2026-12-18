@@ -17,11 +17,21 @@
     "contactEmail": "E-mail",
     "notes": "Note",
     "createdAt": "Adăugat",
-    "vacancies": "Posturi vacante"
+    "vacancies": "Posturi vacante",
+    "contactPosition": "Funcția persoanei de contact",
+    "source": "Sursa clientului",
+    "salesUserId": "Manager de vânzări",
+    "firstContactOn": "Data primului contact",
+    "interest": "Personal de interes",
+    "status": "Statut",
+    "nextContactOn": "Următorul contact",
+    "refusalReason": "Motivul refuzului",
+    "refusalComment": "Detalii despre motiv"
   },
   "sections": {
     "details": "Datele companiei",
-    "contact": "Contacte"
+    "contact": "Contacte",
+    "sales": "Vânzări"
   },
   "filters": {
     "q": "Căutare",
@@ -29,7 +39,11 @@
     "apply": "Caută",
     "reset": "Resetează",
     "includeArchived": "Afișează arhivații",
-    "hiddenArchived": "Ascunși în arhivă: {count, number}"
+    "hiddenArchived": "Ascunși în arhivă: {count, number}",
+    "anyStatus": "Orice statut",
+    "anyManager": "Orice manager",
+    "anyDirection": "Orice direcție",
+    "direction": "Direcție"
   },
   "vacanciesTitle": "Posturi vacante",
   "vacanciesEmpty": "Angajatorul nu are încă posturi vacante",
@@ -37,11 +51,146 @@
   "errors": {
     "notFound": "Angajatorul nu a fost găsit",
     "hasVacancies": "Angajatorul nu poate fi șters: are posturi vacante. Ștergeți-le mai întâi.",
-    "hasActivePlacements": "Nu se poate muta în arhivă: la posturile angajatorului există un acord sau o persoană lucrează. Mai întâi încheiați sau anulați angajarea."
+    "hasActivePlacements": "Nu se poate muta în arhivă: la posturile angajatorului există un acord sau o persoană lucrează. Mai întâi încheiați sau anulați angajarea.",
+    "archived": "Angajatorul este în arhivă — mai întâi readuceți-l din arhivă",
+    "atFuture": "Ora contactului nu a sosit încă",
+    "dateFuture": "Data nu poate fi în viitor",
+    "dateInvalid": "Indicați data",
+    "timeInvalid": "Indicați ora",
+    "entryNotFound": "Înregistrarea nu a fost găsită",
+    "nextBeforeContact": "Următorul contact nu poate fi înaintea acestuia",
+    "nextContactPast": "Data următorului contact a trecut deja",
+    "nextContactRequired": "Indicați când reveniți",
+    "offerNotFound": "Oferta nu a fost găsită",
+    "offerTitleRequired": "Indicați ce ofertă a fost trimisă",
+    "refusalCommentRequired": "Descrieți motivul refuzului",
+    "refusalReasonRequired": "Alegeți motivul refuzului",
+    "resultRequired": "Descrieți rezultatul contactului"
   },
   "archive": "În arhivă",
   "archiveConfirm": "Mutați angajatorul {name} în arhivă? Posturile vacante deschise vor fi închise. Fișa, posturile și istoricul rămân disponibile, îl puteți readuce din arhivă oricând.",
   "unarchive": "Readu din arhivă",
   "archived": "În arhivă",
-  "archivedSince": "În arhivă din {date}"
+  "archivedSince": "În arhivă din {date}",
+  "interests": {
+    "local": "Local (Moldova)",
+    "foreign": "Străin",
+    "both": "Local și străin"
+  },
+  "statuses": {
+    "new": "Client nou",
+    "first_contact": "Primul contact avut",
+    "offer_sent": "Ofertă trimisă",
+    "awaiting": "Așteptăm răspuns",
+    "interested": "Interesat",
+    "callback": "De revenit mai târziu",
+    "refused": "Refuz",
+    "client": "Client activ",
+    "paused": "Colaborare suspendată"
+  },
+  "refusalReasons": {
+    "own_hr": "Are departament HR propriu",
+    "no_need": "Nu are nevoie",
+    "no_foreign": "Nu îl interesează străinii",
+    "no_local": "Nu îl interesează localnicii",
+    "terms": "Condițiile nu i se potrivesc",
+    "other": "Altceva"
+  },
+  "interactionTypes": {
+    "call": "Apel",
+    "message": "Mesaj",
+    "meeting": "Întâlnire",
+    "offer": "Ofertă trimisă",
+    "follow_up": "Revenire",
+    "status": "Schimbare de statut"
+  },
+  "offerReactions": {
+    "none": "Fără răspuns",
+    "considering": "Analizează",
+    "interested": "Interesat",
+    "negotiating": "Negociem condițiile",
+    "accepted": "A acceptat",
+    "declined": "A refuzat"
+  },
+  "status": {
+    "change": "Schimbă statutul",
+    "comment": "Comentariu",
+    "callbackHint": "Indicați obligatoriu când reveniți",
+    "chooseReason": "Alegeți motivul"
+  },
+  "history": {
+    "title": "Istoricul lucrului cu clientul",
+    "add": "Înregistrează contactul",
+    "empty": "Încă nu au fost contacte",
+    "next": "Următorul contact",
+    "overdue": "întârziat",
+    "statusChanged": "Statut: {status}",
+    "delete": "Șterge înregistrarea",
+    "deleteConfirm": "Ștergeți această înregistrare din istoric?",
+    "resultPlaceholder": "De exemplu: ne auzim după sărbători",
+    "fields": {
+      "date": "Data",
+      "time": "Ora",
+      "type": "Tip",
+      "userId": "Manager",
+      "direction": "Direcție",
+      "result": "Rezultat",
+      "comment": "Comentariu"
+    }
+  },
+  "offers": {
+    "title": "Oferte comerciale",
+    "add": "Adaugă ofertă",
+    "empty": "Încă nu au fost trimise oferte",
+    "sentOn": "Trimisă pe {date}",
+    "download": "Fișier",
+    "editReaction": "Reacția clientului",
+    "delete": "Șterge oferta",
+    "deleteConfirm": "Ștergeți oferta „{title}”? Fișierul va fi șters și el.",
+    "titlePlaceholder": "De exemplu: sudori din Nepal",
+    "agreedTermsHint": "Aceste condiții le va vedea recrutorul pe pagina posturilor",
+    "fields": {
+      "title": "Ce ofertă",
+      "sentOn": "Data trimiterii",
+      "direction": "Direcție",
+      "file": "Fișierul ofertei",
+      "comment": "Comentariu",
+      "reaction": "Reacția clientului",
+      "reactionComment": "Ce a răspuns clientul",
+      "agreedTerms": "Condiții convenite"
+    }
+  },
+  "summary": {
+    "direction": "Direcție",
+    "needed": "Oameni necesari",
+    "openVacancies": "Posturi deschise",
+    "closedVacancies": "Posturi închise",
+    "found": "Candidați găsiți",
+    "presented": "Prezentați clientului",
+    "agreed": "Aprobați",
+    "hired": "Angajați",
+    "unset": "Direcție neindicată"
+  },
+  "vacanciesCount": "Posturi: deschise {open, number}, închise {closed, number}",
+  "vacancyCounts": "{open, number} desch. / {closed, number} închise",
+  "tasks": {
+    "title": "Sarcini cu clienții: {count, number}",
+    "empty": "Astăzi nu sunt sarcini cu clienții",
+    "overdue": "întârziat din {date}",
+    "offerSent": "ofertă din {date}",
+    "call": "Sună {phone}",
+    "more": "și încă {count, number} — în lista angajatorilor",
+    "allUnassigned": "Toate posturile fără recrutor",
+    "scope": {
+      "mine": "Ale mele",
+      "all": "Toate"
+    },
+    "groups": {
+      "contactToday": "De contactat azi",
+      "sendOffer": "De trimis oferta",
+      "awaiting": "Așteaptă răspuns la ofertă",
+      "callbackLater": "Au cerut să revenim mai târziu",
+      "unassignedVacancies": "Posturi nepredate recrutorului"
+    }
+  }
 }

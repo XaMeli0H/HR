@@ -1,24 +1,57 @@
-import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
-import { ACTIVE_VACANCY_STATUSES } from '@/db/enums';
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { ACTIVE_VACANCY_STATUSES, type EmployerInterest, type EmployerStatus, isVacancyActive } from '@/db/enums';
 import type { Db } from '@/db';
-import { employers, placements, vacancies } from '@/db/schema';
+import { employers, placements, users, vacancies } from '@/db/schema';
 import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { AppError } from '@/lib/action';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
 
 export type Employer = typeof employers.$inferSelect;
-/** An employer plus how many vacancies it has. */
-export type EmployerListItem = Employer & { vacancyCount: number };
+/** An employer plus its vacancies (all, open, closed) and the name of its sales manager. */
+export type EmployerListItem = Employer & {
+  vacancyCount: number;
+  openVacancyCount: number;
+  closedVacancyCount: number;
+  salesName: string | null;
+};
 
-const OPTIONAL_FIELDS = ['idno', 'address', 'contactName', 'contactPhone', 'contactEmail', 'notes'] as const;
+const OPTIONAL_FIELDS = [
+  'idno',
+  'address',
+  'contactName',
+  'contactPosition',
+  'contactPhone',
+  'contactEmail',
+  'source',
+  'notes',
+] as const;
 
-export type EmployerInput = { name: string } & { [K in (typeof OPTIONAL_FIELDS)[number]]?: string | null };
+export type EmployerInput = { name: string } & { [K in (typeof OPTIONAL_FIELDS)[number]]?: string | null } & {
+  salesUserId?: number | null;
+  /** `YYYY-MM-DD` */
+  firstContactOn?: string | null;
+  interest?: EmployerInterest | null;
+};
 
 /** Trims the text fields; empty optional fields become null. */
 function toRow(input: EmployerInput) {
   const row = { name: input.name.trim() } as Pick<Employer, 'name' | (typeof OPTIONAL_FIELDS)[number]>;
   for (const field of OPTIONAL_FIELDS) row[field] = input[field]?.trim() || null;
-  return row;
+  return {
+    ...row,
+    salesUserId: input.salesUserId ?? null,
+    firstContactOn: input.firstContactOn || null,
+    interest: input.interest ?? null,
+  };
+}
+
+async function checkSalesUser(db: Db, userId: number | null | undefined) {
+  if (userId == null) return;
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, userId), or(eq(users.roomId, db.roomId), isNull(users.roomId))));
+  if (!user) throw new AppError('vacancies.errors.userNotFound', 'salesUserId');
 }
 
 function notFound(): never {
@@ -26,6 +59,7 @@ function notFound(): never {
 }
 
 export async function createEmployer(db: Db, input: EmployerInput): Promise<Employer> {
+  await checkSalesUser(db, input.salesUserId);
   const [employer] = await db
     .insert(employers)
     .values({ ...toRow(input), roomId: db.roomId, createdAt: Date.now() })
@@ -34,6 +68,7 @@ export async function createEmployer(db: Db, input: EmployerInput): Promise<Empl
 }
 
 export async function updateEmployer(db: Db, id: number, input: EmployerInput): Promise<Employer> {
+  await checkSalesUser(db, input.salesUserId);
   const [employer] = await db
     .update(employers)
     .set(toRow(input))
@@ -51,31 +86,71 @@ export async function getEmployer(db: Db, id: number): Promise<Employer | null> 
 }
 
 function matches(employer: Employer, q: string): boolean {
-  const text = [employer.name, employer.idno, employer.contactName].filter(Boolean).join('\n');
+  const text = [employer.name, employer.idno, employer.contactName, employer.contactPhone, employer.source]
+    .filter(Boolean)
+    .join('\n');
   return text.toLocaleLowerCase().includes(q);
 }
 
+export type EmployerListFilter = {
+  q?: string;
+  status?: EmployerStatus;
+  salesUserId?: number;
+  /** employers interested in this direction (or both) */
+  direction?: 'local' | 'foreign';
+};
+
 /**
- * Newest first. `q` matches name, IDNO and contact person, case-insensitively
- * for any alphabet. SQLite's LOWER/LIKE fold only ASCII, so the text search
- * runs in JS after the query.
+ * Newest first. `q` matches name, IDNO, contact person, phone and source, case-insensitively
+ * for any alphabet. SQLite's LOWER/LIKE fold only ASCII, so the text search runs in JS.
  */
-export async function listEmployers(db: Db, filter: { q?: string } = {}): Promise<EmployerListItem[]> {
-  const rows = await db
-    .select({ employer: employers, vacancyCount: count(vacancies.id) })
-    .from(employers)
-    .leftJoin(vacancies, and(eq(vacancies.employerId, employers.id), eq(vacancies.roomId, db.roomId)))
-    .where(eq(employers.roomId, db.roomId))
-    .groupBy(employers.id)
-    .orderBy(desc(employers.createdAt), desc(employers.id));
+export async function listEmployers(db: Db, filter: EmployerListFilter = {}): Promise<EmployerListItem[]> {
+  const [rows, vacancyRows] = await Promise.all([
+    db
+      .select({ employer: employers, salesName: users.name })
+      .from(employers)
+      .leftJoin(users, eq(users.id, employers.salesUserId))
+      .where(eq(employers.roomId, db.roomId))
+      .orderBy(desc(employers.createdAt), desc(employers.id)),
+    db
+      .select({ employerId: vacancies.employerId, status: vacancies.status, direction: vacancies.direction })
+      .from(vacancies)
+      .where(eq(vacancies.roomId, db.roomId)),
+  ]);
+  const counts = new Map<number, { open: number; closed: number; directions: Set<string> }>();
+  for (const v of vacancyRows) {
+    const c = counts.get(v.employerId) ?? { open: 0, closed: 0, directions: new Set<string>() };
+    if (isVacancyActive(v.status)) c.open += 1;
+    else c.closed += 1;
+    if (v.direction) c.directions.add(v.direction);
+    counts.set(v.employerId, c);
+  }
 
   const q = filter.q?.trim().toLocaleLowerCase();
   return rows
     .filter((row) => !q || matches(row.employer, q))
-    .map((row) => ({ ...row.employer, vacancyCount: Number(row.vacancyCount) }));
+    .filter((row) => !filter.status || row.employer.status === filter.status)
+    .filter((row) => !filter.salesUserId || row.employer.salesUserId === filter.salesUserId)
+    .filter(
+      (row) =>
+        !filter.direction ||
+        row.employer.interest === filter.direction ||
+        row.employer.interest === 'both' ||
+        counts.get(row.employer.id)?.directions.has(filter.direction),
+    )
+    .map((row) => {
+      const c = counts.get(row.employer.id);
+      return {
+        ...row.employer,
+        salesName: row.salesName,
+        vacancyCount: (c?.open ?? 0) + (c?.closed ?? 0),
+        openVacancyCount: c?.open ?? 0,
+        closedVacancyCount: c?.closed ?? 0,
+      };
+    });
 }
 
-export type EmployerPageFilter = { q?: string; includeArchived?: boolean; page?: number };
+export type EmployerPageFilter = EmployerListFilter & { includeArchived?: boolean; page?: number };
 export type EmployerPage = Paginated<EmployerListItem> & {
   /** Archived employers matching the search but hidden because the switch is off. */
   hidden: number;
@@ -83,7 +158,8 @@ export type EmployerPage = Paginated<EmployerListItem> & {
 
 /** The employers list page: archived employers only when `includeArchived`, plus how many are hidden. */
 export async function listEmployersPage(db: Db, filter: EmployerPageFilter, pageSize = PAGE_SIZE): Promise<EmployerPage> {
-  const all = await listEmployers(db, { q: filter.q });
+  const { q, status, salesUserId, direction } = filter;
+  const all = await listEmployers(db, { q, status, salesUserId, direction });
   const rows = filter.includeArchived ? all : all.filter((e) => e.archivedAt === null);
   return { ...paginate(rows, filter.page ?? 1, pageSize), hidden: all.length - rows.length };
 }

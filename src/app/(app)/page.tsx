@@ -11,6 +11,8 @@ import { listReminders } from '@/features/deadlines/reminders';
 import { getBaseCurrency, getStaleDays } from '@/features/settings/service';
 import { listStaleVacancies, STALE_VACANCY_DAYS } from '@/features/vacancies/pipeline';
 import { StaleVacancies } from '@/features/vacancies/StaleVacancies';
+import { SalesTasksBlock } from '@/features/employers/SalesTasksBlock';
+import { salesTasks } from '@/features/employers/tasks';
 import { requireUser } from '@/lib/auth';
 import { monthOf, today } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
@@ -25,9 +27,10 @@ const UPCOMING_LIMIT = 10;
 const ATTENTION_LIMIT = 10;
 const HORIZON_DAYS = 30;
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: PageProps<'/'>) {
   const db = await roomDb();
-  await requireUser();
+  const user = await requireUser();
+  const scope = (await searchParams).tasks === 'all' ? 'all' : 'mine';
   const todayDate = today();
   const month = monthOf(todayDate);
   const now = (await getNow()).getTime();
@@ -44,6 +47,7 @@ export default async function DashboardPage() {
     listStaleVacancies(db, todayDate),
   ]);
   const staleDays = await getStaleDays(db);
+  const tasks = await salesTasks(db, { today: todayDate, userId: scope === 'mine' ? user.id : undefined });
   const followUps = await followUpList(db, { now, today: todayDate, staleDays });
   const attention = await attentionList(db, { now, today: todayDate, limit: ATTENTION_LIMIT, reminders: allReminders });
   const reminders = allReminders.filter((r) => r.daysLeft <= HORIZON_DAYS);
@@ -60,6 +64,8 @@ export default async function DashboardPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} />
+
+      <SalesTasksBlock tasks={tasks} today={todayDate} scope={scope} limit={ATTENTION_LIMIT} />
 
       <AttentionBlock counts={counts} rows={attention} />
 

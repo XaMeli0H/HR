@@ -33,7 +33,9 @@
     "salaryMax": "Зарплата до",
     "salaryBasis": "NET или BRUT",
     "recruitmentFee": "Фиксированная стоимость подбора",
-    "result": "Итоговый результат"
+    "result": "Итоговый результат",
+    "direction": "Направление",
+    "acceptedByUserId": "Кто принял вакансию"
   },
   "statuses": {
     "closed": "Закрыта",
@@ -66,7 +68,9 @@
     "reset": "Сбросить",
     "includeArchived": "Показывать вакансии архивных работодателей",
     "hiddenArchived": "Скрыто у архивных работодателей: {count, number}",
-    "anyResponsible": "Все рекрутеры"
+    "anyResponsible": "Все рекрутеры",
+    "anyDirection": "Любое направление",
+    "unassigned": "Не переданы рекрутеру"
   },
   "placed": {
     "title": "Трудоустроенные кандидаты",
@@ -160,5 +164,7 @@
     "overdue": "срок поиска прошёл {date}",
     "openDays": "{days, plural, one {открыта # день} few {открыта # дня} many {открыта # дней} other {открыта # дня}}",
     "more": "Ещё {count} — в списке вакансий"
-  }
+  },
+  "notHandedOver": "Не передана рекрутеру",
+  "chooseDirection": "Выберите направление"
 }

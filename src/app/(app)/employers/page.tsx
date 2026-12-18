@@ -6,6 +6,9 @@ import { roomDb } from '@/lib/room';
 import { EmployerFilters } from '@/features/employers/EmployerFilters';
 import { employerFilterSchema } from '@/features/employers/schema';
 import { listEmployersPage } from '@/features/employers/service';
+import { EmployerStatusBadge } from '@/features/employers/EmployerStatus';
+import { listActiveUsers } from '@/features/settings/service';
+import { formatDate, today } from '@/lib/dates';
 import { requireUser } from '@/lib/auth';
 
 export async function generateMetadata() {
@@ -17,9 +20,17 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
   const db = await roomDb();
   await requireUser();
   const filter = employerFilterSchema.parse(await searchParams);
-  const [t, list] = await Promise.all([getTranslations('employers'), listEmployersPage(db, filter)]);
+  const [t, list, users] = await Promise.all([getTranslations('employers'), listEmployersPage(db, filter), listActiveUsers(db)]);
+  const now = today();
   const employers = list.rows;
-  const params = { q: filter.q, archived: filter.includeArchived ? '1' : undefined };
+  const params = {
+    q: filter.q,
+    status: filter.status,
+    userId: filter.salesUserId ? String(filter.salesUserId) : undefined,
+    direction: filter.direction,
+    archived: filter.includeArchived ? '1' : undefined,
+  };
+  const filtered = Boolean(filter.q || filter.status || filter.salesUserId || filter.direction);
 
   return (
     <>
@@ -36,6 +47,10 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
       <EmployerFilters
         q={filter.q}
         includeArchived={filter.includeArchived}
+        status={filter.status}
+        userId={filter.salesUserId}
+        direction={filter.direction}
+        users={users.map((u) => ({ id: u.id, name: u.name }))}
         hidden={list.hidden}
         showAllHref={pageHref('/employers', { ...params, archived: '1' }, 1)}
       />
@@ -43,16 +58,17 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
         {employers.length === 0 ? (
           <EmptyState
             icon={<Building className="size-8" aria-hidden />}
-            title={filter.q || list.hidden > 0 ? t('emptyFiltered') : t('empty')}
+            title={filtered || list.hidden > 0 ? t('emptyFiltered') : t('empty')}
           />
         ) : (
           <Table>
             <thead>
               <tr>
                 <Th>{t('fields.name')}</Th>
-                <Th>{t('fields.idno')}</Th>
+                <Th>{t('fields.status')}</Th>
+                <Th>{t('fields.salesUserId')}</Th>
                 <Th>{t('fields.contactName')}</Th>
-                <Th>{t('fields.contactPhone')}</Th>
+                <Th>{t('fields.nextContactOn')}</Th>
                 <Th>{t('fields.vacancies')}</Th>
               </tr>
             </thead>
@@ -67,10 +83,27 @@ export default async function EmployersPage({ searchParams }: PageProps<'/employ
                       {e.archivedAt !== null && <Badge>{t('archived')}</Badge>}
                     </span>
                   </Td>
-                  <Td label={t('fields.idno')} className="text-muted">{e.idno ?? t('notSet')}</Td>
-                  <Td label={t('fields.contactName')}>{e.contactName ?? t('notSet')}</Td>
-                  <Td label={t('fields.contactPhone')} className="text-muted">{e.contactPhone ?? t('notSet')}</Td>
-                  <Td label={t('fields.vacancies')}>{e.vacancyCount}</Td>
+                  <Td label={t('fields.status')}>
+                    <EmployerStatusBadge status={e.status} />
+                  </Td>
+                  <Td label={t('fields.salesUserId')} className="text-muted">{e.salesName ?? t('notSet')}</Td>
+                  <Td label={t('fields.contactName')}>
+                    <div>{e.contactName ?? t('notSet')}</div>
+                    {e.contactPhone && (
+                      <a href={`tel:${e.contactPhone.replace(/[^\d+]/g, '')}`} className="text-muted hover:text-accent text-xs">
+                        {e.contactPhone}
+                      </a>
+                    )}
+                  </Td>
+                  <Td
+                    label={t('fields.nextContactOn')}
+                    className={e.nextContactOn && e.nextContactOn <= now ? 'text-danger font-medium' : 'text-muted'}
+                  >
+                    {e.nextContactOn ? formatDate(e.nextContactOn) : t('notSet')}
+                  </Td>
+                  <Td label={t('fields.vacancies')}>
+                    {t('vacancyCounts', { open: e.openVacancyCount, closed: e.closedVacancyCount })}
+                  </Td>
                 </tr>
               ))}
             </tbody>

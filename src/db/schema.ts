@@ -24,6 +24,12 @@ import {
   EMPLOYMENT_TYPES,
   SALARY_BASES,
   VACANCY_CANDIDATE_STAGES,
+  EMPLOYER_INTERACTION_TYPES,
+  EMPLOYER_INTERESTS,
+  EMPLOYER_REFUSAL_REASONS,
+  EMPLOYER_STATUSES,
+  OFFER_REACTIONS,
+  RECRUITMENT_DIRECTIONS,
 } from './enums';
 
 /*
@@ -190,8 +196,76 @@ export const employers = sqliteTable(
     createdAt: createdAt(),
     /** set when the agency stopped working with the employer (ms); hidden by default, fully reversible */
     archivedAt: integer('archivedAt'),
+    contactPosition: text('contactPosition'),
+    /** the sales manager responsible for the client */
+    salesUserId: integer('salesUserId').references(() => users.id, { onDelete: 'set null' }),
+    /** `YYYY-MM-DD`; set by the first history entry when empty */
+    firstContactOn: text('firstContactOn'),
+    source: text('source'),
+    interest: text('interest', { enum: EMPLOYER_INTERESTS }),
+    status: text('status', { enum: EMPLOYER_STATUSES }).notNull().default('new'),
+    /** the next planned contact, `YYYY-MM-DD`; required while the status is `callback` */
+    nextContactOn: text('nextContactOn'),
+    /** set only while the status is `refused` */
+    refusalReason: text('refusalReason', { enum: EMPLOYER_REFUSAL_REASONS }),
+    refusalComment: text('refusalComment'),
+    /** when the status last changed (ms) */
+    statusChangedAt: integer('statusChangedAt'),
   },
   (t) => [index('employers_room').on(t.roomId)],
+);
+
+/** History of work with an employer: every call, message, meeting, offer and status change. */
+export const employerInteractions = sqliteTable(
+  'employerInteractions',
+  {
+    id: id(),
+    roomId: roomId(),
+    employerId: integer('employerId')
+      .notNull()
+      .references(() => employers.id, { onDelete: 'cascade' }),
+    /** when it happened (ms), date and time */
+    at: integer('at').notNull(),
+    type: text('type', { enum: EMPLOYER_INTERACTION_TYPES }).notNull(),
+    direction: text('direction', { enum: EMPLOYER_INTERESTS }),
+    result: text('result').notNull(),
+    comment: text('comment'),
+    nextContactOn: text('nextContactOn'),
+    /** the manager who did it */
+    userId: integer('userId').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('employerInteractions_room').on(t.roomId), index('employerInteractions_employer').on(t.employerId)],
+);
+
+/** Commercial offers sent to an employer; never overwritten, so the history stays. */
+export const employerOffers = sqliteTable(
+  'employerOffers',
+  {
+    id: id(),
+    roomId: roomId(),
+    employerId: integer('employerId')
+      .notNull()
+      .references(() => employers.id, { onDelete: 'cascade' }),
+    /** which offer was sent */
+    title: text('title').notNull(),
+    direction: text('direction', { enum: EMPLOYER_INTERESTS }),
+    sentOn: text('sentOn').notNull(),
+    reaction: text('reaction', { enum: OFFER_REACTIONS }).notNull().default('none'),
+    reactionComment: text('reactionComment'),
+    /** the terms agreed with the client */
+    agreedTerms: text('agreedTerms'),
+    fileName: text('fileName'),
+    storedPath: text('storedPath'),
+    mimeType: text('mimeType'),
+    sizeBytes: integer('sizeBytes'),
+    userId: integer('userId').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: integer('updatedAt')
+      .notNull()
+      .$defaultFn(() => Date.now()),
+  },
+  (t) => [index('employerOffers_room').on(t.roomId), index('employerOffers_employer').on(t.employerId)],
 );
 
 export const vacancies = sqliteTable(
@@ -234,6 +308,10 @@ export const vacancies = sqliteTable(
     responsibleUserId: integer('responsibleUserId').references(() => users.id, { onDelete: 'set null' }),
     /** the outcome written when the vacancy is closed or cancelled */
     result: text('result'),
+    /** local or foreign staff; null on vacancies made before the CRM */
+    direction: text('direction', { enum: RECRUITMENT_DIRECTIONS }),
+    /** the sales manager who took the vacancy from the client */
+    acceptedByUserId: integer('acceptedByUserId').references(() => users.id, { onDelete: 'set null' }),
   },
   (t) => [index('vacancies_room').on(t.roomId)],
 );

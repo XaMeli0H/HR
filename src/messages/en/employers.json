@@ -17,11 +17,21 @@
     "contactEmail": "Email",
     "notes": "Notes",
     "createdAt": "Added",
-    "vacancies": "Vacancies"
+    "vacancies": "Vacancies",
+    "contactPosition": "Contact position",
+    "source": "Client source",
+    "salesUserId": "Sales manager",
+    "firstContactOn": "First contact date",
+    "interest": "Staff of interest",
+    "status": "Status",
+    "nextContactOn": "Next contact",
+    "refusalReason": "Refusal reason",
+    "refusalComment": "Reason details"
   },
   "sections": {
     "details": "Company details",
-    "contact": "Contacts"
+    "contact": "Contacts",
+    "sales": "Sales"
   },
   "filters": {
     "q": "Search",
@@ -29,7 +39,11 @@
     "apply": "Search",
     "reset": "Reset",
     "includeArchived": "Show archived",
-    "hiddenArchived": "Hidden in archive: {count, number}"
+    "hiddenArchived": "Hidden in archive: {count, number}",
+    "anyStatus": "Any status",
+    "anyManager": "Any manager",
+    "anyDirection": "Any direction",
+    "direction": "Direction"
   },
   "vacanciesTitle": "Vacancies",
   "vacanciesEmpty": "This employer has no vacancies yet",
@@ -37,11 +51,146 @@
   "errors": {
     "notFound": "Employer not found",
     "hasVacancies": "This employer cannot be deleted: it has vacancies. Delete them first.",
-    "hasActivePlacements": "Cannot archive: a vacancy of this employer has an agreed placement or a person working. End or cancel that placement first."
+    "hasActivePlacements": "Cannot archive: a vacancy of this employer has an agreed placement or a person working. End or cancel that placement first.",
+    "archived": "The employer is archived — restore it first",
+    "atFuture": "The contact time has not come yet",
+    "dateFuture": "The date cannot be in the future",
+    "dateInvalid": "Enter a date",
+    "timeInvalid": "Enter a time",
+    "entryNotFound": "Entry not found",
+    "nextBeforeContact": "The next contact cannot be before this one",
+    "nextContactPast": "The next contact date has already passed",
+    "nextContactRequired": "Enter when to call back",
+    "offerNotFound": "Offer not found",
+    "offerTitleRequired": "Enter which offer was sent",
+    "refusalCommentRequired": "Describe the refusal reason",
+    "refusalReasonRequired": "Choose the refusal reason",
+    "resultRequired": "Describe the result of the contact"
   },
   "archive": "Archive",
   "archiveConfirm": "Move employer {name} to the archive? Its open vacancies will be closed. The card, vacancies and history stay available; you can bring it back at any time.",
   "unarchive": "Unarchive",
   "archived": "Archived",
-  "archivedSince": "Archived since {date}"
+  "archivedSince": "Archived since {date}",
+  "interests": {
+    "local": "Local (Moldova)",
+    "foreign": "Foreign",
+    "both": "Local and foreign"
+  },
+  "statuses": {
+    "new": "New client",
+    "first_contact": "First contact made",
+    "offer_sent": "Offer sent",
+    "awaiting": "Awaiting reply",
+    "interested": "Interested",
+    "callback": "Call back later",
+    "refused": "Refused",
+    "client": "Active client",
+    "paused": "Cooperation paused"
+  },
+  "refusalReasons": {
+    "own_hr": "Has its own HR department",
+    "no_need": "No need",
+    "no_foreign": "Not interested in foreign staff",
+    "no_local": "Not interested in local staff",
+    "terms": "Terms not suitable",
+    "other": "Other"
+  },
+  "interactionTypes": {
+    "call": "Call",
+    "message": "Message",
+    "meeting": "Meeting",
+    "offer": "Offer sent",
+    "follow_up": "Follow-up",
+    "status": "Status change"
+  },
+  "offerReactions": {
+    "none": "No reply",
+    "considering": "Considering",
+    "interested": "Interested",
+    "negotiating": "Negotiating terms",
+    "accepted": "Accepted",
+    "declined": "Declined"
+  },
+  "status": {
+    "change": "Change status",
+    "comment": "Comment",
+    "callbackHint": "Required: when to call back",
+    "chooseReason": "Choose a reason"
+  },
+  "history": {
+    "title": "Client history",
+    "add": "Log contact",
+    "empty": "No contacts yet",
+    "next": "Next contact",
+    "overdue": "overdue",
+    "statusChanged": "Status: {status}",
+    "delete": "Delete entry",
+    "deleteConfirm": "Delete this entry from the history?",
+    "resultPlaceholder": "E.g. agreed to call after the holidays",
+    "fields": {
+      "date": "Date",
+      "time": "Time",
+      "type": "Type",
+      "userId": "Manager",
+      "direction": "Direction",
+      "result": "Result",
+      "comment": "Comment"
+    }
+  },
+  "offers": {
+    "title": "Commercial offers",
+    "add": "Add offer",
+    "empty": "No offers sent yet",
+    "sentOn": "Sent on {date}",
+    "download": "File",
+    "editReaction": "Client reaction",
+    "delete": "Delete offer",
+    "deleteConfirm": "Delete the offer “{title}”? Its file will be deleted too.",
+    "titlePlaceholder": "E.g. welders from Nepal",
+    "agreedTermsHint": "The recruiter sees these terms on the vacancy page",
+    "fields": {
+      "title": "Which offer",
+      "sentOn": "Sent on",
+      "direction": "Direction",
+      "file": "Offer file",
+      "comment": "Comment",
+      "reaction": "Client reaction",
+      "reactionComment": "What the client replied",
+      "agreedTerms": "Agreed terms"
+    }
+  },
+  "summary": {
+    "direction": "Direction",
+    "needed": "People needed",
+    "openVacancies": "Open vacancies",
+    "closedVacancies": "Closed vacancies",
+    "found": "Candidates found",
+    "presented": "Presented to client",
+    "agreed": "Agreed",
+    "hired": "Started work",
+    "unset": "No direction set"
+  },
+  "vacanciesCount": "Vacancies: {open, number} open, {closed, number} closed",
+  "vacancyCounts": "{open, number} open / {closed, number} closed",
+  "tasks": {
+    "title": "Client tasks: {count, number}",
+    "empty": "No client tasks for today",
+    "overdue": "overdue since {date}",
+    "offerSent": "offer of {date}",
+    "call": "Call {phone}",
+    "more": "and {count, number} more — in the employers list",
+    "allUnassigned": "All vacancies without a recruiter",
+    "scope": {
+      "mine": "Mine",
+      "all": "All"
+    },
+    "groups": {
+      "contactToday": "Contact today",
+      "sendOffer": "Send an offer",
+      "awaiting": "Awaiting a reply to the offer",
+      "callbackLater": "Asked to be contacted later",
+      "unassignedVacancies": "Vacancies not handed to a recruiter"
+    }
+  }
 }

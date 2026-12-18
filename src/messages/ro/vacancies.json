@@ -33,7 +33,9 @@
     "salaryMax": "Salariu până la",
     "salaryBasis": "NET sau BRUT",
     "recruitmentFee": "Cost fix al recrutării",
-    "result": "Rezultatul final"
+    "result": "Rezultatul final",
+    "direction": "Direcție",
+    "acceptedByUserId": "Cine a preluat postul"
   },
   "statuses": {
     "closed": "Închisă",
@@ -66,7 +68,9 @@
     "reset": "Resetează",
     "includeArchived": "Afișează posturile angajatorilor arhivați",
     "hiddenArchived": "Ascunse la angajatori arhivați: {count, number}",
-    "anyResponsible": "Toți recrutorii"
+    "anyResponsible": "Toți recrutorii",
+    "anyDirection": "Orice direcție",
+    "unassigned": "Nepredate recrutorului"
   },
   "placed": {
     "title": "Candidați angajați",
@@ -160,5 +164,7 @@
     "overdue": "căutarea s-a încheiat {date}",
     "openDays": "{days, plural, one {deschisă # zi} few {deschisă # zile} other {deschisă # de zile}}",
     "more": "Încă {count} în lista posturilor"
-  }
+  },
+  "notHandedOver": "Nepredat recrutorului",
+  "chooseDirection": "Alegeți direcția"
 }

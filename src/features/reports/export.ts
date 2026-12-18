@@ -1,6 +1,7 @@
 import type { Db } from '@/db';
 import { CANDIDATE_STATUSES } from '@/db/enums';
 import { candidatesReport } from './candidatesReport';
+import { conversion, recruitingReport, salesReport } from './crmReports';
 import { toCsv, type CsvCell } from './csv';
 import type { ReportId, ReportOptions } from './filter';
 import {
@@ -124,6 +125,74 @@ export async function reportCsv(db: Db, report: ReportId, range: ReportOptions, 
             { money: totals.accruedBaseMinor },
             { money: totals.receivedBaseMinor },
           ],
+        ],
+      );
+    }
+    case 'sales': {
+      const { rows, totals } = await salesReport(db, range);
+      const cells = (x: Parameters<typeof conversion>[0]): CsvCell[] => [
+        x.newEmployers,
+        x.calls,
+        x.offers,
+        x.interested,
+        x.deals,
+        x.vacancies,
+        x.firstContacts,
+        x.converted,
+        conversion(x),
+      ];
+      return toCsv(
+        [
+          col('manager'),
+          col('newEmployers'),
+          col('calls'),
+          col('offers'),
+          col('interested'),
+          col('deals'),
+          col('vacancies'),
+          col('firstContacts'),
+          col('converted'),
+          col('conversion'),
+        ],
+        [
+          ...rows.map((row): CsvCell[] => [row.name ?? t('reports.sales.noManager'), ...cells(row)]),
+          [total, ...cells(totals)],
+        ],
+      );
+    }
+    case 'recruiting': {
+      const r = await recruitingReport(db, range);
+      type Counts = (typeof r.rows)[number] | typeof r.totals;
+      const cells = (x: Omit<Counts, 'userId' | 'name' | 'vacancies'> & { vacancies?: number }): CsvCell[] => [
+        x.vacancies ?? x.openVacancies + x.closedVacancies,
+        x.openVacancies,
+        x.needed,
+        x.found,
+        x.presented,
+        x.agreed,
+        x.hired,
+      ];
+      const section = (key: string) => t(`reports.recruiting.${key}`);
+      return toCsv(
+        [
+          col('section'),
+          col('name'),
+          col('vacancies'),
+          col('openVacancies'),
+          col('needed'),
+          col('found'),
+          col('presented'),
+          col('approved'),
+          col('hired'),
+        ],
+        [
+          ...r.rows.map((row): CsvCell[] => [section('byRecruiter'), row.name ?? section('noRecruiter'), ...cells(row)]),
+          [total, null, ...cells(r.totals)],
+          ...(['local', 'foreign', 'unset'] as const).map((d): CsvCell[] => [
+            section('byDirection'),
+            d === 'unset' ? section('noDirection') : t(`common.directions.${d}`),
+            ...cells(r.byDirection[d]),
+          ]),
         ],
       );
     }

@@ -16,7 +16,7 @@ import {
   Textarea,
   useActionForm,
 } from '@/components/ui';
-import { EMPLOYMENT_TYPES, SALARY_BASES, VACANCY_STATUSES } from '@/db/enums';
+import { EMPLOYMENT_TYPES, SALARY_BASES, RECRUITMENT_DIRECTIONS, VACANCY_STATUSES } from '@/db/enums';
 import { minorToInput } from '@/lib/money';
 import { createVacancyAction, updateVacancyAction } from './actions';
 import { bpsToPercentInput } from './percent';
@@ -31,11 +31,14 @@ type VacancyFormProps = {
   users: { id: number; name: string }[];
   /** Employer preselected for a new vacancy. */
   employerId?: number;
+  /** The signed-in user: by default the one who took the new vacancy from the client. */
+  currentUserId?: number;
 };
 
 /** Create and edit form; after saving it opens the vacancy page. */
-export function VacancyForm({ vacancy, employers, users, employerId }: VacancyFormProps) {
+export function VacancyForm({ vacancy, employers, users, employerId, currentUserId }: VacancyFormProps) {
   const t = useTranslations('vacancies');
+  const td = useTranslations('common.directions');
   const tc = useTranslations('common');
   const router = useRouter();
   const action = vacancy ? updateVacancyAction : createVacancyAction;
@@ -140,6 +143,40 @@ export function VacancyForm({ vacancy, employers, users, employerId }: VacancyFo
               {VACANCY_STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {t(`statuses.${s}`)}
+                </option>
+              ))}
+            </Select>,
+          )}
+          {field(
+            'direction',
+            <Select
+              id="vacancy-direction"
+              name="direction"
+              required
+              defaultValue={vacancy?.direction ?? ''}
+              aria-invalid={fieldError('direction') ? true : undefined}
+            >
+              <option value="" disabled>
+                {t('chooseDirection')}
+              </option>
+              {RECRUITMENT_DIRECTIONS.map((d) => (
+                <option key={d} value={d}>
+                  {td(d)}
+                </option>
+              ))}
+            </Select>,
+          )}
+          {field(
+            'acceptedByUserId',
+            <Select
+              id="vacancy-acceptedByUserId"
+              name="acceptedByUserId"
+              defaultValue={vacancy ? (vacancy.acceptedByUserId ?? '') : (currentUserId ?? '')}
+            >
+              <option value="">{t('nobody')}</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
                 </option>
               ))}
             </Select>,

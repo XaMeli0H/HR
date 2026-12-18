@@ -133,3 +133,41 @@ export type HousingEventType = (typeof HOUSING_EVENT_TYPES)[number];
 /** How a candidate was contacted (the contact log). */
 export const CONTACT_CHANNELS = ['call', 'whatsapp', 'telegram', 'viber', 'email', 'meeting', 'other'] as const;
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
+
+/** Recruitment direction: local staff (Moldova) or foreign staff (Nepal and other countries). */
+export const RECRUITMENT_DIRECTIONS = ['local', 'foreign'] as const;
+export type RecruitmentDirection = (typeof RECRUITMENT_DIRECTIONS)[number];
+
+/** Which directions an employer is interested in. */
+export const EMPLOYER_INTERESTS = ['local', 'foreign', 'both'] as const;
+export type EmployerInterest = (typeof EMPLOYER_INTERESTS)[number];
+
+/** Where a sales manager stands with an employer, in the usual order. */
+export const EMPLOYER_STATUSES = [
+  'new',
+  'first_contact',
+  'offer_sent',
+  'awaiting',
+  'interested',
+  'callback',
+  'refused',
+  'client',
+  'paused',
+] as const;
+export type EmployerStatus = (typeof EMPLOYER_STATUSES)[number];
+
+/** Why an employer refused; stored with the `refused` status. */
+export const EMPLOYER_REFUSAL_REASONS = ['own_hr', 'no_need', 'no_foreign', 'no_local', 'terms', 'other'] as const;
+export type EmployerRefusalReason = (typeof EMPLOYER_REFUSAL_REASONS)[number];
+
+/**
+ * Kinds of entries in an employer's history. The first five are written by a manager;
+ * `status` is written automatically when the status changes.
+ */
+export const EMPLOYER_INTERACTION_TYPES = ['call', 'message', 'meeting', 'offer', 'follow_up', 'status'] as const;
+export type EmployerInteractionType = (typeof EMPLOYER_INTERACTION_TYPES)[number];
+export const MANUAL_INTERACTION_TYPES = ['call', 'message', 'meeting', 'offer', 'follow_up'] as const satisfies readonly EmployerInteractionType[];
+
+/** The client's reaction to a commercial offer. */
+export const OFFER_REACTIONS = ['none', 'considering', 'interested', 'negotiating', 'accepted', 'declined'] as const;
+export type OfferReaction = (typeof OFFER_REACTIONS)[number];

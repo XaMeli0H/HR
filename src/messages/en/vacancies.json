@@ -33,7 +33,9 @@
     "salaryMax": "Salary up to",
     "salaryBasis": "NET or GROSS",
     "recruitmentFee": "Fixed recruitment fee",
-    "result": "Final result"
+    "result": "Final result",
+    "direction": "Direction",
+    "acceptedByUserId": "Accepted by"
   },
   "statuses": {
     "closed": "Closed",
@@ -66,7 +68,9 @@
     "reset": "Reset",
     "includeArchived": "Show vacancies of archived employers",
     "hiddenArchived": "Hidden with archived employers: {count, number}",
-    "anyResponsible": "All recruiters"
+    "anyResponsible": "All recruiters",
+    "anyDirection": "Any direction",
+    "unassigned": "Not handed to a recruiter"
   },
   "placed": {
     "title": "Placed candidates",
@@ -160,5 +164,7 @@
     "overdue": "search ended {date}",
     "openDays": "{days, plural, one {open # day} other {open # days}}",
     "more": "{count} more in the vacancy list"
-  }
+  },
+  "notHandedOver": "Not handed to a recruiter",
+  "chooseDirection": "Choose a direction"
 }

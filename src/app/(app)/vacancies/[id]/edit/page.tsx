@@ -20,7 +20,7 @@ export default async function EditVacancyPage({ params }: PageProps<'/vacancies/
   // An already linked archived employer stays selectable on its own vacancy.
   const [employers, people] = await Promise.all([listEmployerOptions(db, vacancy.employerId), listRoomPeople(db)]);
   // A deactivated person stays selectable on the vacancy they are already responsible for.
-  const users = people.filter((u) => u.disabledAt === null || u.id === vacancy.responsibleUserId);
+  const users = people.filter((u) => u.disabledAt === null || u.id === vacancy.responsibleUserId || u.id === vacancy.acceptedByUserId);
   return (
     <>
       <PageHeader title={t('editTitle')} />

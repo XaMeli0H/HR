@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EMPLOYMENT_TYPES, SALARY_BASES, VACANCY_CANDIDATE_STAGES, VACANCY_STATUSES } from '@/db/enums';
+import { EMPLOYMENT_TYPES, RECRUITMENT_DIRECTIONS, SALARY_BASES, VACANCY_CANDIDATE_STAGES, VACANCY_STATUSES } from '@/db/enums';
 import { CURRENCIES, parseMoney } from '@/lib/money';
 import { parsePercentToBps } from './percent';
 
@@ -56,6 +56,8 @@ const vacancyFieldsSchema = z.object({
   salaryBasis: optionalEnum(SALARY_BASES),
   recruitmentFee: optionalNumber(parseMoney, 'vacancies.errors.feeInvalid'),
   responsibleUserId: optionalId,
+  acceptedByUserId: optionalId,
+  direction: optionalEnum(RECRUITMENT_DIRECTIONS),
   result: optionalText(5000),
 });
 
@@ -74,12 +76,19 @@ export const vacancyFilterSchema = z
     employerId: optionalParam(z.coerce.number().int().positive()),
     /** responsible recruiter */
     userId: optionalParam(z.coerce.number().int().positive()),
+    direction: optionalParam(z.enum(RECRUITMENT_DIRECTIONS)),
+    /** `unassigned=1`: active vacancies not yet handed to a recruiter. */
+    unassigned: optionalParam(z.literal('1')),
     /** `archived=1`: include vacancies of archived employers. */
     archived: optionalParam(z.literal('1')),
     /** 1-based page of the list; clamped by the service. */
     page: optionalParam(z.coerce.number().int().positive()),
   })
-  .transform(({ archived, ...rest }) => ({ ...rest, includeArchived: archived === '1' }));
+  .transform(({ archived, unassigned, ...rest }) => ({
+    ...rest,
+    unassigned: unassigned === '1',
+    includeArchived: archived === '1',
+  }));
 
 export const addVacancyCandidateSchema = z.object({
   vacancyId: z.coerce.number().int().positive(),

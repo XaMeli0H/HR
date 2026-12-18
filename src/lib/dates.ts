@@ -126,3 +126,17 @@ export function middayOf(date: string): number {
   guess = wanted - (wallClock(guess) - guess);
   return guess;
 }
+
+/** The timestamp of `time` (`HH:mm`) on the calendar day `date` (`YYYY-MM-DD`) in APP_TIME_ZONE. */
+export function wallTimeToMs(date: string, time: string): number {
+  const [hours, minutes] = time.split(':').map(Number);
+  const [y, m, d] = date.split('-').map(Number);
+  const wanted = Date.UTC(y, m - 1, d, hours, minutes);
+  return middayOf(date) + (wanted - Date.UTC(y, m - 1, d, 12));
+}
+
+/** A timestamp as `HH:mm` (24-hour) in APP_TIME_ZONE. */
+export function timeOf(ms: number): string {
+  const p = partsOf(ms);
+  return `${p.hour}:${p.minute}`;
+}

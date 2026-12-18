@@ -4,14 +4,23 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { Button, buttonClass, Card, Field, FormError, Input, Textarea, useActionForm } from '@/components/ui';
+import { Button, buttonClass, Card, Field, FormError, Input, Select, Textarea, useActionForm } from '@/components/ui';
+import { EMPLOYER_INTERESTS } from '@/db/enums';
 import { createEmployerAction, updateEmployerAction } from './actions';
 import type { Employer } from './service';
 
-type TextField = 'name' | 'idno' | 'address' | 'contactName' | 'contactPhone' | 'contactEmail';
+type TextField = 'name' | 'idno' | 'address' | 'contactName' | 'contactPosition' | 'contactPhone' | 'contactEmail' | 'source' | 'firstContactOn';
+
+type EmployerFormProps = {
+  employer?: Employer;
+  /** People who can be the responsible sales manager. */
+  users: { id: number; name: string }[];
+  /** Preselected manager of a new employer: the one who creates it. */
+  currentUserId?: number;
+};
 
 /** Create and edit form; after saving it opens the employer card. */
-export function EmployerForm({ employer }: { employer?: Employer }) {
+export function EmployerForm({ employer, users, currentUserId }: EmployerFormProps) {
   const t = useTranslations('employers');
   const tc = useTranslations('common');
   const router = useRouter();
@@ -25,7 +34,7 @@ export function EmployerForm({ employer }: { employer?: Employer }) {
       {control}
     </Field>
   );
-  const input = (name: TextField, props: { type?: string; required?: boolean } = {}) =>
+  const input = (name: TextField, props: { type?: string; required?: boolean; max?: string } = {}) =>
     field(
       name,
       <Input
@@ -51,10 +60,44 @@ export function EmployerForm({ employer }: { employer?: Employer }) {
       </Card>
 
       <Card title={t('sections.contact')}>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {input('contactName')}
+          {input('contactPosition')}
           {input('contactPhone', { type: 'tel' })}
           {input('contactEmail', { type: 'email' })}
+        </div>
+      </Card>
+
+      <Card title={t('sections.sales')}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field(
+            'salesUserId',
+            <Select
+              id="employer-salesUserId"
+              name="salesUserId"
+              defaultValue={employer ? (employer.salesUserId ?? '') : (currentUserId ?? '')}
+            >
+              <option value="">{t('notSet')}</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </Select>,
+          )}
+          {field(
+            'interest',
+            <Select id="employer-interest" name="interest" defaultValue={employer?.interest ?? ''}>
+              <option value="">{t('notSet')}</option>
+              {EMPLOYER_INTERESTS.map((i) => (
+                <option key={i} value={i}>
+                  {t(`interests.${i}`)}
+                </option>
+              ))}
+            </Select>,
+          )}
+          {input('firstContactOn', { type: 'date' })}
+          {input('source')}
         </div>
       </Card>
 

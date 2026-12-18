@@ -2,7 +2,7 @@ import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Button, buttonClass, FilterToggle, Input, Select } from '@/components/ui';
-import { VACANCY_STATUSES } from '@/db/enums';
+import { RECRUITMENT_DIRECTIONS, VACANCY_STATUSES } from '@/db/enums';
 import type { VacancyPageFilter } from './service';
 
 type VacancyFiltersProps = {
@@ -20,7 +20,8 @@ export function VacancyFilters({ filter, employers, users, hidden = 0, showAllHr
   const t = useTranslations('vacancies');
   const active = Object.values(filter).some(Boolean);
   // Set controls behind the phone's "Filters" button (everything but the search field).
-  const setCount = [filter.status, filter.employerId, filter.userId, filter.includeArchived].filter(Boolean).length;
+  const td = useTranslations('common.directions');
+  const setCount = [filter.status, filter.employerId, filter.userId, filter.direction, filter.unassigned, filter.includeArchived].filter(Boolean).length;
   return (
     <form method="get" action="/vacancies" className="mb-4 flex flex-wrap items-center gap-2">
       <Input
@@ -56,6 +57,18 @@ export function VacancyFilters({ filter, employers, users, hidden = 0, showAllHr
             </option>
           ))}
         </Select>
+        <Select name="direction" defaultValue={filter.direction ?? ''} aria-label={t('fields.direction')} className="sm:w-auto">
+          <option value="">{t('filters.anyDirection')}</option>
+          {RECRUITMENT_DIRECTIONS.map((d) => (
+            <option key={d} value={d}>
+              {td(d)}
+            </option>
+          ))}
+        </Select>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="unassigned" value="1" defaultChecked={filter.unassigned} className="accent-accent size-4" />
+          {t('filters.unassigned')}
+        </label>
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"

@@ -41,5 +41,9 @@
     "noMatches": "Никого не нашли"
   },
   "filters": "Фильтры",
-  "filtersActive": "Фильтры: {count}"
+  "filtersActive": "Фильтры: {count}",
+  "directions": {
+    "local": "Местный персонал",
+    "foreign": "Иностранный персонал"
+  }
 }

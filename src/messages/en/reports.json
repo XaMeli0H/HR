@@ -6,7 +6,9 @@
     "expenses": "Expenses",
     "commission": "Commission",
     "payback": "Payback",
-    "employers": "Employers"
+    "employers": "Employers",
+    "sales": "Sales",
+    "recruiting": "Recruiting"
   },
   "download": "Download CSV",
   "total": "Total",
@@ -51,7 +53,21 @@
     "hired": "Hired",
     "rejected": "Rejected",
     "recruiter": "Responsible",
-    "reason": "Reason"
+    "reason": "Reason",
+    "manager": "Manager",
+    "newEmployers": "New employers",
+    "calls": "Calls",
+    "offers": "Offers",
+    "interested": "Interested",
+    "deals": "Cooperation",
+    "vacancies": "Vacancies",
+    "firstContacts": "First contacts",
+    "converted": "Became clients",
+    "conversion": "Conversion",
+    "needed": "People needed",
+    "found": "Found",
+    "presented": "Presented",
+    "direction": "Direction"
   },
   "inactive": {
     "label": "Include inactive",
@@ -79,5 +95,17 @@
     "avgDaysToWorkHint": "From adding the candidate to moving to the “Started work” stage, in days",
     "days": "{count, plural, one {# day} other {# days}}",
     "reachedWork": "{count, plural, one {over # candidate} other {over # candidates}}"
+  },
+  "sales": {
+    "title": "By sales manager",
+    "hint": "New employers, calls, offers and status changes in the chosen period. Conversion: of the employers first contacted in the period, how many are active clients now.",
+    "noManager": "No manager"
+  },
+  "recruiting": {
+    "byDirection": "By direction",
+    "byRecruiter": "By responsible recruiter",
+    "hint": "Vacancies opened in the chosen period and their candidates.",
+    "noRecruiter": "No recruiter",
+    "noDirection": "Direction not set"
   }
 }

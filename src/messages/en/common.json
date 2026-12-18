@@ -41,5 +41,9 @@
     "noMatches": "Nobody found"
   },
   "filters": "Filters",
-  "filtersActive": "Filters: {count}"
+  "filtersActive": "Filters: {count}",
+  "directions": {
+    "local": "Local staff",
+    "foreign": "Foreign staff"
+  }
 }

@@ -6,7 +6,9 @@
     "expenses": "Cheltuieli",
     "commission": "Comision",
     "payback": "Recuperare",
-    "employers": "Angajatori"
+    "employers": "Angajatori",
+    "sales": "Vânzări",
+    "recruiting": "Recrutare"
   },
   "download": "Descarcă CSV",
   "total": "Total",
@@ -51,7 +53,21 @@
     "hired": "Angajați",
     "rejected": "Refuzuri",
     "recruiter": "Responsabil",
-    "reason": "Motiv"
+    "reason": "Motiv",
+    "manager": "Manager",
+    "newEmployers": "Angajatori noi",
+    "calls": "Apeluri",
+    "offers": "Oferte",
+    "interested": "Interesați",
+    "deals": "Colaborări",
+    "vacancies": "Posturi",
+    "firstContacts": "Primele contacte",
+    "converted": "Dintre ei au devenit clienți",
+    "conversion": "Conversie",
+    "needed": "Persoane necesare",
+    "found": "Găsiți",
+    "presented": "Prezentați",
+    "direction": "Direcție"
   },
   "inactive": {
     "label": "Inclusiv inactivii",
@@ -79,5 +95,17 @@
     "avgDaysToWorkHint": "De la adăugarea candidatului până la trecerea în etapa „Începerea lucrului”, în zile",
     "days": "{count, plural, one {# zi} few {# zile} other {# de zile}}",
     "reachedWork": "{count, plural, one {pentru # candidat} few {pentru # candidați} other {pentru # de candidați}}"
+  },
+  "sales": {
+    "title": "Pe manageri de vânzări",
+    "hint": "Angajatori noi, apeluri, oferte și schimbări de statut — în perioada aleasă. Conversia: dintre angajatorii cu primul contact în perioadă, câți sunt acum clienți activi.",
+    "noManager": "Fără manager"
+  },
+  "recruiting": {
+    "byDirection": "Pe direcții",
+    "byRecruiter": "Pe recrutori responsabili",
+    "hint": "Posturile deschise în perioada aleasă și candidații pentru ele.",
+    "noRecruiter": "Fără responsabil",
+    "noDirection": "Direcția nu este indicată"
   }
 }

@@ -20,7 +20,10 @@ import {
   ExpensesTables,
   FunnelTable,
   PaybackTable,
+  RecruitingTables,
+  SalesTable,
 } from '@/features/reports/ReportTables';
+import { recruitingReport, salesReport } from '@/features/reports/crmReports';
 import {
   commissionReport,
   employersReport,
@@ -119,5 +122,9 @@ async function Report({
       const view = paginate(report.rows, page);
       return <EmployersTable report={{ ...report, rows: view.rows }} baseCurrency={baseCurrency} pager={pager(view)} />;
     }
+    case 'sales':
+      return <SalesTable report={await salesReport(db, range)} />;
+    case 'recruiting':
+      return <RecruitingTables report={await recruitingReport(db, range)} />;
   }
 }

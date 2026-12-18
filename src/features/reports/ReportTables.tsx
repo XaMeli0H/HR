@@ -5,6 +5,8 @@ import { formatPeriod } from '@/lib/dates';
 import type { Currency } from '@/lib/money';
 import { formatMoney } from '@/lib/money';
 import type { CandidatesCounts, CandidatesReport } from './candidatesReport';
+import { conversion, type RecruitingReport, type SalesCounts, type SalesReport } from './crmReports';
+import type { DirectionCounts } from '@/features/employers/crm';
 import type {
   CommissionReport,
   EmployersReport,
@@ -350,6 +352,145 @@ export function CandidatesTables({ report }: { report: CandidatesReport }) {
           )}
         </Card>
       </div>
+    </div>
+  );
+}
+
+const SALES_COLUMNS = ['newEmployers', 'calls', 'offers', 'interested', 'deals', 'vacancies'] as const;
+
+/** Sales managers: contacts, offers, deals and conversion from the first contact to a client. */
+export function SalesTable({ report }: { report: SalesReport }) {
+  const t = useTranslations();
+  if (report.rows.length === 0) {
+    return (
+      <Card>
+        <EmptyState title={t('reports.emptyPeriod')} />
+      </Card>
+    );
+  }
+  const cells = (x: SalesCounts) => {
+    const pct = conversion(x);
+    return (
+      <>
+        {SALES_COLUMNS.map((key) => (
+          <Td key={key} className={num}>
+            {x[key]}
+          </Td>
+        ))}
+        <Td className={num}>
+          {pct === null ? '—' : `${pct}%`}
+          {x.firstContacts > 0 && (
+            <span className="text-muted ml-1 text-xs font-normal">
+              ({x.converted}/{x.firstContacts})
+            </span>
+          )}
+        </Td>
+      </>
+    );
+  };
+  return (
+    <Card title={t('reports.sales.title')}>
+      <p className="text-muted mb-3 text-sm">{t('reports.sales.hint')}</p>
+      <Table stack={false}>
+        <thead>
+          <tr>
+            <Th>{t('reports.columns.manager')}</Th>
+            {SALES_COLUMNS.map((key) => (
+              <Th key={key} className="text-right">
+                {t(`reports.columns.${key}`)}
+              </Th>
+            ))}
+            <Th className="text-right">{t('reports.columns.conversion')}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.rows.map((row) => (
+            <tr key={row.userId ?? 'none'}>
+              <Td>{row.name ?? <span className="text-muted">{t('reports.sales.noManager')}</span>}</Td>
+              {cells(row)}
+            </tr>
+          ))}
+          <tr className={totalRow}>
+            <Td>{t('reports.total')}</Td>
+            {cells(report.totals)}
+          </tr>
+        </tbody>
+      </Table>
+    </Card>
+  );
+}
+
+const RECRUITING_COLUMNS = ['openVacancies', 'needed', 'found', 'presented', 'agreed', 'hired'] as const;
+
+/** Recruiters and directions: vacancies taken in the period and what came of them. */
+export function RecruitingTables({ report }: { report: RecruitingReport }) {
+  const t = useTranslations();
+  if (report.rows.length === 0) {
+    return (
+      <Card>
+        <EmptyState title={t('reports.emptyPeriod')} />
+      </Card>
+    );
+  }
+  const cells = (x: DirectionCounts) => (
+    <>
+      <Td className={num}>{x.openVacancies + x.closedVacancies}</Td>
+      {RECRUITING_COLUMNS.map((key) => (
+        <Td key={key} className={num}>
+          {x[key]}
+        </Td>
+      ))}
+    </>
+  );
+  const head = (first: string) => (
+    <thead>
+      <tr>
+        <Th>{first}</Th>
+        <Th className="text-right">{t('reports.columns.vacancies')}</Th>
+        {RECRUITING_COLUMNS.map((key) => (
+          <Th key={key} className="text-right">
+            {t(`reports.columns.${key === 'agreed' ? 'approved' : key}`)}
+          </Th>
+        ))}
+      </tr>
+    </thead>
+  );
+  const directions = (['local', 'foreign', 'unset'] as const).filter(
+    (d) => d !== 'unset' || report.byDirection.unset.openVacancies + report.byDirection.unset.closedVacancies > 0,
+  );
+  return (
+    <div className="grid gap-4">
+      <Card title={t('reports.recruiting.byDirection')}>
+        <p className="text-muted mb-3 text-sm">{t('reports.recruiting.hint')}</p>
+        <Table stack={false}>
+          {head(t('reports.columns.direction'))}
+          <tbody>
+            {directions.map((d) => (
+              <tr key={d}>
+                <Td>{d === 'unset' ? t('reports.recruiting.noDirection') : t(`common.directions.${d}`)}</Td>
+                {cells(report.byDirection[d])}
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </Card>
+      <Card title={t('reports.recruiting.byRecruiter')}>
+        <Table stack={false}>
+          {head(t('reports.columns.recruiter'))}
+          <tbody>
+            {report.rows.map((row) => (
+              <tr key={row.userId ?? 'none'}>
+                <Td>{row.name ?? <span className="text-muted">{t('reports.recruiting.noRecruiter')}</span>}</Td>
+                {cells(row)}
+              </tr>
+            ))}
+            <tr className={totalRow}>
+              <Td>{t('reports.total')}</Td>
+              {cells(report.totals)}
+            </tr>
+          </tbody>
+        </Table>
+      </Card>
     </div>
   );
 }

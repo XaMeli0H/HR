@@ -14,7 +14,7 @@ export async function generateMetadata() {
 
 export default async function NewVacancyPage({ searchParams }: PageProps<'/vacancies/new'>) {
   const db = await roomDb();
-  await requireUser();
+  const user = await requireUser();
   const { employerId } = vacancyFilterSchema.parse(await searchParams);
   const [t, employers, people] = await Promise.all([getTranslations('vacancies'), listEmployerOptions(db), listRoomPeople(db)]);
   const users = people.filter((u) => u.disabledAt === null);
@@ -25,6 +25,7 @@ export default async function NewVacancyPage({ searchParams }: PageProps<'/vacan
         employerId={employerId}
         employers={employers}
         users={users}
+        currentUserId={user.id}
       />
     </>
   );
