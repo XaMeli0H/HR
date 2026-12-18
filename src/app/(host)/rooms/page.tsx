@@ -1,6 +1,7 @@
-import { DoorOpen } from 'lucide-react';
+import { DoorOpen, Gauge } from 'lucide-react';
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Badge, Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
+import { Badge, buttonClass, Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
 import { AddHostButton } from '@/features/rooms/AddHostButton';
 import { CreateRoomButton } from '@/features/rooms/CreateRoomButton';
@@ -18,11 +19,28 @@ export async function generateMetadata() {
 /** The host's start page: the rooms, and the way into each. */
 export default async function RoomsPage() {
   await requireHost();
-  const [t, rooms, hosts] = await Promise.all([getTranslations('rooms'), listRooms(db), listHosts(db)]);
+  const [t, tSpeed, rooms, hosts] = await Promise.all([
+    getTranslations('rooms'),
+    getTranslations('speed'),
+    listRooms(db),
+    listHosts(db),
+  ]);
 
   return (
     <>
-      <PageHeader title={t('title')} description={t('description')} actions={<HostPasswordButton />} />
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <>
+            <Link href="/speed" className={buttonClass('secondary', 'sm')}>
+              <Gauge className="size-4" aria-hidden />
+              {tSpeed('open')}
+            </Link>
+            <HostPasswordButton />
+          </>
+        }
+      />
       <Card title={t('list')} actions={<CreateRoomButton />}>
         {rooms.length === 0 ? (
           <EmptyState icon={<DoorOpen className="size-8" aria-hidden />} title={t('empty')} description={t('emptyHint')} />

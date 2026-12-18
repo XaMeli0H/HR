@@ -125,16 +125,17 @@ export default async function TimelinePage({ searchParams }: PageProps<'/housing
   const monthStarts = dates.map((d, i) => ({ d, i })).filter(({ d, i }) => d.endsWith('-01') || i === 0);
   const mondays = dates.map((d, i) => ({ d, i })).filter(({ d }) => weekday(d) === 1);
 
+  // Drawn once over all rows (not per row): keeps the page small with many beds.
   const Grid = () => (
-    <>
+    <div className="pointer-events-none absolute top-0 right-0 bottom-0" style={{ left: labelWidth }} aria-hidden>
       {(byDay ? dates.map((d, i) => ({ d, i })).filter(({ d }) => weekday(d) === 0 || weekday(d) === 6) : []).map(({ d, i }) => (
-        <div key={d} className="bg-surface-hover/60 absolute top-0 bottom-0" style={{ left: pct(i), width: pct(1) }} aria-hidden />
+        <div key={d} className="bg-surface-hover/60 absolute top-0 bottom-0" style={{ left: pct(i), width: pct(1) }} />
       ))}
       {mondays.map(({ d, i }) => (
-        <div key={d} className="border-border/50 absolute top-0 bottom-0 border-l border-dashed" style={{ left: pct(i) }} aria-hidden />
+        <div key={d} className="border-border/50 absolute top-0 bottom-0 border-l border-dashed" style={{ left: pct(i) }} />
       ))}
-      {todayIndex >= 0 && <div className="absolute top-0 bottom-0 z-10 w-0.5 bg-yellow-400" style={{ left: pct(todayIndex) }} aria-hidden />}
-    </>
+      {todayIndex >= 0 && <div className="absolute top-0 bottom-0 z-10 w-0.5 bg-yellow-400" style={{ left: pct(todayIndex) }} />}
+    </div>
   );
 
   return (
@@ -237,6 +238,8 @@ export default async function TimelinePage({ searchParams }: PageProps<'/housing
                 </div>
               </div>
 
+              <div className="relative">
+              <Grid />
               {groups.map((g) => (
                 <section key={g.propertyId}>
                   {groups.length > 1 || !params.property ? (
@@ -252,9 +255,7 @@ export default async function TimelinePage({ searchParams }: PageProps<'/housing
                         <div className="shrink-0 px-2 py-1.5" style={{ width: labelWidth }}>
                           <span className="bg-surface-hover rounded-md px-2 py-0.5 text-xs font-semibold">{t('unit.title', { number: u.unitNumber })}</span>
                         </div>
-                        <div className="relative flex-1">
-                          <Grid />
-                        </div>
+                        <div className="flex-1" />
                       </div>
                       {u.rows.map((r) => (
                         <div key={r.bedId} className="flex border-b last:border-b-0">
@@ -262,7 +263,6 @@ export default async function TimelinePage({ searchParams }: PageProps<'/housing
                             {t('bed.short', { number: r.bedNumber })}
                           </div>
                           <div className="relative h-9 flex-1">
-                            <Grid />
                             {freeOf.get(r.bedId)!.map((w) => (
                               <div
                                 key={w.start}
@@ -297,6 +297,7 @@ export default async function TimelinePage({ searchParams }: PageProps<'/housing
                   ))}
                 </section>
               ))}
+              </div>
             </div>
           </div>
         )}

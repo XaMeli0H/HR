@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
+import { SpeedReporter } from '@/components/shell/SpeedReporter';
 import { countOverdue } from '@/features/deadlines/reminders';
 import { MobileNav } from '@/components/shell/MobileNav';
 import { RoomProvider } from '@/components/shell/RoomContext';
@@ -25,6 +26,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </p>
         <Sidebar overdueCount={overdueCount} />
       </aside>
+      <Suspense fallback={null}>
+        <SpeedReporter />
+      </Suspense>
       <div className="flex w-full max-w-full min-w-0 flex-1 flex-col">
         <Topbar user={user} />
         <main className="mx-auto w-full max-w-6xl flex-1 p-3 sm:p-4 md:p-6">

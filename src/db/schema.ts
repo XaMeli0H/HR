@@ -30,6 +30,7 @@ import {
   EMPLOYER_STATUSES,
   OFFER_REACTIONS,
   RECRUITMENT_DIRECTIONS,
+  PAGE_TIMING_KINDS,
 } from './enums';
 
 /*
@@ -760,4 +761,23 @@ export const auditLog = sqliteTable(
     data: text('data'),
   },
   (t) => [index('auditLog_room').on(t.roomId), index('auditLog_entity').on(t.entity, t.entityId)],
+);
+
+/**
+ * How long pages took to open in the browser, for the host's speed screen. Not room data:
+ * no names, no record ids, only the page pattern. Older than 30 days is dropped.
+ */
+export const pageTimings = sqliteTable(
+  'pageTimings',
+  {
+    id: id(),
+    /** when it was measured (ms) */
+    at: integer('at').notNull(),
+    /** the page with numbers replaced, e.g. /candidates/[id] or /reports?tab=sales */
+    route: text('route').notNull(),
+    kind: text('kind', { enum: PAGE_TIMING_KINDS }).notNull(),
+    /** how long it took, ms */
+    ms: integer('ms').notNull(),
+  },
+  (t) => [index('pageTimings_at').on(t.at)],
 );

@@ -171,3 +171,7 @@ export const MANUAL_INTERACTION_TYPES = ['call', 'message', 'meeting', 'follow_u
 /** The client's reaction to a commercial offer. */
 export const OFFER_REACTIONS = ['none', 'considering', 'interested', 'negotiating', 'accepted', 'declined'] as const;
 export type OfferReaction = (typeof OFFER_REACTIONS)[number];
+
+/** How a page was opened: `load` = fresh (address bar, refresh, first visit), `nav` = a link inside the app. */
+export const PAGE_TIMING_KINDS = ['load', 'nav'] as const;
+export type PageTimingKind = (typeof PAGE_TIMING_KINDS)[number];

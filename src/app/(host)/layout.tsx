@@ -1,6 +1,7 @@
 import { LogOut } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
+import { SpeedReporter } from '@/components/shell/SpeedReporter';
 import { LocaleSwitcher } from '@/components/shell/LocaleSwitcher';
 import { ThemeSwitcher } from '@/components/shell/ThemeSwitcher';
 import { logout } from '@/features/auth/actions';
@@ -29,6 +30,9 @@ export default async function HostLayout({ children }: { children: ReactNode }) 
           </button>
         </form>
       </header>
+      <Suspense fallback={null}>
+        <SpeedReporter />
+      </Suspense>
       <main className="mx-auto w-full max-w-4xl flex-1 p-3 sm:p-4 md:p-6">{children}</main>
     </div>
   );
