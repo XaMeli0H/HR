@@ -140,3 +140,8 @@ export function timeOf(ms: number): string {
   const p = partsOf(ms);
   return `${p.hour}:${p.minute}`;
 }
+
+/** Current wall-clock time `HH:MM` in the app time zone. */
+export function nowTime(): string {
+  return timeOf(Date.now());
+}

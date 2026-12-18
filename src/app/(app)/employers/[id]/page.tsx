@@ -17,7 +17,7 @@ import { isVacancyActive } from '@/db/enums';
 import { listVacancies } from '@/features/vacancies/service';
 import { VacancyTable } from '@/features/vacancies/VacancyTable';
 import { requireUser } from '@/lib/auth';
-import { formatDate, formatDateTime, formatDay, timeOf, today as todayDate } from '@/lib/dates';
+import { formatDate, formatDateTime, formatDay, nowTime, today as todayDate } from '@/lib/dates';
 
 export async function generateMetadata({ params }: PageProps<'/employers/[id]'>) {
   await requireUser();
@@ -153,7 +153,7 @@ export default async function EmployerPage({ params }: PageProps<'/employers/[id
           <InteractionLog
             employerId={employer.id}
             today={today}
-            now={timeOf(Date.now())}
+            now={nowTime()}
             currentUserId={user.id}
             users={users.map((u) => ({ id: u.id, name: u.name }))}
             archived={archived}
