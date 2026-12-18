@@ -103,7 +103,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/'>) {
         <StaleVacancies rows={staleVacancies} days={STALE_VACANCY_DAYS} limit={ATTENTION_LIMIT} />
       </div>
 
-      <AttentionBlock counts={counts} rows={attention} />
+      <AttentionBlock counts={counts} rows={attention} showStages={false} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title={t('expenses.title', { month: monthLabel })}>

@@ -14,7 +14,16 @@ import { STAGE_DANGER_DAYS, STAGE_WARNING_DAYS, type AttentionRow } from './serv
 const LAST_STAGE = STAGES[STAGES.length - 1];
 
 /** Active candidates: a one-line bar of stages with counts, then who has been on their stage the longest. */
-export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>; rows: AttentionRow[] }) {
+export function AttentionBlock({
+  counts,
+  rows,
+  showStages = true,
+}: {
+  counts: Record<Stage, number>;
+  rows: AttentionRow[];
+  /** The home panel already shows the stage counts, so it turns the bar off. */
+  showStages?: boolean;
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const total = STAGES.reduce((sum, s) => sum + counts[s], 0);
@@ -38,17 +47,18 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
         />
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="relative overflow-x-auto">
-            {/* A phone shows the stages as a 3 × 3 grid instead of a row to scroll. */}
-            <ul className="grid grid-cols-3 gap-1 sm:flex">
-              {STAGES.map((stage) => (
-                <li key={stage} className="sm:min-w-[4.25rem] sm:flex-1">
-                  <Link
-                    href={`/candidates?stage=${stage}&status=active`}
-                    className={cn(
-                      'hover:bg-surface-hover flex h-full flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-center',
-                      counts[stage] === 0 && 'text-muted',
-                      stage === LAST_STAGE && counts[stage] > 0 && 'bg-success-soft text-success',
+          {showStages && (
+            <div className="relative overflow-x-auto">
+              {/* A phone shows the stages as a 3 × 3 grid instead of a row to scroll. */}
+              <ul className="grid grid-cols-3 gap-1 sm:flex">
+                {STAGES.map((stage) => (
+                  <li key={stage} className="sm:min-w-[4.25rem] sm:flex-1">
+                    <Link
+                      href={`/candidates?stage=${stage}&status=active`}
+                      className={cn(
+                        'hover:bg-surface-hover flex h-full flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-center',
+                        counts[stage] === 0 && 'text-muted',
+                        stage === LAST_STAGE && counts[stage] > 0 && 'bg-success-soft text-success',
                     )}
                   >
                     <span className="text-base font-bold">{counts[stage]}</span>
@@ -58,6 +68,7 @@ export function AttentionBlock({ counts, rows }: { counts: Record<Stage, number>
               ))}
             </ul>
           </div>
+          )}
 
           <section className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">{t('dashboard.attention.longest')}</h3>
