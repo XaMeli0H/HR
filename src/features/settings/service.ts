@@ -1,7 +1,7 @@
 import { and, asc, eq, exists, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { BaseDb, Db } from '@/db';
-import { candidates, commissionAccruals, expenses, reimbursements, roomRates, roomSettings, sessions, users, vacancies } from '@/db/schema';
+import { candidates, commissionAccruals, expenses, reimbursements, passwordLinks, roomRates, roomSettings, sessions, users, vacancies } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import type { Duty } from './people';
 import { hashPassword, normalizeLogin, userColumns, type User } from '@/lib/auth';
@@ -98,7 +98,20 @@ export async function setBaseCurrency(db: Db, currency: Currency): Promise<void>
   ]);
 }
 
-export type UserListItem = User & { createdAt: number; disabledAt: number | null } & Record<Duty, boolean>;
+/** In place of a password hash until an invited person sets a password; no password matches it. */
+export const INVITED = 'invited';
+
+const listColumns = {
+  ...userColumns,
+  createdAt: users.createdAt,
+  disabledAt: users.disabledAt,
+  isSales: users.isSales,
+  isRecruiter: users.isRecruiter,
+  isOwner: users.isOwner,
+  invited: sql<boolean>`${users.passwordHash} = ${INVITED}`.mapWith(Boolean),
+};
+
+export type UserListItem = User & { isOwner: boolean; invited: boolean; createdAt: number; disabledAt: number | null } & Record<Duty, boolean>;
 
 /**
  * The employees of the room, deactivated ones included (they stay valid as historical
@@ -106,7 +119,7 @@ export type UserListItem = User & { createdAt: number; disabledAt: number | null
  */
 export async function listUsers(db: Db): Promise<UserListItem[]> {
   return db
-    .select({ ...userColumns, createdAt: users.createdAt, disabledAt: users.disabledAt, isSales: users.isSales, isRecruiter: users.isRecruiter })
+    .select(listColumns)
     .from(users)
     .where(eq(users.roomId, db.roomId))
     .orderBy(asc(users.name));
@@ -119,7 +132,7 @@ export async function listUsers(db: Db): Promise<UserListItem[]> {
  */
 export async function listRoomPeople(db: Db): Promise<UserListItem[]> {
   return db
-    .select({ ...userColumns, createdAt: users.createdAt, disabledAt: users.disabledAt, isSales: users.isSales, isRecruiter: users.isRecruiter })
+    .select(listColumns)
     .from(users)
     .where(or(eq(users.roomId, db.roomId), isNull(users.roomId)))
     .orderBy(asc(users.name));
@@ -192,6 +205,8 @@ export async function setPassword(db: Db, userId: number, password: string): Pro
   await db.batch([
     db.update(users).set({ passwordHash }).where(and(eq(users.id, userId), eq(users.roomId, db.roomId))),
     db.delete(sessions).where(eq(sessions.userId, userId)),
+    // An invitation still in somebody's mailbox must not change the new password.
+    db.delete(passwordLinks).where(eq(passwordLinks.userId, userId)),
   ]);
 }
 
@@ -252,7 +267,10 @@ export async function deactivateUser(db: Db, userId: number, actingUserId: numbe
     if (!acting || acting.disabledAt !== null) throw new AppError('common.errors.unauthorized');
     throw new AppError('settings.errors.lastActiveUser');
   }
-  await db.delete(sessions).where(eq(sessions.userId, userId));
+  await db.batch([
+    db.delete(sessions).where(eq(sessions.userId, userId)),
+    db.delete(passwordLinks).where(eq(passwordLinks.userId, userId)),
+  ]);
 }
 
 export async function reactivateUser(db: Db, userId: number): Promise<void> {

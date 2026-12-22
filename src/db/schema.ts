@@ -81,6 +81,20 @@ export const users = sqliteTable('users', {
   isSales: integer('isSales', { mode: 'boolean' }).notNull().default(false),
   /** fills vacancies: offered as «responsible recruiter» of vacancies and candidates */
   isRecruiter: integer('isRecruiter', { mode: 'boolean' }).notNull().default(false),
+  /** the room's owner: manages its employees (a host may do that in any room) */
+  isOwner: integer('isOwner', { mode: 'boolean' }).notNull().default(false),
+});
+
+/** One-time links by which a person sets their own password; using one removes all links of that person. */
+export const passwordLinks = sqliteTable('passwordLinks', {
+  /** sha256 of the token in the link, hex */
+  id: text('id').primaryKey(),
+  userId: integer('userId')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: ['invite', 'reset'] }).notNull(),
+  createdAt: createdAt(),
+  expiresAt: integer('expiresAt').notNull(),
 });
 
 export const sessions = sqliteTable('sessions', {

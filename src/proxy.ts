@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/auth-cookie';
 
-const PUBLIC_PATHS = ['/login', '/setup'];
+const PUBLIC_PATHS = ['/login', '/setup', '/forgot', '/password'];
 
 /** Optimistic check: no session cookie → /login. Pages and actions verify the session itself. */
 export function proxy(request: NextRequest) {

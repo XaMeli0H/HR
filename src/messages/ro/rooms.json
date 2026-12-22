@@ -41,5 +41,11 @@
     "addHint": "Noua gazdă va avea aceleași drepturi ca dvs.: toate camerele, crearea și ștergerea lor."
   },
   "loadHousing": "Adaugă cazare demo",
-  "loadHousingConfirm": "Adăugați cazare demo în „{name}”: două locații, o casă și un apartament cu locatari dintre primii șase candidați și un cămin cu 240 de paturi? Datele sunt fictive."
+  "loadHousingConfirm": "Adăugați cazare demo în „{name}”: două locații, o casă și un apartament cu locatari dintre primii șase candidați și un cămin cu 240 de paturi? Datele sunt fictive.",
+  "owner": {
+    "title": "Proprietarul camerei",
+    "hint": "Va primi o scrisoare cu un link, își va seta parola și își va invita angajații. Poate rămâne gol.",
+    "name": "Nume",
+    "email": "E-mail"
+  }
 }

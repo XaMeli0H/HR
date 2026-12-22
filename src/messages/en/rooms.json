@@ -41,5 +41,11 @@
     "addHint": "The new host gets the same rights as you: every room, creating and deleting them."
   },
   "loadHousing": "Add demo housing",
-  "loadHousingConfirm": "Add demo housing to “{name}”: two locations, a house and a flat with residents from the first six candidates, and a 240-bed dormitory? The data is fictional."
+  "loadHousingConfirm": "Add demo housing to “{name}”: two locations, a house and a flat with residents from the first six candidates, and a 240-bed dormitory? The data is fictional.",
+  "owner": {
+    "title": "Room owner",
+    "hint": "They will get a letter with a link, set their own password and invite their employees. May be left empty.",
+    "name": "Name",
+    "email": "E-mail"
+  }
 }

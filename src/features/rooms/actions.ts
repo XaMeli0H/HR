@@ -2,8 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { db } from '@/db';
+import { db, inRoom } from '@/db';
 import { loadDemo, loadDemoHousing } from '@/db/seed';
+import { assertEmailFree, createInvited, issueLink } from '@/features/settings/invites';
+import { sendLink } from '@/features/settings/inviteMail';
 import { userSchema } from '@/features/settings/schema';
 import { createHost, setHostPassword } from '@/features/settings/service';
 import { AppError, hostAction } from '@/lib/action';
@@ -18,13 +20,19 @@ async function demoInto(roomId: number, hostId: number): Promise<void> {
   if (result === 'notEmpty') throw new AppError('rooms.errors.notEmpty');
 }
 
-export const createRoomAction = hostAction(createRoomSchema, async ({ name, demo }, host) => {
+export const createRoomAction = hostAction(createRoomSchema, async ({ name, demo, ownerName, ownerEmail }, host) => {
+  if (ownerEmail) await assertEmailFree(db, ownerEmail, 'ownerEmail');
   const room = await createRoom(db, name);
   // Shown at once, also when the demo load below fails: the page then says it is incomplete.
   revalidatePath('/rooms');
   if (demo !== undefined) await demoInto(room.id, host.id);
+  let invite = null;
+  if (ownerName && ownerEmail) {
+    const owner = await createInvited(inRoom(db, room.id), { name: ownerName, email: ownerEmail, isOwner: true });
+    invite = await sendLink('invite', { email: owner.login, name: owner.name }, await issueLink(db, owner.id, 'invite'));
+  }
   revalidatePath('/rooms');
-  return { id: room.id };
+  return { id: room.id, invite };
 });
 
 export const loadDemoAction = hostAction(roomIdSchema, async ({ id }, host) => {

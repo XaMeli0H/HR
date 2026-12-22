@@ -22,7 +22,21 @@
     "deactivate": "Deactivate",
     "deactivateConfirm": "Deactivate {name}? They will not be able to sign in and their open sessions will end. Their records stay.",
     "reactivate": "Reactivate",
-    "reactivateConfirm": "Allow {name} to sign in again?"
+    "reactivateConfirm": "Allow {name} to sign in again?",
+    "email": "E-mail (also the login)",
+    "invite": "Invite",
+    "inviteHint": "A letter with a link will be sent: the person chooses their own password.",
+    "inviteAgain": "Invite again",
+    "inviteTitle": "Invitation: {name}",
+    "inviteSent": "The letter was sent to {email}.",
+    "inviteNotSent": "The letter to {email} was not sent. Copy the link and pass it on yourself.",
+    "inviteLink": "Invitation link",
+    "inviteLinkHint": "The link works for 7 days and only once. It sets the password, so give it only to this person.",
+    "copyLink": "Copy link",
+    "copied": "Copied",
+    "invited": "Invited",
+    "isOwner": "Owner",
+    "ownerHint": "Employees are managed by the room owner and the host. Others can only change their own password."
   },
   "currency": {
     "title": "Currencies",
@@ -74,7 +88,11 @@
     "deactivateSelf": "You cannot deactivate yourself",
     "lastActiveUser": "The last active employee cannot be deactivated",
     "alreadyDeactivated": "This employee is already deactivated",
-    "staleDaysInvalid": "Enter a whole number of days from 1 to 365"
+    "staleDaysInvalid": "Enter a whole number of days from 1 to 365",
+    "emailTaken": "There is already an employee with this e-mail",
+    "emailInvalid": "Check the e-mail address",
+    "ownerOnly": "Only the room owner manages employees",
+    "notInvited": "This employee has already set a password or is deactivated"
   },
   "candidates": {
     "title": "Candidates",

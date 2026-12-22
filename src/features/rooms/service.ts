@@ -28,6 +28,7 @@ import {
   roomRates,
   roomSettings,
   rooms,
+  passwordLinks,
   sessions,
   stageHistory,
   users,
@@ -205,6 +206,7 @@ export async function deleteRoom(db: BaseDb, id: number): Promise<void> {
     for (const table of ROOM_TABLES) await tx.delete(table).where(eq(table.roomId, id));
     const staff = tx.select({ id: users.id }).from(users).where(eq(users.roomId, id));
     await tx.delete(sessions).where(inArray(sessions.userId, staff));
+    await tx.delete(passwordLinks).where(inArray(passwordLinks.userId, staff));
     await tx.update(sessions).set({ roomId: null }).where(eq(sessions.roomId, id));
     await tx.delete(users).where(eq(users.roomId, id));
     await tx.delete(rooms).where(eq(rooms.id, id));

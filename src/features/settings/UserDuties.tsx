@@ -7,10 +7,10 @@ import { ROOM_FIELD } from '@/lib/room-field';
 import { setDutiesAction } from './actions';
 import { DUTIES, type Duty } from './people';
 
-type Props = { id: number; name: string; duties: Record<Duty, boolean> };
+type Props = { id: number; name: string; duties: Record<Duty, boolean>; readOnly: boolean };
 
 /** «Sales» and «Recruiter» ticks of one employee; every click is saved at once. */
-export function UserDuties({ id, name, duties }: Props) {
+export function UserDuties({ id, name, duties, readOnly }: Props) {
   const t = useTranslations();
   const roomId = useRoomId();
   const [value, setValue] = useState(duties);
@@ -35,7 +35,7 @@ export function UserDuties({ id, name, duties }: Props) {
           <input
             type="checkbox"
             checked={value[duty]}
-            disabled={pending}
+            disabled={pending || readOnly}
             onChange={(e) => change(duty, e.target.checked)}
             className="accent-accent size-4"
           />

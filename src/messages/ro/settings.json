@@ -22,7 +22,21 @@
     "deactivate": "Dezactivează",
     "deactivateConfirm": "Dezactivați angajatul {name}? Nu se va mai putea autentifica, sesiunile deschise se vor încheia. Înregistrările lui rămân.",
     "reactivate": "Reactivează",
-    "reactivateConfirm": "Permiteți din nou angajatului {name} să se autentifice?"
+    "reactivateConfirm": "Permiteți din nou angajatului {name} să se autentifice?",
+    "email": "E-mail (și utilizator)",
+    "invite": "Invită",
+    "inviteHint": "Se trimite o scrisoare cu un link: persoana își alege singură parola.",
+    "inviteAgain": "Invită din nou",
+    "inviteTitle": "Invitație: {name}",
+    "inviteSent": "Scrisoarea a fost trimisă la {email}.",
+    "inviteNotSent": "Scrisoarea către {email} nu a fost trimisă. Copiați linkul și transmiteți-l personal.",
+    "inviteLink": "Link de invitație",
+    "inviteLinkHint": "Linkul este valabil 7 zile și o singură dată. Prin el se setează parola, deci dați-l doar acestei persoane.",
+    "copyLink": "Copiază linkul",
+    "copied": "Copiat",
+    "invited": "Invitat",
+    "isOwner": "Proprietar",
+    "ownerHint": "Angajații sunt gestionați de proprietarul camerei și de gazdă. Ceilalți își pot schimba doar propria parolă."
   },
   "currency": {
     "title": "Valute",
@@ -74,7 +88,11 @@
     "deactivateSelf": "Nu vă puteți dezactiva pe dumneavoastră",
     "lastActiveUser": "Nu puteți dezactiva ultimul angajat activ",
     "alreadyDeactivated": "Angajatul este deja dezactivat",
-    "staleDaysInvalid": "Introduceți un număr întreg de zile între 1 și 365"
+    "staleDaysInvalid": "Introduceți un număr întreg de zile între 1 și 365",
+    "emailTaken": "Există deja un angajat cu acest e-mail",
+    "emailInvalid": "Verificați adresa de e-mail",
+    "ownerOnly": "Doar proprietarul camerei gestionează angajații",
+    "notInvited": "Acest angajat și-a setat deja parola sau este dezactivat"
   },
   "candidates": {
     "title": "Candidați",

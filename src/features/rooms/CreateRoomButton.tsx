@@ -4,12 +4,20 @@ import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button, Dialog, Field, FormError, Input, useActionForm } from '@/components/ui';
+import { InviteNotice } from '@/features/settings/InviteNotice';
+import type { InviteResult } from '@/features/settings/inviteMail';
 import { createRoomAction } from './actions';
 import { ROOM_NAME_MAX_LENGTH } from './limits';
 
 function CreateRoomForm({ onDone }: { onDone: () => void }) {
   const t = useTranslations();
-  const { onSubmit, pending, formError, fieldError } = useActionForm(createRoomAction, onDone);
+  const [invite, setInvite] = useState<InviteResult | null>(null);
+  const { onSubmit, pending, formError, fieldError } = useActionForm(createRoomAction, (data) => {
+    if (data.invite) setInvite(data.invite);
+    else onDone();
+  });
+
+  if (invite) return <InviteNotice invite={invite} onDone={onDone} />;
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
@@ -17,6 +25,16 @@ function CreateRoomForm({ onDone }: { onDone: () => void }) {
       <Field label={t('rooms.name')} htmlFor="room-name" error={fieldError('name')}>
         <Input id="room-name" name="name" maxLength={ROOM_NAME_MAX_LENGTH} required autoFocus />
       </Field>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1 text-sm font-medium">{t('rooms.owner.title')}</legend>
+        <p className="text-muted text-xs">{t('rooms.owner.hint')}</p>
+        <Field label={t('rooms.owner.name')} htmlFor="room-owner-name" error={fieldError('ownerName')}>
+          <Input id="room-owner-name" name="ownerName" maxLength={128} autoComplete="off" />
+        </Field>
+        <Field label={t('rooms.owner.email')} htmlFor="room-owner-email" error={fieldError('ownerEmail')}>
+          <Input id="room-owner-email" name="ownerEmail" type="email" maxLength={254} autoComplete="off" />
+        </Field>
+      </fieldset>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="demo" className="mt-0.5" />
         <span>

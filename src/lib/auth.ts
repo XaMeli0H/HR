@@ -65,7 +65,7 @@ export async function authenticate(
   return { id: row.id, login: row.login, name: row.name, isHost: row.roomId === null };
 }
 
-function hashToken(token: string): string {
+export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 

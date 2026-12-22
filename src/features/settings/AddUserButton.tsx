@@ -4,12 +4,17 @@ import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button, Dialog, Field, FormError, Input, useActionForm } from '@/components/ui';
-import { createUserAction } from './actions';
+import { inviteUserAction } from './actions';
+import type { InviteResult } from './inviteMail';
+import { InviteNotice } from './InviteNotice';
 import { DUTIES } from './people';
 
 function AddUserForm({ onDone }: { onDone: () => void }) {
   const t = useTranslations();
-  const { onSubmit, pending, formError, fieldError } = useActionForm(createUserAction, onDone);
+  const [invite, setInvite] = useState<InviteResult | null>(null);
+  const { onSubmit, pending, formError, fieldError } = useActionForm(inviteUserAction, setInvite);
+
+  if (invite) return <InviteNotice invite={invite} onDone={onDone} />;
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
@@ -17,12 +22,10 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
       <Field label={t('settings.users.name')} htmlFor="user-name" error={fieldError('name')}>
         <Input id="user-name" name="name" required autoFocus />
       </Field>
-      <Field label={t('settings.users.login')} htmlFor="user-login" error={fieldError('login')}>
-        <Input id="user-login" name="login" autoComplete="off" required />
+      <Field label={t('settings.users.email')} htmlFor="user-email" error={fieldError('email')}>
+        <Input id="user-email" name="email" type="email" maxLength={254} autoComplete="off" required />
       </Field>
-      <Field label={t('settings.users.password')} htmlFor="user-password" error={fieldError('password')}>
-        <Input id="user-password" name="password" type="password" autoComplete="new-password" minLength={8} required />
-      </Field>
+      <p className="text-muted text-xs">{t('settings.users.inviteHint')}</p>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t('settings.users.duties')}</legend>
         {DUTIES.map((duty) => (
@@ -37,7 +40,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
           {t('common.actions.cancel')}
         </Button>
         <Button type="submit" disabled={pending}>
-          {t('common.actions.add')}
+          {t('settings.users.invite')}
         </Button>
       </div>
     </form>
