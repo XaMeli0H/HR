@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/ui';
 import { EmployerForm } from '@/features/employers/EmployerForm';
+import { pickPeople } from '@/features/settings/people';
 import { listActiveUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 import { roomDb } from '@/lib/room';
@@ -17,7 +18,7 @@ export default async function NewEmployerPage() {
   return (
     <>
       <PageHeader title={t('new')} />
-      <EmployerForm users={users} currentUserId={user.id} />
+      <EmployerForm users={pickPeople(users, 'isSales')} currentUserId={user.id} />
     </>
   );
 }

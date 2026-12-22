@@ -92,6 +92,7 @@
     "awaiting": "Awaiting reply",
     "interested": "Interested",
     "callback": "Call back later",
+    "prospect": "Future prospect",
     "refused": "Refused",
     "client": "Active client",
     "paused": "Cooperation paused"

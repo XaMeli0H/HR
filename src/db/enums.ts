@@ -150,6 +150,7 @@ export const EMPLOYER_STATUSES = [
   'awaiting',
   'interested',
   'callback',
+  'prospect',
   'refused',
   'client',
   'paused',

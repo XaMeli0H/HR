@@ -8,20 +8,22 @@ import type { VacancyPageFilter } from './service';
 type VacancyFiltersProps = {
   filter: VacancyPageFilter;
   employers: { id: number; name: string; archived: boolean }[];
+  /** People to filter by who took the vacancy. */
+  salesPeople: { id: number; name: string }[];
   /** People to filter by the responsible recruiter. */
-  users: { id: number; name: string }[];
+  recruiters: { id: number; name: string }[];
   /** Vacancies of archived employers hidden by the switch; shown as a link to `showAllHref`. */
   hidden?: number;
   showAllHref?: string;
 };
 
 /** Search and filters as a plain GET form: the state lives in the URL. */
-export function VacancyFilters({ filter, employers, users, hidden = 0, showAllHref }: VacancyFiltersProps) {
+export function VacancyFilters({ filter, employers, salesPeople, recruiters, hidden = 0, showAllHref }: VacancyFiltersProps) {
   const t = useTranslations('vacancies');
   const active = Object.values(filter).some(Boolean);
   // Set controls behind the phone's "Filters" button (everything but the search field).
   const td = useTranslations('common.directions');
-  const setCount = [filter.status, filter.employerId, filter.userId, filter.direction, filter.unassigned, filter.urgent, filter.from, filter.to, filter.includeArchived].filter(Boolean).length;
+  const setCount = [filter.status, filter.employerId, filter.userId, filter.acceptedBy, filter.direction, filter.unassigned, filter.urgent, filter.from, filter.to, filter.includeArchived].filter(Boolean).length;
   return (
     <form method="get" action="/vacancies" className="mb-4 flex flex-wrap items-center gap-2">
       <Input
@@ -49,9 +51,17 @@ export function VacancyFilters({ filter, employers, users, hidden = 0, showAllHr
             </option>
           ))}
         </Select>
+        <Select name="acceptedBy" defaultValue={filter.acceptedBy ?? ''} aria-label={t('fields.acceptedByUserId')} className="sm:w-48">
+          <option value="">{t('filters.anyAcceptedBy')}</option>
+          {salesPeople.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}
+            </option>
+          ))}
+        </Select>
         <Select name="userId" defaultValue={filter.userId ?? ''} aria-label={t('fields.responsibleUserId')} className="sm:w-48">
           <option value="">{t('filters.anyResponsible')}</option>
-          {users.map((u) => (
+          {recruiters.map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}
             </option>

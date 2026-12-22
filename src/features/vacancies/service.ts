@@ -147,7 +147,10 @@ export async function createVacancy(db: Db, input: VacancyInput, userId: number 
       .insert(vacancies)
       .values({ ...row, openedAt: row.openedAt ?? today(), roomId: db.roomId })
       .returning();
-    await audit(tx, db.roomId, userId, 'vacancy', vacancy.id, 'created', { status: vacancy.status });
+    await audit(tx, db.roomId, userId, 'vacancy', vacancy.id, 'created', {
+      status: vacancy.status,
+      responsibleUserId: vacancy.responsibleUserId,
+    });
     return vacancy;
   });
 }
@@ -173,6 +176,10 @@ export async function updateVacancy(db: Db, id: number, input: VacancyInput, use
     if (placement) throw new AppError('vacancies.errors.employerLocked', 'employerId');
   }
   if (!current) notFound();
+  // Responsible people may be replaced but never lost; old vacancies without them stay editable.
+  for (const field of ['acceptedByUserId', 'responsibleUserId'] as const) {
+    if (current[field] !== null && input[field] == null) throw new AppError('common.errors.required', field);
+  }
   const row = toRow(input);
   return db.transaction(async (tx) => {
     const [vacancy] = await tx
@@ -206,6 +213,8 @@ export type VacancyFilter = {
   status?: VacancyStatus;
   q?: string;
   userId?: number;
+  /** who took the vacancy from the client */
+  acceptedBy?: number;
   direction?: RecruitmentDirection;
   /** `1`: only active vacancies that have no responsible recruiter yet */
   unassigned?: boolean;
@@ -231,6 +240,7 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
   if (filter.employerId) conditions.push(eq(vacancies.employerId, filter.employerId));
   if (filter.status) conditions.push(eq(vacancies.status, filter.status));
   if (filter.userId) conditions.push(eq(vacancies.responsibleUserId, filter.userId));
+  if (filter.acceptedBy) conditions.push(eq(vacancies.acceptedByUserId, filter.acceptedBy));
   if (filter.direction) conditions.push(eq(vacancies.direction, filter.direction));
   if (filter.unassigned) conditions.push(isNull(vacancies.responsibleUserId));
   if (filter.urgent) conditions.push(eq(vacancies.urgent, true));

@@ -167,6 +167,7 @@ export function SalesBlock({ sales, links }: { sales: SalesCounts; links: PanelL
         <CountRow label={t('sales.waiting')} value={sales.waiting} href={listHref('/employers', { show: 'waiting', direction: d })} />
         <CountRow label={t('sales.interested')} value={sales.interested} href={listHref('/employers', { status: 'interested', direction: d })} />
         <CountRow label={t('sales.callback')} value={sales.callback} href={listHref('/employers', { status: 'callback', direction: d })} />
+        <CountRow label={t('sales.prospect')} value={sales.prospect} href={listHref('/employers', { status: 'prospect', direction: d })} />
         <CountRow
           label={t('sales.vacanciesReceived')}
           value={sales.vacanciesReceived}
@@ -242,7 +243,7 @@ export function ControlBlock({ control, links }: { control: ControlCounts; links
   );
 }
 
-const TEAM_COLUMNS = ['calls', 'offers', 'newClients', 'vacancies', 'candidates', 'hired'] as const;
+const TEAM_COLUMNS = ['calls', 'offers', 'newClients', 'vacancies', 'candidates', 'hired', 'openVacancies', 'activeCandidates'] as const;
 
 export function TeamBlock({ team, links }: { team: TeamRow[]; links: PanelLinks }) {
   const t = useTranslations('dashboard.panel');

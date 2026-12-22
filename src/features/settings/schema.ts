@@ -4,14 +4,20 @@ import { CURRENCIES, parseRate } from '@/lib/money';
 const password = z.string().min(8, 'auth.errors.passwordTooShort').max(256);
 const id = z.coerce.number().int().positive();
 
+/** A ticked checkbox sends a value, an empty one sends nothing; plain objects send booleans. */
+const checkbox = z.preprocess((v) => v === true || v === '1', z.boolean());
+
 export const userSchema = z.object({
   login: z.string().trim().min(1).max(64),
   name: z.string().trim().min(1).max(128),
   password,
+  isSales: checkbox.optional(),
+  isRecruiter: checkbox.optional(),
 });
 
 export const setPasswordSchema = z.object({ id, password });
 export const userIdSchema = z.object({ id });
+export const dutiesSchema = z.object({ id, isSales: z.boolean(), isRecruiter: z.boolean() });
 
 export const baseCurrencySchema = z.object({ currency: z.enum(CURRENCIES) });
 

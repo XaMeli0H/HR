@@ -146,6 +146,8 @@ describe('loadPanel team and activity', () => {
       expect(kinds).toContain(k);
     }
     expect(p.activity.find((a) => a.kind === 'candidate_hired')).toMatchObject({ title: 'Ram Thapa', detail: 'Driver', userName: 'Boss' });
+    // Work in charge right now is counted for the responsible recruiter.
+    expect(ann).toMatchObject({ openVacancies: 0, activeCandidates: 0 });
     // Newest first.
     expect([...p.activity].sort((a, b) => b.at - a.at)).toEqual(p.activity);
 
@@ -154,5 +156,12 @@ describe('loadPanel team and activity', () => {
     await updateVacancy(db, v.id, { employerId: e.id, title: 'Driver', direction: 'foreign', acceptedByUserId: other, responsibleUserId: boss }, other);
     const handed = (await panel()).activity.find((a) => a.kind === 'vacancy_handed');
     expect(handed).toMatchObject({ title: 'Driver', detail: 'Boss', userName: 'Ann' });
+
+    // A vacancy created with its recruiter counts as handed at once.
+    await createVacancy(db, { employerId: e.id, title: 'Cook', direction: 'local', acceptedByUserId: boss, responsibleUserId: other }, boss);
+    await createCandidate(db, { firstName: 'C', lastName: 'D', country: 'MD', responsibleUserId: other }, boss);
+    const after = await panel();
+    expect(after.activity.find((a) => a.kind === 'vacancy_handed' && a.title === 'Cook')).toMatchObject({ detail: 'Ann' });
+    expect(after.team.find((r) => r.name === 'Ann')).toMatchObject({ openVacancies: 1, activeCandidates: 1 });
   });
 });

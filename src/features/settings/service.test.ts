@@ -14,6 +14,7 @@ import {
 import { addTestRoom, createBaseTestDb, createTestDb } from '@/test/db';
 import { AppError } from '@/lib/action';
 import { verifyPassword } from '@/lib/auth';
+import { pickPeople } from './people';
 import {
   assertRoomUser,
   createFirstUser,
@@ -28,6 +29,7 @@ import {
   reactivateUser,
   requireRate,
   setBaseCurrency,
+  setDuties,
   setHostPassword,
   setPassword,
   setRate,
@@ -418,5 +420,26 @@ describe('rooms', () => {
     await setHostPassword(base, host.id, 'password2');
     expect(await verifyPassword('password2', await hashOf(host.id))).toBe(true);
     expect(await verifyPassword('password1', await hashOf(host.id))).toBe(false);
+  });
+});
+
+describe('duties', () => {
+  it('offers everybody until duties are set, then only people with the duty plus those already chosen', async () => {
+    const a = await createUser(db, { login: 'a', name: 'A', password: 'password1' });
+    const b = await createUser(db, { login: 'b', name: 'B', password: 'password1' });
+    const names = async (keep: number[] = []) => pickPeople(await listRoomPeople(db), 'isRecruiter', keep).map((p) => p.name);
+    expect(await names()).toEqual(['A', 'B']);
+
+    await setDuties(db, a.id, { isSales: false, isRecruiter: true });
+    expect(await names()).toEqual(['A']);
+    expect(await names([b.id])).toEqual(['A', 'B']);
+    expect(pickPeople(await listRoomPeople(db), 'isSales').map((p) => p.name)).toEqual(['A', 'B']);
+  });
+
+  it("does not touch another room's employee", async () => {
+    const a = await createUser(db, { login: 'a', name: 'A', password: 'password1' });
+    const otherRoom = await addTestRoom(db);
+    await expect(setDuties(otherRoom, a.id, { isSales: true, isRecruiter: true })).rejects.toThrow(AppError);
+    expect((await listUsers(db))[0]).toMatchObject({ isSales: false, isRecruiter: false });
   });
 });

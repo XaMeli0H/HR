@@ -77,12 +77,13 @@
       "waiting": "Ждут ответа на КП",
       "interested": "Заинтересованы",
       "callback": "Перезвонить",
+      "prospect": "На перспективу",
       "vacanciesReceived": "Получено новых вакансий"
     },
     "recruiting": {
       "title": "Рекрутинг",
       "newVacancies": "Новые вакансии за период",
-      "notHanded": "Не переданы рекрутерам",
+      "notHanded": "Новые, ещё не в работе",
       "noResponsible": "Без ответственного",
       "inProgress": "В работе",
       "urgent": "Срочные",
@@ -108,6 +109,8 @@
       "vacancies": "Вакансии",
       "candidates": "Обработано кандидатов",
       "hired": "Трудоустроено",
+      "openVacancies": "Ведёт вакансий сейчас",
+      "activeCandidates": "Ведёт кандидатов сейчас",
       "total": "Итого"
     },
     "activity": {

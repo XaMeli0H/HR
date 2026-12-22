@@ -77,12 +77,13 @@
       "waiting": "Așteaptă răspuns la ofertă",
       "interested": "Interesați",
       "callback": "De resunat",
+      "prospect": "De perspectivă",
       "vacanciesReceived": "Posturi noi primite"
     },
     "recruiting": {
       "title": "Recrutare",
       "newVacancies": "Posturi noi în perioadă",
-      "notHanded": "Netransmise recrutorilor",
+      "notHanded": "Noi, încă nepreluate în lucru",
       "noResponsible": "Fără responsabil",
       "inProgress": "În lucru",
       "urgent": "Urgente",
@@ -108,6 +109,8 @@
       "vacancies": "Posturi",
       "candidates": "Candidați procesați",
       "hired": "Angajați",
+      "openVacancies": "Posturi în grijă acum",
+      "activeCandidates": "Candidați în grijă acum",
       "total": "Total"
     },
     "activity": {

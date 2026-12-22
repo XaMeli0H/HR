@@ -2,12 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { authedAction } from '@/lib/action';
-import { baseCurrencySchema, rateSchema, setPasswordSchema, staleDaysSchema, userIdSchema, userSchema } from './schema';
+import { baseCurrencySchema, dutiesSchema, rateSchema, setPasswordSchema, staleDaysSchema, userIdSchema, userSchema } from './schema';
 import {
   createUser,
   deactivateUser,
   reactivateUser,
   setBaseCurrency,
+  setDuties,
   setPassword,
   setRate,
   setStaleDays,
@@ -16,6 +17,12 @@ import {
 export const createUserAction = authedAction(userSchema, async (input, _user, db) => {
   await createUser(db, input);
   revalidatePath('/settings');
+});
+
+/** The «responsible» choices of the whole room depend on it. */
+export const setDutiesAction = authedAction(dutiesSchema, async ({ id, ...duties }, _user, db) => {
+  await setDuties(db, id, duties);
+  revalidatePath('/', 'layout');
 });
 
 export const setBaseCurrencyAction = authedAction(baseCurrencySchema, async ({ currency }, _user, db) => {

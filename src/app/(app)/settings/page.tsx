@@ -7,6 +7,7 @@ import { getBackupOverview } from '@/features/settings/backup-status';
 import { BaseCurrencyForm } from '@/features/settings/BaseCurrencyForm';
 import { StaleDaysForm } from '@/features/settings/StaleDaysForm';
 import { RateForm } from '@/features/settings/RateForm';
+import { UserDuties } from '@/features/settings/UserDuties';
 import { UserRowActions } from '@/features/settings/UserRowActions';
 import { getBaseCurrency, getRates, getStaleDays, listUsers } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
@@ -41,6 +42,7 @@ export default async function SettingsPage() {
               <tr>
                 <Th>{t('users.name')}</Th>
                 <Th>{t('users.login')}</Th>
+                <Th>{t('users.duties')}</Th>
                 <Th>{t('users.createdAt')}</Th>
                 <Th>{t('users.status')}</Th>
                 <Th className="text-right">{t('users.actions')}</Th>
@@ -51,6 +53,9 @@ export default async function SettingsPage() {
                 <tr key={user.id}>
                   <Td className={user.disabledAt === null ? 'font-medium' : 'text-muted font-medium'}>{user.name}</Td>
                   <Td label={t('users.login')} className="text-muted">{user.login}</Td>
+                  <Td label={t('users.duties')}>
+                    <UserDuties id={user.id} name={user.name} duties={{ isSales: user.isSales, isRecruiter: user.isRecruiter }} />
+                  </Td>
                   <Td label={t('users.createdAt')} className="text-muted">{formatDay(user.createdAt)}</Td>
                   <Td label={t('users.status')}>
                     {user.disabledAt === null ? (
@@ -71,6 +76,7 @@ export default async function SettingsPage() {
               ))}
             </tbody>
           </Table>
+          <p className="text-muted mt-3 text-xs">{t('users.dutiesHint')}</p>
         </Card>
         <Card title={t('currency.title')}>
           <div className="flex flex-col gap-6">

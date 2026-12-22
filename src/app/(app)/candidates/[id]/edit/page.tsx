@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { roomDb } from '@/lib/room';
 import { CandidateForm } from '@/features/candidates/CandidateForm';
 import { loadCandidate } from '@/features/candidates/load';
+import { pickPeople } from '@/features/settings/people';
 import { listRoomPeople } from '@/features/settings/service';
 import { requireUser } from '@/lib/auth';
 
@@ -16,7 +17,7 @@ export default async function EditCandidatePage({ params }: PageProps<'/candidat
   return (
     <>
       <h2 className="mb-4 text-lg font-semibold">{t('editTitle')}</h2>
-      <CandidateForm candidate={candidate} users={users.map(({ id, name }) => ({ id, name }))} />
+      <CandidateForm candidate={candidate} users={pickPeople(users, 'isRecruiter', [candidate.responsibleUserId])} />
     </>
   );
 }

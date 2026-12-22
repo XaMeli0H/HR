@@ -77,6 +77,10 @@ export const users = sqliteTable('users', {
   disabledAt: integer('disabledAt'),
   /** the room this employee works in; null = a host, who is above the rooms and may enter any */
   roomId: integer('roomId'),
+  /** takes requests from clients: offered as «who took the vacancy» and as sales manager */
+  isSales: integer('isSales', { mode: 'boolean' }).notNull().default(false),
+  /** fills vacancies: offered as «responsible recruiter» of vacancies and candidates */
+  isRecruiter: integer('isRecruiter', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const sessions = sqliteTable('sessions', {

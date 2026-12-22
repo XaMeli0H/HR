@@ -1,8 +1,9 @@
 import { and, asc, eq, exists, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { BaseDb, Db } from '@/db';
-import { commissionAccruals, expenses, reimbursements, roomRates, roomSettings, sessions, users } from '@/db/schema';
+import { candidates, commissionAccruals, expenses, reimbursements, roomRates, roomSettings, sessions, users, vacancies } from '@/db/schema';
 import { AppError } from '@/lib/action';
+import type { Duty } from './people';
 import { hashPassword, normalizeLogin, userColumns, type User } from '@/lib/auth';
 import { CURRENCIES, isRateInRange, type Currency } from '@/lib/money';
 
@@ -97,7 +98,7 @@ export async function setBaseCurrency(db: Db, currency: Currency): Promise<void>
   ]);
 }
 
-export type UserListItem = User & { createdAt: number; disabledAt: number | null };
+export type UserListItem = User & { createdAt: number; disabledAt: number | null } & Record<Duty, boolean>;
 
 /**
  * The employees of the room, deactivated ones included (they stay valid as historical
@@ -105,7 +106,7 @@ export type UserListItem = User & { createdAt: number; disabledAt: number | null
  */
 export async function listUsers(db: Db): Promise<UserListItem[]> {
   return db
-    .select({ ...userColumns, createdAt: users.createdAt, disabledAt: users.disabledAt })
+    .select({ ...userColumns, createdAt: users.createdAt, disabledAt: users.disabledAt, isSales: users.isSales, isRecruiter: users.isRecruiter })
     .from(users)
     .where(eq(users.roomId, db.roomId))
     .orderBy(asc(users.name));
@@ -118,7 +119,7 @@ export async function listUsers(db: Db): Promise<UserListItem[]> {
  */
 export async function listRoomPeople(db: Db): Promise<UserListItem[]> {
   return db
-    .select({ ...userColumns, createdAt: users.createdAt, disabledAt: users.disabledAt })
+    .select({ ...userColumns, createdAt: users.createdAt, disabledAt: users.disabledAt, isSales: users.isSales, isRecruiter: users.isRecruiter })
     .from(users)
     .where(or(eq(users.roomId, db.roomId), isNull(users.roomId)))
     .orderBy(asc(users.name));
@@ -158,6 +159,29 @@ async function requireUserRow(db: Db, userId: number) {
     .where(and(eq(users.id, userId), eq(users.roomId, db.roomId)));
   if (!row) throw new AppError('settings.errors.userNotFound');
   return row;
+}
+
+/** What the employee does; decides in which «responsible» lists they are offered. */
+export async function setDuties(db: Db, userId: number, { isSales, isRecruiter }: Record<Duty, boolean>): Promise<void> {
+  await requireUserRow(db, userId);
+  await db
+    .update(users)
+    .set({ isSales, isRecruiter })
+    .where(and(eq(users.id, userId), eq(users.roomId, db.roomId)));
+}
+
+/** Everybody named in the room's records, so that filters can still find work of people without the duty now. */
+export async function listAssigned(db: Db): Promise<{ acceptedBy: (number | null)[]; vacancyRecruiters: (number | null)[]; candidateRecruiters: (number | null)[] }> {
+  const [accepted, vacancyRows, candidateRows] = await Promise.all([
+    db.selectDistinct({ id: vacancies.acceptedByUserId }).from(vacancies).where(eq(vacancies.roomId, db.roomId)),
+    db.selectDistinct({ id: vacancies.responsibleUserId }).from(vacancies).where(eq(vacancies.roomId, db.roomId)),
+    db.selectDistinct({ id: candidates.responsibleUserId }).from(candidates).where(eq(candidates.roomId, db.roomId)),
+  ]);
+  return {
+    acceptedBy: accepted.map((r) => r.id),
+    vacancyRecruiters: vacancyRows.map((r) => r.id),
+    candidateRecruiters: candidateRows.map((r) => r.id),
+  };
 }
 
 /** Sets a new password of an employee of this room and ends all their sessions (they sign in again). */
@@ -244,7 +268,7 @@ export async function hasUsers(db: BaseDb): Promise<boolean> {
 /** Adds an employee to this room. Logins are unique across all rooms: one sign-in page serves everybody. */
 export async function createUser(
   db: Db,
-  input: { login: string; name: string; password: string },
+  input: { login: string; name: string; password: string } & Partial<Record<Duty, boolean>>,
 ): Promise<User> {
   checkPassword(input.password);
   const login = normalizeLogin(input.login);
@@ -252,7 +276,14 @@ export async function createUser(
   if (taken) throw new AppError('settings.errors.loginTaken', 'login');
   const [user] = await db
     .insert(users)
-    .values({ login, name: input.name.trim(), passwordHash: await hashPassword(input.password), roomId: db.roomId })
+    .values({
+      login,
+      name: input.name.trim(),
+      passwordHash: await hashPassword(input.password),
+      roomId: db.roomId,
+      isSales: input.isSales ?? false,
+      isRecruiter: input.isRecruiter ?? false,
+    })
     .returning(userColumns);
   return user;
 }

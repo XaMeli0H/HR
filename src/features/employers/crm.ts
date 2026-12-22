@@ -179,7 +179,7 @@ export async function changeEmployerStatus(db: Db, input: StatusInput, userId: n
 /** Statuses a first contact moves forward from. */
 const BEFORE_FIRST_CONTACT: readonly EmployerStatus[] = ['new'];
 /** Statuses an offer moves to `offer_sent`. */
-const BEFORE_OFFER: readonly EmployerStatus[] = ['new', 'first_contact', 'interested', 'callback'];
+const BEFORE_OFFER: readonly EmployerStatus[] = ['new', 'first_contact', 'interested', 'callback', 'prospect'];
 
 /** After any contact: the first contact date when empty, and `new` → `first_contact`. */
 async function afterContact(tx: Tx, roomId: number, employerId: number, on: string, userId: number | null, nextStatus?: EmployerStatus) {

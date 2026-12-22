@@ -77,12 +77,13 @@
       "waiting": "Waiting for an answer",
       "interested": "Interested",
       "callback": "Call back",
+      "prospect": "Future prospects",
       "vacanciesReceived": "New vacancies received"
     },
     "recruiting": {
       "title": "Recruiting",
       "newVacancies": "New vacancies in the period",
-      "notHanded": "Not handed to recruiters",
+      "notHanded": "New, not in progress yet",
       "noResponsible": "No responsible person",
       "inProgress": "In progress",
       "urgent": "Urgent",
@@ -108,6 +109,8 @@
       "vacancies": "Vacancies",
       "candidates": "Candidates processed",
       "hired": "Hired",
+      "openVacancies": "Vacancies in charge now",
+      "activeCandidates": "Candidates in charge now",
       "total": "Total"
     },
     "activity": {

@@ -19,6 +19,11 @@ const optionalId = z
   .optional()
   .transform((v) => v ?? null);
 
+const requiredId = z.preprocess(
+  (v) => (v === '' || v === null ? undefined : v),
+  z.coerce.number({ message: 'common.errors.required' }).int().positive(),
+);
+
 /** Empty text stays null; otherwise the parser must accept it. */
 const optionalNumber = (parse: (text: string) => number | null, errorKey: string) =>
   z
@@ -63,7 +68,8 @@ const vacancyFieldsSchema = z.object({
   urgent: z.preprocess((v) => v !== undefined && v !== null && v !== '' && v !== false, z.boolean()),
 });
 
-export const createVacancySchema = vacancyFieldsSchema;
+/** A new vacancy always says who took it from the client and who fills it. */
+export const createVacancySchema = vacancyFieldsSchema.extend({ responsibleUserId: requiredId, acceptedByUserId: requiredId });
 export const updateVacancySchema = vacancyFieldsSchema.extend({ id: z.coerce.number().int().positive() });
 export const idSchema = z.object({ id: z.coerce.number().int().positive() });
 
@@ -78,6 +84,8 @@ export const vacancyFilterSchema = z
     employerId: optionalParam(z.coerce.number().int().positive()),
     /** responsible recruiter */
     userId: optionalParam(z.coerce.number().int().positive()),
+    /** who took the vacancy from the client */
+    acceptedBy: optionalParam(z.coerce.number().int().positive()),
     direction: optionalParam(z.enum(RECRUITMENT_DIRECTIONS)),
     /** `unassigned=1`: active vacancies not yet handed to a recruiter. */
     unassigned: optionalParam(z.literal('1')),

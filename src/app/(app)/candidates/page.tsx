@@ -11,7 +11,8 @@ import { listCandidatesPage } from '@/features/candidates/service';
 import { lastContacts } from '@/features/contacts/service';
 import { followUpList } from '@/features/dashboard/followUps';
 import { listEmployerOptions } from '@/features/employers/service';
-import { getStaleDays, listRoomPeople } from '@/features/settings/service';
+import { pickPeople } from '@/features/settings/people';
+import { getStaleDays, listAssigned, listRoomPeople } from '@/features/settings/service';
 import { listVacancies } from '@/features/vacancies/service';
 import { formatDate, today } from '@/lib/dates';
 import { StageStrip } from '@/features/candidates/StageStrip';
@@ -34,7 +35,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
   const followUpIds = followup
     ? (await followUpList(db, { now, today: today(), staleDays })).map((r) => r.candidateId)
     : undefined;
-  const [t, locale, list, contacts, people, vacancyList, employerList] = await Promise.all([
+  const [t, locale, list, contacts, people, vacancyList, employerList, assigned] = await Promise.all([
     getTranslations(),
     getLocale(),
     listCandidatesPage(db, { ...serviceFilter, stuckDays: stuck ? staleDays : undefined, ids: followUpIds, now, page }),
@@ -42,8 +43,10 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
     listRoomPeople(db),
     listVacancies(db),
     listEmployerOptions(db, undefined, true),
+    listAssigned(db),
   ]);
   const todayDate = today();
+  const nameOf = new Map(people.map((u) => [u.id, u.name]));
   // The «days on stage» header toggles: default order → longest first → shortest first → default.
   const nextSort = filter.sort === undefined ? 'days' : filter.sort === 'days' ? 'days_asc' : undefined;
   const sortHref = pageHref('/candidates', { ...filter, sort: nextSort }, 1);
@@ -67,7 +70,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
       <RememberListQuery query={pageHref('', filter, list.page)} />
       <CandidateFilters
         filter={filter}
-        people={people.map((u) => ({ id: u.id, name: u.name }))}
+        people={pickPeople(people, 'isRecruiter', [...assigned.candidateRecruiters, typeof filter.responsible === 'number' ? filter.responsible : null])}
         vacancies={vacancyList.map((v) => ({ id: v.id, name: `${v.title} — ${v.employerName}` }))}
         employers={employerList.map((e) => ({ id: e.id, name: e.name }))}
         hidden={list.hidden} showAllHref={pageHref('/candidates', { ...filter, status: 'all' }, 1)} />
@@ -91,6 +94,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                   </Link>
                 </Th>
                 <Th>{t('candidates.fields.status')}</Th>
+                <Th>{t('candidates.fields.responsibleUserId')}</Th>
                 <Th>{t('candidates.fields.passportNumber')}</Th>
                 <Th>{t('contacts.fields.nextContactOn')}</Th>
               </tr>
@@ -122,6 +126,9 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                   </Td>
                   <Td label={t('candidates.fields.status')}>
                     <StatusBadge status={c.status} stage={c.stage} />
+                  </Td>
+                  <Td label={t('candidates.fields.responsibleUserId')} className={c.responsibleUserId === null ? 'text-muted' : undefined}>
+                    {(c.responsibleUserId !== null && nameOf.get(c.responsibleUserId)) || t('candidates.nobody')}
                   </Td>
                   <Td label={t('candidates.fields.passportNumber')} className="text-muted">{c.passportNumber ?? t('candidates.notSet')}</Td>
                   <Td label={t('contacts.fields.nextContactOn')} className={next && next < todayDate ? 'text-danger' : 'text-muted'}>

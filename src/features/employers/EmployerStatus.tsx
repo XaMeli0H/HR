@@ -14,6 +14,7 @@ const TONES = {
   awaiting: 'warning',
   interested: 'success',
   callback: 'warning',
+  prospect: 'neutral',
   refused: 'danger',
   client: 'success',
   paused: 'neutral',

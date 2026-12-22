@@ -27,8 +27,10 @@ type VacancyFormProps = {
   vacancy?: Vacancy;
   /** Non-archived employers, plus the vacancy's own employer when it is archived. */
   employers: { id: number; name: string; archived: boolean }[];
+  /** People who take vacancies from clients. */
+  salesPeople: { id: number; name: string }[];
   /** People who can be made responsible for the vacancy. */
-  users: { id: number; name: string }[];
+  recruiters: { id: number; name: string }[];
   /** Employer preselected for a new vacancy. */
   employerId?: number;
   /** The signed-in user: by default the one who took the new vacancy from the client. */
@@ -36,7 +38,7 @@ type VacancyFormProps = {
 };
 
 /** Create and edit form; after saving it opens the vacancy page. */
-export function VacancyForm({ vacancy, employers, users, employerId, currentUserId }: VacancyFormProps) {
+export function VacancyForm({ vacancy, employers, salesPeople, recruiters, employerId, currentUserId }: VacancyFormProps) {
   const t = useTranslations('vacancies');
   const td = useTranslations('common.directions');
   const tc = useTranslations('common');
@@ -171,10 +173,12 @@ export function VacancyForm({ vacancy, employers, users, employerId, currentUser
             <Select
               id="vacancy-acceptedByUserId"
               name="acceptedByUserId"
-              defaultValue={vacancy ? (vacancy.acceptedByUserId ?? '') : (currentUserId ?? '')}
+              required={!vacancy || vacancy.acceptedByUserId !== null}
+              defaultValue={vacancy ? (vacancy.acceptedByUserId ?? '') : (salesPeople.find((u) => u.id === currentUserId)?.id ?? '')}
+              aria-invalid={fieldError('acceptedByUserId') ? true : undefined}
             >
-              <option value="">{t('nobody')}</option>
-              {users.map((u) => (
+              <option value="">{t('choosePerson')}</option>
+              {salesPeople.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name}
                 </option>
@@ -186,11 +190,12 @@ export function VacancyForm({ vacancy, employers, users, employerId, currentUser
             <Select
               id="vacancy-responsibleUserId"
               name="responsibleUserId"
+              required={!vacancy || vacancy.responsibleUserId !== null}
               defaultValue={vacancy?.responsibleUserId ?? ''}
               aria-invalid={fieldError('responsibleUserId') ? true : undefined}
             >
-              <option value="">{t('nobody')}</option>
-              {users.map((u) => (
+              <option value="">{t('choosePerson')}</option>
+              {recruiters.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name}
                 </option>

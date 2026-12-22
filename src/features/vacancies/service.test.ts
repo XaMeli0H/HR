@@ -6,6 +6,7 @@ import { createTestDb } from '@/test/db';
 import { createCandidate } from '../candidates/service';
 import { archiveEmployer, createEmployer } from '../employers/service';
 import { createUser } from '../settings/service';
+import { createVacancySchema } from './schema';
 import {
   createVacancy,
   deleteVacancy,
@@ -205,5 +206,32 @@ describe('listVacanciesPage pages', () => {
     const second = await listVacanciesPage(db, { page: 2 });
     expect(second.rows.map((v) => v.title)).toEqual(Array.from({ length: 50 }, (_, i) => `V${69 - i}`));
     expect((await listVacanciesPage(db, { page: 3 })).rows).toHaveLength(20);
+  });
+});
+
+describe('responsible people', () => {
+  it('requires both people for a new vacancy', () => {
+    const result = createVacancySchema.safeParse({ employerId: String(employerId), title: 'Cook', acceptedByUserId: '', responsibleUserId: '' });
+    const messages = result.error?.issues.filter((i) => String(i.path[0]).endsWith('UserId')).map((i) => [i.path[0], i.message]);
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        ['acceptedByUserId', 'common.errors.required'],
+        ['responsibleUserId', 'common.errors.required'],
+      ]),
+    );
+  });
+
+  it('filters by who took it, and keeps both people when the vacancy changes', async () => {
+    const seller = (await createUser(db, { login: 'seller', name: 'Seller', password: 'password1', isSales: true })).id;
+    const recruiter = (await createUser(db, { login: 'rec', name: 'Rec', password: 'password1', isRecruiter: true })).id;
+    const v = await createVacancy(db, { employerId, title: 'Cook', acceptedByUserId: seller, responsibleUserId: recruiter });
+    await createVacancy(db, { employerId, title: 'Old' });
+    expect((await listVacancies(db, { acceptedBy: seller })).map((x) => x.title)).toEqual(['Cook']);
+
+    await expect(updateVacancy(db, v.id, { employerId, title: 'Cook', acceptedByUserId: seller, responsibleUserId: null })).rejects.toThrow(
+      new AppError('common.errors.required', 'responsibleUserId'),
+    );
+    await updateVacancy(db, v.id, { employerId, title: 'Cook', status: 'in_progress', acceptedByUserId: seller, responsibleUserId: recruiter });
+    expect(await getVacancy(db, v.id)).toMatchObject({ status: 'in_progress', acceptedByUserId: seller, responsibleUserId: recruiter });
   });
 });

@@ -70,6 +70,7 @@
     "includeArchived": "Afișează posturile angajatorilor arhivați",
     "hiddenArchived": "Ascunse la angajatori arhivați: {count, number}",
     "anyResponsible": "Toți recrutorii",
+    "anyAcceptedBy": "Oricine a preluat",
     "anyDirection": "Orice direcție",
     "unassigned": "Nepredate recrutorului",
     "urgent": "Doar urgente",
@@ -108,6 +109,7 @@
     "gross": "BRUT"
   },
   "nobody": "Neatribuit",
+  "choosePerson": "Alegeți angajatul",
   "notChosen": "Neales",
   "salaryFromText": "de la {amount}",
   "salaryToText": "până la {amount}",

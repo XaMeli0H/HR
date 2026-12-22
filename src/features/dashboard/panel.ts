@@ -63,6 +63,8 @@ export type SalesCounts = {
   waiting: number;
   interested: number;
   callback: number;
+  /** not ready yet, a possible client later */
+  prospect: number;
   /** in the period */
   contacted: number;
   offersSent: number;
@@ -103,6 +105,9 @@ export type TeamRow = {
   vacancies: number;
   candidates: number;
   hired: number;
+  /** right now, whatever the period: active vacancies and candidates this recruiter is responsible for */
+  openVacancies: number;
+  activeCandidates: number;
 };
 
 export type ActivityKind =
@@ -140,7 +145,7 @@ export const ACTIVITY_LIMIT = 30;
 
 const WAITING_FEEDBACK: readonly VacancyCandidateStage[] = ['sent_to_client', 'interview'];
 
-type AuditData = { field?: string; to?: unknown; candidateId?: unknown };
+type AuditData = { field?: string; to?: unknown; candidateId?: unknown; responsibleUserId?: unknown };
 
 function parseData(text: string | null): AuditData {
   if (!text) return {};
@@ -344,6 +349,7 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
     waiting: liveEmployers.filter(employerWaiting).length,
     interested: countStatus('interested'),
     callback: countStatus('callback'),
+    prospect: countStatus('prospect'),
     contacted: contacted.size,
     offersSent: offerRows.filter((o) => inRange(o.sentOn) && employerOk(o.employerId) && (!direction || !o.direction || o.direction === direction || o.direction === 'both')).length,
     vacanciesReceived: periodVacancies.length,
@@ -389,7 +395,7 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
     if (id == null) return null;
     let r = team.get(id);
     if (!r) {
-      r = { userId: id, name: nameOf.get(id) ?? `#${id}`, calls: 0, offers: 0, newClients: 0, vacancies: 0, candidates: 0, hired: 0 };
+      r = { userId: id, name: nameOf.get(id) ?? `#${id}`, calls: 0, offers: 0, newClients: 0, vacancies: 0, candidates: 0, hired: 0, openVacancies: 0, activeCandidates: 0 };
       team.set(id, r);
     }
     return r;
@@ -426,8 +432,16 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
       if (r) r.hired += 1;
     }
   }
+  for (const v of active) {
+    const r = row(v.responsibleUserId);
+    if (r) r.openVacancies += 1;
+  }
+  for (const c of activeCandidates) {
+    const r = row(c.responsibleUserId);
+    if (r) r.activeCandidates += 1;
+  }
   const teamRows = [...team.values()]
-    .filter((r) => r.calls + r.offers + r.newClients + r.vacancies + r.candidates + r.hired > 0 || people.some((u) => u.id === r.userId && u.disabledAt === null))
+    .filter((r) => r.calls + r.offers + r.newClients + r.vacancies + r.candidates + r.hired + r.openVacancies + r.activeCandidates > 0 || people.some((u) => u.id === r.userId && u.disabledAt === null))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   // --- recent actions ---------------------------------------------------------
@@ -456,7 +470,9 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
     if (!vacancyOk(a.entityId)) continue;
     const data = parseData(a.data);
     const v = vacancyById.get(a.entityId)!;
-    if (a.action === 'changed' && data.field === 'responsibleUserId' && typeof data.to === 'number') {
+    if (a.action === 'created' && typeof data.responsibleUserId === 'number') {
+      feed.push({ kind: 'vacancy_handed', at: a.at, userName: userName(a.userId), title: v.title, detail: userName(data.responsibleUserId), href: `/vacancies/${v.id}` });
+    } else if (a.action === 'changed' && data.field === 'responsibleUserId' && typeof data.to === 'number') {
       feed.push({ kind: 'vacancy_handed', at: a.at, userName: userName(a.userId), title: v.title, detail: userName(data.to), href: `/vacancies/${v.id}` });
     } else if (a.action === 'candidate_stage' && (data.to === 'approved' || data.to === 'hired') && typeof data.candidateId === 'number') {
       feed.push({

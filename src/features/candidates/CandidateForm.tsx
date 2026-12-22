@@ -18,7 +18,10 @@ import type { Candidate } from './service';
 type CandidateFormProps = {
   /** Absent when creating a new candidate. */
   candidate?: Candidate;
+  /** Recruiters to choose from. */
   users: { id: number; name: string }[];
+  /** The signed-in recruiter: responsible for the new candidate by default. */
+  currentUserId?: number;
   /** Active vacancies to pick from; create mode only. */
   vacancies?: { id: number; title: string; employerName: string }[];
 };
@@ -27,7 +30,7 @@ type TextField = 'firstName' | 'lastName' | 'birthDate' | 'phone' | 'email' | 'm
   | 'passportExpiry' | 'source' | 'profession' | 'languages';
 
 /** Create and edit form; after saving it opens the candidate card. */
-export function CandidateForm({ candidate, users, vacancies = [] }: CandidateFormProps) {
+export function CandidateForm({ candidate, users, currentUserId, vacancies = [] }: CandidateFormProps) {
   const td = useTranslations('documents');
   const t = useTranslations('candidates');
   const tc = useTranslations('common');
@@ -185,7 +188,7 @@ export function CandidateForm({ candidate, users, vacancies = [] }: CandidateFor
             <Select
               id="candidate-responsibleUserId"
               name="responsibleUserId"
-              defaultValue={candidate?.responsibleUserId ?? ''}
+              defaultValue={(candidate ? candidate.responsibleUserId : currentUserId) ?? ''}
             >
               <option value="">{t('nobody')}</option>
               {users.map((u) => (
