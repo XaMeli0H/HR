@@ -1,28 +1,38 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { toLocale } from '@/i18n/config';
 import { appUrl, sendMail } from '@/lib/mail';
 import type { LinkKind } from './invites';
+import { letterHtml, letterText } from './letter';
 
-/** What the person who invites sees: the link itself is the way out when the letter does not arrive. */
-export type InviteResult = { email: string; link: string; sent: boolean };
+/** What the person who invites learns. The link itself goes only to the mailbox it was made for. */
+export type InviteResult = { email: string; sent: boolean };
 
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-/** The letter with a password link, in the language of the page it is sent from. */
+/**
+ * The letter with a password link, in the language the program is set to for whoever sends it.
+ * The link carries the language too, so the page it opens speaks the same one.
+ */
 export async function sendLink(kind: LinkKind, to: { email: string; name: string }, token: string): Promise<InviteResult> {
-  const t = await getTranslations('auth.mail');
-  const link = `${appUrl()}/password?token=${token}`;
-  const lines = [t('hello', { name: to.name }), t(`${kind}.text`), t('login', { login: to.email })];
-  const note = t(`${kind}.note`);
-  const sent = await sendMail({
-    to: to.email,
-    subject: t(`${kind}.subject`),
-    text: [...lines, link, note].join('\n\n'),
-    html: [
-      ...lines.map((line) => `<p>${escapeHtml(line)}</p>`),
-      `<p><a href="${link}">${escapeHtml(t(`${kind}.button`))}</a></p>`,
-      `<p>${escapeHtml(note)}</p>`,
-    ].join(''),
-  });
-  return { email: to.email, link, sent };
+  const locale = toLocale(await getLocale());
+  const [t, common] = await Promise.all([
+    getTranslations({ locale, namespace: 'auth.mail' }),
+    getTranslations({ locale, namespace: 'common' }),
+  ]);
+  const link = `${appUrl()}/password?token=${token}&lang=${locale}`;
+  const subject = t(`${kind}.subject`);
+  const letter = {
+    locale,
+    appName: common('appName'),
+    title: subject,
+    hello: t('hello', { name: to.name }),
+    text: t(`${kind}.text`),
+    loginLabel: t('loginLabel'),
+    login: to.email,
+    button: t(`${kind}.button`),
+    link,
+    linkHint: t('link'),
+    note: t(`${kind}.note`),
+    auto: t('auto'),
+  };
+  const sent = await sendMail({ to: to.email, subject, text: letterText(letter), html: letterHtml(letter) });
+  return { email: to.email, sent };
 }

@@ -29,11 +29,7 @@
     "inviteAgain": "Invite again",
     "inviteTitle": "Invitation: {name}",
     "inviteSent": "The letter was sent to {email}.",
-    "inviteNotSent": "The letter to {email} was not sent. Copy the link and pass it on yourself.",
-    "inviteLink": "Invitation link",
-    "inviteLinkHint": "The link works for 7 days and only once. It sets the password, so give it only to this person.",
-    "copyLink": "Copy link",
-    "copied": "Copied",
+    "inviteNotSent": "The letter to {email} was not sent. Check the address, and later press “Invite again” in the room settings.",
     "invited": "Invited",
     "isOwner": "Owner",
     "ownerHint": "Employees are managed by the room owner and the host. Others can only change their own password."
