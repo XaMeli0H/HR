@@ -13,7 +13,7 @@ export async function VacancyHistory({
 }: {
   items: VacancyHistoryItem[];
   currency: Currency;
-  /** names of the room's people, for changes of the responsible recruiter */
+  /** names of the room's people, for changes of the responsible people */
   users: Map<number, string>;
 }) {
   const [t, locale] = await Promise.all([getTranslations('vacancies'), getLocale()]);
@@ -24,6 +24,7 @@ export async function VacancyHistory({
       case 'status':
         return t(`statuses.${String(raw)}` as 'statuses.new');
       case 'responsibleUserId':
+      case 'acceptedByUserId':
         return users.get(Number(raw)) ?? `#${String(raw)}`;
       case 'salaryMinor':
       case 'salaryMaxMinor':
