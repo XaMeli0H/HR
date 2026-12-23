@@ -6,6 +6,7 @@ import { createTestDb } from '@/test/db';
 import { createCandidate } from '../candidates/service';
 import { archiveEmployer, createEmployer } from '../employers/service';
 import { createUser } from '../settings/service';
+import { listVacancyHistory } from './pipeline';
 import { createVacancySchema } from './schema';
 import {
   createVacancy,
@@ -211,12 +212,12 @@ describe('listVacanciesPage pages', () => {
 
 describe('responsible people', () => {
   it('requires both people for a new vacancy', () => {
-    const result = createVacancySchema.safeParse({ employerId: String(employerId), title: 'Cook', acceptedByUserId: '', responsibleUserId: '' });
-    const messages = result.error?.issues.filter((i) => String(i.path[0]).endsWith('UserId')).map((i) => [i.path[0], i.message]);
+    const result = createVacancySchema.safeParse({ employerId: String(employerId), title: 'Cook', acceptedByUserId: '', recruiterIds: '' });
+    const messages = result.error?.issues.filter((i) => ['acceptedByUserId', 'recruiterIds'].includes(String(i.path[0]))).map((i) => [i.path[0], i.message]);
     expect(messages).toEqual(
       expect.arrayContaining([
         ['acceptedByUserId', 'common.errors.required'],
-        ['responsibleUserId', 'common.errors.required'],
+        ['recruiterIds', 'common.errors.required'],
       ]),
     );
   });
@@ -229,9 +230,31 @@ describe('responsible people', () => {
     expect((await listVacancies(db, { acceptedBy: seller })).map((x) => x.title)).toEqual(['Cook']);
 
     await expect(updateVacancy(db, v.id, { employerId, title: 'Cook', acceptedByUserId: seller, responsibleUserId: null })).rejects.toThrow(
-      new AppError('common.errors.required', 'responsibleUserId'),
+      new AppError('common.errors.required', 'recruiterIds'),
     );
     await updateVacancy(db, v.id, { employerId, title: 'Cook', status: 'in_progress', acceptedByUserId: seller, responsibleUserId: recruiter });
     expect(await getVacancy(db, v.id)).toMatchObject({ status: 'in_progress', acceptedByUserId: seller, responsibleUserId: recruiter });
+  });
+
+  it('keeps several recruiters, filters by any of them and writes the change to the history', async () => {
+    const [a, b, c] = await Promise.all(
+      ['a', 'b', 'c'].map(async (login) => (await createUser(db, { login, name: login.toUpperCase(), password: 'password1', isRecruiter: true })).id),
+    );
+    const v = await createVacancy(db, { employerId, title: 'Cook', recruiterIds: [a, b, b] });
+    expect(await getVacancy(db, v.id)).toMatchObject({ responsibleUserId: a, recruiterIds: [a, b] });
+    for (const userId of [a, b]) expect(await listVacancies(db, { userId })).toMatchObject([{ id: v.id, responsibleName: 'A, B' }]);
+    expect(await listVacancies(db, { userId: c })).toEqual([]);
+
+    // The first one is taken off: the next takes the place, a new one joins.
+    await updateVacancy(db, v.id, { employerId, title: 'Cook', recruiterIds: [c, b] });
+    expect(await getVacancy(db, v.id)).toMatchObject({ responsibleUserId: b, recruiterIds: [b, c] });
+    const history = await listVacancyHistory(db, v.id);
+    expect(history.map((h) => h.data)).toContainEqual({ field: 'recruiters', from: [a, b], to: [b, c] });
+    const entries = history.length;
+    await updateVacancy(db, v.id, { employerId, title: 'Cook', recruiterIds: [c, b] });
+    expect(await listVacancyHistory(db, v.id)).toHaveLength(entries);
+
+    await deleteVacancy(db, v.id);
+    expect(await getVacancy(db, v.id)).toBeNull();
   });
 });

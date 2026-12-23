@@ -19,6 +19,13 @@ const optionalId = z
   .optional()
   .transform((v) => v ?? null);
 
+/** Ids of several people as one value: `3,5`. */
+const idList = z
+  .string()
+  .optional()
+  .transform((v) => (v ?? '').split(',').filter(Boolean).map(Number))
+  .pipe(z.array(z.number().int().positive()).max(50));
+
 const requiredId = z.preprocess(
   (v) => (v === '' || v === null ? undefined : v),
   z.coerce.number({ message: 'common.errors.required' }).int().positive(),
@@ -60,7 +67,7 @@ const vacancyFieldsSchema = z.object({
   salaryMax: optionalNumber(parseMoney, 'vacancies.errors.salaryInvalid'),
   salaryBasis: optionalEnum(SALARY_BASES),
   recruitmentFee: optionalNumber(parseMoney, 'vacancies.errors.feeInvalid'),
-  responsibleUserId: optionalId,
+  recruiterIds: idList,
   acceptedByUserId: optionalId,
   direction: optionalEnum(RECRUITMENT_DIRECTIONS),
   result: optionalText(5000),
@@ -69,7 +76,10 @@ const vacancyFieldsSchema = z.object({
 });
 
 /** A new vacancy always says who took it from the client and who fills it. */
-export const createVacancySchema = vacancyFieldsSchema.extend({ responsibleUserId: requiredId, acceptedByUserId: requiredId });
+export const createVacancySchema = vacancyFieldsSchema.extend({
+  recruiterIds: idList.refine((ids) => ids.length > 0, 'common.errors.required'),
+  acceptedByUserId: requiredId,
+});
 export const updateVacancySchema = vacancyFieldsSchema.extend({ id: z.coerce.number().int().positive() });
 export const idSchema = z.object({ id: z.coerce.number().int().positive() });
 
@@ -82,7 +92,7 @@ export const vacancyFilterSchema = z
     q: optionalParam(z.string().trim().max(100)),
     status: optionalParam(z.enum(VACANCY_STATUSES)),
     employerId: optionalParam(z.coerce.number().int().positive()),
-    /** responsible recruiter */
+    /** one of the responsible recruiters */
     userId: optionalParam(z.coerce.number().int().positive()),
     /** who took the vacancy from the client */
     acceptedBy: optionalParam(z.coerce.number().int().positive()),

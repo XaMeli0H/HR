@@ -1,21 +1,24 @@
-import { and, desc, eq, gte, isNull, lte, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '@/db';
 import { ACTIVE_VACANCY_STATUSES, isVacancyActive, type EmploymentType, type RecruitmentDirection, type SalaryBasis, type VacancyStatus } from '@/db/enums';
-import { auditLog, employers, placements, users, vacancies, vacancyCandidates, vacancyFiles } from '@/db/schema';
+import { auditLog, employers, placements, users, vacancies, vacancyCandidates, vacancyFiles, vacancyRecruiters } from '@/db/schema';
 import { audit } from '@/features/housing/service';
 import { today } from '@/lib/dates';
 import { storage } from '@/lib/storage';
 import { AppError } from '@/lib/action';
 import { isAmountInRange, type Currency } from '@/lib/money';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
+import { extraRecruiters, recruiterIdsOf } from './recruiters';
 
 export type Vacancy = typeof vacancies.$inferSelect;
+/** A vacancy with all its recruiters (`responsibleUserId` is the first of them). */
+export type VacancyDetails = Vacancy & { recruiterIds: number[] };
 /** A vacancy plus the name of its employer and whether that employer is archived. */
-export type VacancyListItem = Vacancy & {
+export type VacancyListItem = VacancyDetails & {
   employerName: string;
   employerArchived: boolean;
-  /** name of the responsible recruiter, if any */
+  /** names of the responsible recruiters, separated by commas; null without any */
   responsibleName: string | null;
   /** name of the sales manager who took the vacancy from the client */
   acceptedByName: string | null;
@@ -47,6 +50,8 @@ export type VacancyInput = {
   salaryMaxMinor?: number | null;
   salaryBasis?: SalaryBasis | null;
   recruitmentFeeMinor?: number | null;
+  /** every recruiter of the vacancy; `responsibleUserId` is the short form for exactly one */
+  recruiterIds?: number[];
   responsibleUserId?: number | null;
   result?: string | null;
   direction?: RecruitmentDirection | null;
@@ -56,6 +61,11 @@ export type VacancyInput = {
 };
 
 const text = (value: string | null | undefined) => value?.trim() || null;
+
+/** The recruiters an input names, without repeats. */
+function inputRecruiters(input: VacancyInput): number[] {
+  return [...new Set(input.recruiterIds ?? (input.responsibleUserId == null ? [] : [input.responsibleUserId]))];
+}
 
 function toRow(input: VacancyInput) {
   return {
@@ -72,7 +82,7 @@ function toRow(input: VacancyInput) {
     salaryMaxMinor: input.salaryMaxMinor ?? null,
     salaryBasis: input.salaryBasis ?? null,
     recruitmentFeeMinor: input.recruitmentFeeMinor ?? null,
-    responsibleUserId: input.responsibleUserId ?? null,
+    responsibleUserId: inputRecruiters(input)[0] ?? null,
     result: text(input.result),
     direction: input.direction ?? null,
     acceptedByUserId: input.acceptedByUserId ?? null,
@@ -123,9 +133,9 @@ async function checkInput(db: Db, input: VacancyInput): Promise<void> {
     throw new AppError('vacancies.errors.searchRange', 'searchUntil');
   }
   for (const [userId, field] of [
-    [input.responsibleUserId, 'responsibleUserId'],
-    [input.acceptedByUserId, 'acceptedByUserId'],
-  ] as const) {
+    ...inputRecruiters(input).map((id) => [id, 'recruiterIds'] as const),
+    [input.acceptedByUserId, 'acceptedByUserId'] as const,
+  ]) {
     if (userId == null) continue;
     const [user] = await db
       .select({ id: users.id })
@@ -136,26 +146,38 @@ async function checkInput(db: Db, input: VacancyInput): Promise<void> {
 }
 
 /** Fields whose change is written to the vacancy history with old and new value. */
-const TRACKED = ['status', 'responsibleUserId', 'acceptedByUserId', 'direction', 'headcount', 'searchUntil', 'salaryMinor', 'salaryMaxMinor', 'urgent'] as const;
+const TRACKED = ['status', 'acceptedByUserId', 'direction', 'headcount', 'searchUntil', 'salaryMinor', 'salaryMaxMinor', 'urgent'] as const;
 
-export async function createVacancy(db: Db, input: VacancyInput, userId: number | null = null): Promise<Vacancy> {
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** Makes the recruiters besides the first exactly `userIds`. */
+async function saveExtraRecruiters(tx: Tx, roomId: number, vacancyId: number, userIds: number[]): Promise<void> {
+  await tx
+    .delete(vacancyRecruiters)
+    .where(and(eq(vacancyRecruiters.vacancyId, vacancyId), eq(vacancyRecruiters.roomId, roomId)));
+  if (userIds.length) await tx.insert(vacancyRecruiters).values(userIds.map((userId) => ({ roomId, vacancyId, userId })));
+}
+
+export async function createVacancy(db: Db, input: VacancyInput, userId: number | null = null): Promise<VacancyDetails> {
   await checkInput(db, input);
   if (await requireEmployer(db, input.employerId)) employerArchived();
   const row = toRow(input);
+  const recruiterIds = inputRecruiters(input);
   return db.transaction(async (tx) => {
     const [vacancy] = await tx
       .insert(vacancies)
       .values({ ...row, openedAt: row.openedAt ?? today(), roomId: db.roomId })
       .returning();
+    await saveExtraRecruiters(tx, db.roomId, vacancy.id, recruiterIds.slice(1));
     await audit(tx, db.roomId, userId, 'vacancy', vacancy.id, 'created', {
       status: vacancy.status,
-      responsibleUserId: vacancy.responsibleUserId,
+      recruiters: recruiterIds,
     });
-    return vacancy;
+    return { ...vacancy, recruiterIds };
   });
 }
 
-export async function updateVacancy(db: Db, id: number, input: VacancyInput, userId: number | null = null): Promise<Vacancy> {
+export async function updateVacancy(db: Db, id: number, input: VacancyInput, userId: number | null = null): Promise<VacancyDetails> {
   await checkInput(db, input);
   const archived = await requireEmployer(db, input.employerId);
   const [current] = await db
@@ -177,16 +199,25 @@ export async function updateVacancy(db: Db, id: number, input: VacancyInput, use
   }
   if (!current) notFound();
   // Responsible people may be replaced but never lost; old vacancies without them stay editable.
-  for (const field of ['acceptedByUserId', 'responsibleUserId'] as const) {
-    if (current[field] !== null && input[field] == null) throw new AppError('common.errors.required', field);
+  if (current.acceptedByUserId !== null && input.acceptedByUserId == null) {
+    throw new AppError('common.errors.required', 'acceptedByUserId');
   }
-  const row = toRow(input);
+  const before = recruiterIdsOf(current, await extraRecruiters(db, id));
+  const chosen = inputRecruiters(input);
+  if (before.length && !chosen.length) throw new AppError('common.errors.required', 'recruiterIds');
+  // Those who stay keep their order, so the first recruiter changes only when they are taken off.
+  const recruiterIds = [...before.filter((r) => chosen.includes(r)), ...chosen.filter((r) => !before.includes(r))];
+  const row = { ...toRow(input), responsibleUserId: recruiterIds[0] ?? null };
   return db.transaction(async (tx) => {
     const [vacancy] = await tx
       .update(vacancies)
       .set({ ...row, openedAt: row.openedAt ?? current.openedAt })
       .where(and(eq(vacancies.id, id), eq(vacancies.roomId, db.roomId)))
       .returning();
+    if (recruiterIds.join() !== before.join()) {
+      await saveExtraRecruiters(tx, db.roomId, id, recruiterIds.slice(1));
+      await audit(tx, db.roomId, userId, 'vacancy', id, 'changed', { field: 'recruiters', from: before, to: recruiterIds });
+    }
     for (const field of TRACKED) {
       if (current[field] !== vacancy[field]) {
         await audit(tx, db.roomId, userId, 'vacancy', id, field === 'status' ? 'status' : 'changed', {
@@ -196,22 +227,23 @@ export async function updateVacancy(db: Db, id: number, input: VacancyInput, use
         });
       }
     }
-    return vacancy;
+    return { ...vacancy, recruiterIds };
   });
 }
 
-export async function getVacancy(db: Db, id: number): Promise<Vacancy | null> {
+export async function getVacancy(db: Db, id: number): Promise<VacancyDetails | null> {
   const [vacancy] = await db
     .select()
     .from(vacancies)
     .where(and(eq(vacancies.id, id), eq(vacancies.roomId, db.roomId)));
-  return vacancy ?? null;
+  return vacancy ? { ...vacancy, recruiterIds: recruiterIdsOf(vacancy, await extraRecruiters(db, id)) } : null;
 }
 
 export type VacancyFilter = {
   employerId?: number;
   status?: VacancyStatus;
   q?: string;
+  /** one of the vacancy's recruiters */
   userId?: number;
   /** who took the vacancy from the client */
   acceptedBy?: number;
@@ -239,7 +271,13 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
   const conditions: SQL[] = [eq(vacancies.roomId, db.roomId)];
   if (filter.employerId) conditions.push(eq(vacancies.employerId, filter.employerId));
   if (filter.status) conditions.push(eq(vacancies.status, filter.status));
-  if (filter.userId) conditions.push(eq(vacancies.responsibleUserId, filter.userId));
+  if (filter.userId) {
+    const asExtra = db
+      .select({ id: vacancyRecruiters.vacancyId })
+      .from(vacancyRecruiters)
+      .where(and(eq(vacancyRecruiters.roomId, db.roomId), eq(vacancyRecruiters.userId, filter.userId)));
+    conditions.push(or(eq(vacancies.responsibleUserId, filter.userId), inArray(vacancies.id, asExtra))!);
+  }
   if (filter.acceptedBy) conditions.push(eq(vacancies.acceptedByUserId, filter.acceptedBy));
   if (filter.direction) conditions.push(eq(vacancies.direction, filter.direction));
   if (filter.unassigned) conditions.push(isNull(vacancies.responsibleUserId));
@@ -248,28 +286,37 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
   if (filter.to) conditions.push(lte(vacancies.openedAt, filter.to));
   const acceptedBy = alias(users, 'acceptedBy');
 
+  const [extra, people] = await Promise.all([
+    extraRecruiters(db),
+    db
+      .select({ id: users.id, name: users.name })
+      .from(users)
+      .where(or(eq(users.roomId, db.roomId), isNull(users.roomId))),
+  ]);
+  const nameOf = new Map(people.map((u) => [u.id, u.name]));
+
   const rows = await db
     .select({
       vacancy: vacancies,
       employerName: employers.name,
       employerArchivedAt: employers.archivedAt,
-      responsibleName: users.name,
       acceptedByName: acceptedBy.name,
     })
     .from(vacancies)
     .innerJoin(employers, and(eq(employers.id, vacancies.employerId), eq(employers.roomId, db.roomId)))
-    .leftJoin(users, eq(users.id, vacancies.responsibleUserId))
     .leftJoin(acceptedBy, eq(acceptedBy.id, vacancies.acceptedByUserId))
     .where(and(...conditions))
     .orderBy(desc(vacancies.id));
 
   const q = filter.q?.trim().toLocaleLowerCase();
   return rows
-    .map((row) => ({
+    .map((row) => ({ ...row, recruiterIds: recruiterIdsOf(row.vacancy, extra) }))
+    .map(({ recruiterIds, ...row }) => ({
       ...row.vacancy,
+      recruiterIds,
       employerName: row.employerName,
       employerArchived: row.employerArchivedAt !== null,
-      responsibleName: row.responsibleName,
+      responsibleName: recruiterIds.map((id) => nameOf.get(id) ?? `#${id}`).join(', ') || null,
       acceptedByName: row.acceptedByName,
     }))
     .filter((item) => !q || matches(item, q))
@@ -317,6 +364,7 @@ export async function deleteVacancy(db: Db, id: number): Promise<void> {
       .from(vacancyFiles)
       .where(and(eq(vacancyFiles.vacancyId, id), eq(vacancyFiles.roomId, roomId)));
     await tx.delete(vacancyCandidates).where(and(eq(vacancyCandidates.vacancyId, id), eq(vacancyCandidates.roomId, roomId)));
+    await tx.delete(vacancyRecruiters).where(and(eq(vacancyRecruiters.vacancyId, id), eq(vacancyRecruiters.roomId, roomId)));
     await tx.delete(vacancyFiles).where(and(eq(vacancyFiles.vacancyId, id), eq(vacancyFiles.roomId, roomId)));
     await tx
       .delete(auditLog)

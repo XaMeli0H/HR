@@ -17,11 +17,15 @@ export function CandidateFilters({
   hidden = 0,
   showAllHref,
   people = [],
+  finders = [],
   vacancies = [],
   employers = [],
 }: {
   filter: CandidateFilterParams;
+  /** recruiters responsible for candidates */
   people?: PickOption[];
+  /** recruiters who find candidates */
+  finders?: PickOption[];
   vacancies?: PickOption[];
   employers?: PickOption[];
   /** How many people the status choice hides; shown as a link to `showAllHref` (status "all"). */
@@ -90,6 +94,20 @@ export function CandidateFilters({
           <option value="">{t('candidates.filters.anyResponsible')}</option>
           <option value="none">{t('candidates.filters.noResponsible')}</option>
           {people.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          name="attracted"
+          defaultValue={filter.attracted ?? ''}
+          aria-label={t('candidates.fields.attractedByUserId')}
+          className="sm:w-auto sm:min-w-44"
+        >
+          <option value="">{t('candidates.filters.anyAttracted')}</option>
+          <option value="none">{t('candidates.filters.noAttracted')}</option>
+          {finders.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>

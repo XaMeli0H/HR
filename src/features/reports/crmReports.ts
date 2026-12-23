@@ -132,30 +132,33 @@ export type RecruitingReport = {
   byDirection: DirectionSummary;
 };
 
-/** Results per responsible recruiter and per direction, over the vacancies opened in the period. */
+/**
+ * Results per responsible recruiter and per direction, over the vacancies opened in the period.
+ * A vacancy of several recruiters counts for each of them, but once in the totals.
+ */
 export async function recruitingReport(db: Db, period: Period = {}): Promise<RecruitingReport> {
   const [people, counts] = await Promise.all([
     db.select({ id: users.id, name: users.name }).from(users),
     vacancyCounts(db, period),
   ]);
   const names = new Map(people.map((u) => [u.id, u.name]));
+  const totals = emptyCounts();
   const byUser = new Map<number | null, DirectionCounts>();
   for (const v of counts) {
-    let c = byUser.get(v.responsibleUserId);
-    if (!c) byUser.set(v.responsibleUserId, (c = emptyCounts()));
-    addCounts(c, v.counts);
+    addCounts(totals, v.counts);
+    for (const userId of v.recruiterIds.length ? v.recruiterIds : [null]) {
+      let c = byUser.get(userId);
+      if (!c) byUser.set(userId, (c = emptyCounts()));
+      addCounts(c, v.counts);
+    }
   }
-  const totals = emptyCounts();
   const rows: RecruitingRow[] = [...byUser.entries()]
-    .map(([userId, c]) => {
-      addCounts(totals, c);
-      return {
-        userId,
-        name: userId === null ? null : (names.get(userId) ?? null),
-        vacancies: c.openVacancies + c.closedVacancies,
-        ...c,
-      };
-    })
+    .map(([userId, c]) => ({
+      userId,
+      name: userId === null ? null : (names.get(userId) ?? null),
+      vacancies: c.openVacancies + c.closedVacancies,
+      ...c,
+    }))
     .sort((a, b) => (a.name === null ? 1 : b.name === null ? -1 : a.name.localeCompare(b.name)));
   return {
     rows,

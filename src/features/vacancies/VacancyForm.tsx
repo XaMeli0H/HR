@@ -8,6 +8,7 @@ import {
   Button,
   buttonClass,
   Card,
+  CheckboxGroup,
   Field,
   FormError,
   Input,
@@ -20,11 +21,11 @@ import { EMPLOYMENT_TYPES, SALARY_BASES, RECRUITMENT_DIRECTIONS, VACANCY_STATUSE
 import { minorToInput } from '@/lib/money';
 import { createVacancyAction, updateVacancyAction } from './actions';
 import { bpsToPercentInput } from './percent';
-import type { Vacancy } from './service';
+import type { VacancyDetails } from './service';
 
 type VacancyFormProps = {
   /** Absent when creating a new vacancy. */
-  vacancy?: Vacancy;
+  vacancy?: VacancyDetails;
   /** Non-archived employers, plus the vacancy's own employer when it is archived. */
   employers: { id: number; name: string; archived: boolean }[];
   /** People who take vacancies from clients. */
@@ -59,7 +60,7 @@ export function VacancyForm({ vacancy, employers, salesPeople, recruiters, emplo
       {control}
     </Field>
   );
-  const text = (name: keyof Vacancy & string, opts: { type?: string; className?: string } = {}) =>
+  const text = (name: keyof VacancyDetails & string, opts: { type?: string; className?: string } = {}) =>
     field(
       name,
       <Input
@@ -71,7 +72,7 @@ export function VacancyForm({ vacancy, employers, salesPeople, recruiters, emplo
       />,
       { className: opts.className },
     );
-  const area = (name: keyof Vacancy & string, rows = 4) =>
+  const area = (name: keyof VacancyDetails & string, rows = 4) =>
     field(
       name,
       <Textarea id={`vacancy-${name}`} name={name} rows={rows} defaultValue={(vacancy?.[name] as string | null | undefined) ?? ''} />,
@@ -186,21 +187,16 @@ export function VacancyForm({ vacancy, employers, salesPeople, recruiters, emplo
             </Select>,
           )}
           {field(
-            'responsibleUserId',
-            <Select
-              id="vacancy-responsibleUserId"
-              name="responsibleUserId"
-              required={!vacancy || vacancy.responsibleUserId !== null}
-              defaultValue={vacancy?.responsibleUserId ?? ''}
-              aria-invalid={fieldError('responsibleUserId') ? true : undefined}
-            >
-              <option value="">{t('choosePerson')}</option>
-              {recruiters.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </Select>,
+            'recruiterIds',
+            <CheckboxGroup
+              id="vacancy-recruiterIds"
+              name="recruiterIds"
+              label={t('fields.recruiterIds')}
+              options={recruiters.map((u) => ({ value: String(u.id), label: u.name }))}
+              defaultValue={vacancy?.recruiterIds.map(String)}
+              invalid={!!fieldError('recruiterIds')}
+            />,
+            { hint: t('hints.recruiterIds') },
           )}
           <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
             <input type="checkbox" name="urgent" value="1" defaultChecked={vacancy?.urgent ?? false} className="accent-accent size-4" />

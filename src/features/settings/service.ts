@@ -1,7 +1,7 @@
 import { and, asc, eq, exists, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { BaseDb, Db } from '@/db';
-import { candidates, commissionAccruals, expenses, reimbursements, passwordLinks, roomRates, roomSettings, sessions, users, vacancies } from '@/db/schema';
+import { candidates, commissionAccruals, expenses, reimbursements, passwordLinks, roomRates, roomSettings, sessions, users, vacancies, vacancyRecruiters } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import type { Duty } from './people';
 import { hashPassword, normalizeLogin, userColumns, type User } from '@/lib/auth';
@@ -148,12 +148,12 @@ export async function listActiveUsers(db: Db): Promise<UserListItem[]> {
  * assignee): only an employee of the room or a host may be. Somebody from another room is
  * "not found", exactly like an id that does not exist.
  */
-export async function assertRoomUser(db: Db, userId: number): Promise<void> {
+export async function assertRoomUser(db: Db, userId: number, field?: string): Promise<void> {
   const [row] = await db
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.id, userId), or(eq(users.roomId, db.roomId), isNull(users.roomId))));
-  if (!row) throw new AppError('settings.errors.userNotFound');
+  if (!row) throw new AppError('settings.errors.userNotFound', field);
 }
 
 export const PASSWORD_MIN_LENGTH = 8;
@@ -184,16 +184,19 @@ export async function setDuties(db: Db, userId: number, { isSales, isRecruiter }
 }
 
 /** Everybody named in the room's records, so that filters can still find work of people without the duty now. */
-export async function listAssigned(db: Db): Promise<{ acceptedBy: (number | null)[]; vacancyRecruiters: (number | null)[]; candidateRecruiters: (number | null)[] }> {
-  const [accepted, vacancyRows, candidateRows] = await Promise.all([
+export async function listAssigned(db: Db): Promise<{ acceptedBy: (number | null)[]; vacancyRecruiters: (number | null)[]; candidateRecruiters: (number | null)[]; attractedBy: (number | null)[] }> {
+  const [accepted, vacancyRows, extraRows, candidateRows, attractedRows] = await Promise.all([
     db.selectDistinct({ id: vacancies.acceptedByUserId }).from(vacancies).where(eq(vacancies.roomId, db.roomId)),
     db.selectDistinct({ id: vacancies.responsibleUserId }).from(vacancies).where(eq(vacancies.roomId, db.roomId)),
+    db.selectDistinct({ id: vacancyRecruiters.userId }).from(vacancyRecruiters).where(eq(vacancyRecruiters.roomId, db.roomId)),
     db.selectDistinct({ id: candidates.responsibleUserId }).from(candidates).where(eq(candidates.roomId, db.roomId)),
+    db.selectDistinct({ id: candidates.attractedByUserId }).from(candidates).where(eq(candidates.roomId, db.roomId)),
   ]);
   return {
     acceptedBy: accepted.map((r) => r.id),
-    vacancyRecruiters: vacancyRows.map((r) => r.id),
+    vacancyRecruiters: [...vacancyRows, ...extraRows].map((r) => r.id),
     candidateRecruiters: candidateRows.map((r) => r.id),
+    attractedBy: attractedRows.map((r) => r.id),
   };
 }
 

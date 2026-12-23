@@ -28,6 +28,7 @@ import {
   type PanelPeriod,
 } from './rules';
 import { listStaleVacancies } from '@/features/vacancies/pipeline';
+import { extraRecruiters, recruiterIdsOf } from '@/features/vacancies/recruiters';
 
 export type PanelOptions = {
   today: string;
@@ -145,7 +146,9 @@ export const ACTIVITY_LIMIT = 30;
 
 const WAITING_FEEDBACK: readonly VacancyCandidateStage[] = ['sent_to_client', 'interview'];
 
-type AuditData = { field?: string; to?: unknown; candidateId?: unknown; responsibleUserId?: unknown };
+const idsIn = (value: unknown): number[] => (Array.isArray(value) ? value.filter((id) => typeof id === 'number') : []);
+
+type AuditData = { field?: string; to?: unknown; candidateId?: unknown; responsibleUserId?: unknown; recruiters?: unknown; from?: unknown };
 
 function parseData(text: string | null): AuditData {
   if (!text) return {};
@@ -177,6 +180,7 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
     historyRows,
     followUps,
     stale,
+    extra,
   ] = await Promise.all([
     db
       .select({ id: users.id, name: users.name, disabledAt: users.disabledAt })
@@ -216,6 +220,7 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
       .orderBy(desc(stageHistory.at)),
     followUpList(db, { now: opts.now, today, staleDays: opts.staleDays }),
     listStaleVacancies(db, today),
+    extraRecruiters(db),
   ]);
 
   const nameOf = new Map(people.map((u) => [u.id, u.name]));
@@ -234,6 +239,7 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
     const e = employerById.get(id);
     return Boolean(e) && employerInDirection(e!.interest, vacancyDirs.get(id), direction);
   };
+  const recruitersOf = (v: { id: number; responsibleUserId: number | null }) => recruiterIdsOf(v, extra);
   const vacancyById = new Map(vacancyRows.map((v) => [v.id, v]));
   const vacancyOk = (id: number) => {
     const v = vacancyById.get(id);
@@ -296,7 +302,7 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
   for (const p of pipelineRows) {
     if (!WAITING_FEEDBACK.includes(p.stage)) continue;
     const v = vacancyById.get(p.vacancyId);
-    if (!v || !isVacancyActive(v.status) || !liveVacancyIds.has(v.id) || !mine(v.responsibleUserId)) continue;
+    if (!v || !isVacancyActive(v.status) || !liveVacancyIds.has(v.id) || !recruitersOf(v).some(mine)) continue;
     const since = dayOf(p.updatedAt);
     if (since >= feedbackBefore) continue;
     tasks.push({
@@ -305,7 +311,7 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
       detail: candidateName(p.candidateId),
       date: since,
       time: null,
-      responsibleName: userName(v.responsibleUserId),
+      responsibleName: recruitersOf(v).map(userName).filter(Boolean).join(', ') || null,
       href: `/vacancies/${v.id}`,
       overdue: true,
     });
@@ -433,8 +439,10 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
     }
   }
   for (const v of active) {
-    const r = row(v.responsibleUserId);
-    if (r) r.openVacancies += 1;
+    for (const userId of recruitersOf(v)) {
+      const r = row(userId);
+      if (r) r.openVacancies += 1;
+    }
   }
   for (const c of activeCandidates) {
     const r = row(c.responsibleUserId);
@@ -470,7 +478,16 @@ export async function loadPanel(db: Db, opts: PanelOptions): Promise<Panel> {
     if (!vacancyOk(a.entityId)) continue;
     const data = parseData(a.data);
     const v = vacancyById.get(a.entityId)!;
-    if (a.action === 'created' && typeof data.responsibleUserId === 'number') {
+    // Entries made before a vacancy could have several recruiters name one in `responsibleUserId`.
+    const handedTo =
+      a.action === 'created'
+        ? idsIn(data.recruiters)
+        : a.action === 'changed' && data.field === 'recruiters'
+          ? idsIn(data.to).filter((id) => !idsIn(data.from).includes(id))
+          : [];
+    if (handedTo.length) {
+      feed.push({ kind: 'vacancy_handed', at: a.at, userName: userName(a.userId), title: v.title, detail: handedTo.map(userName).filter(Boolean).join(', ') || null, href: `/vacancies/${v.id}` });
+    } else if (a.action === 'created' && typeof data.responsibleUserId === 'number') {
       feed.push({ kind: 'vacancy_handed', at: a.at, userName: userName(a.userId), title: v.title, detail: userName(data.responsibleUserId), href: `/vacancies/${v.id}` });
     } else if (a.action === 'changed' && data.field === 'responsibleUserId' && typeof data.to === 'number') {
       feed.push({ kind: 'vacancy_handed', at: a.at, userName: userName(a.userId), title: v.title, detail: userName(data.to), href: `/vacancies/${v.id}` });

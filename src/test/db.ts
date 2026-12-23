@@ -11,6 +11,7 @@ const ROOM_TABLES = [
   'vacancies',
   'vacancyCandidates',
   'vacancyFiles',
+  'vacancyRecruiters',
   'placements',
   'commissionAccruals',
   'expenses',

@@ -19,9 +19,9 @@
     "messenger": "Messenger",
     "passportNumber": "Passport number",
     "passportExpiry": "Passport valid until",
-    "source": "Source",
+    "source": "Candidate source",
     "profession": "Profession",
-    "languages": "Languages",
+    "languages": "Languages (earlier note)",
     "notes": "Notes",
     "responsibleUserId": "Responsible recruiter",
     "stage": "Stage",
@@ -35,7 +35,11 @@
     "photoFile": "Photo",
     "otherFiles": "Other documents",
     "rejectionReason": "Rejection reason",
-    "rejectionComment": "Comment"
+    "rejectionComment": "Comment",
+    "languageCodes": "Languages",
+    "countryOther": "Country name",
+    "sourceOther": "Source name",
+    "attractedByUserId": "Who found the candidate"
   },
   "sections": {
     "personal": "Personal details",
@@ -45,14 +49,11 @@
     "files": "Documents"
   },
   "placeholders": {
-    "messenger": "WhatsApp, Telegram, Viber…",
-    "source": "Partner, advert, referral…",
-    "languages": "English, Russian…"
+    "messenger": "WhatsApp, Telegram, Viber…"
   },
   "country": {
     "choose": "Choose a country",
-    "frequent": "Frequent",
-    "all": "All countries"
+    "other": "Another country"
   },
   "notSet": "—",
   "nobody": "Not assigned",
@@ -90,7 +91,9 @@
     "pipelines": {
       "waiting": "Waiting for the employer",
       "ready": "Ready to hire"
-    }
+    },
+    "anyAttracted": "Found by anyone",
+    "noAttracted": "Finder not stated"
   },
   "tabs": {
     "overview": "Overview",
@@ -139,7 +142,9 @@
     "hasWorkingPlacement": "The person is still working in this placement: end the placement on the “Work” tab first",
     "salaryInvalid": "Enter an amount, e.g. 1500 or 1500.50",
     "rejectionReasonRequired": "State the rejection reason",
-    "vacancyNotActive": "The vacancy is not active"
+    "vacancyNotActive": "The vacancy is not active",
+    "countryOtherRequired": "Type the name of the country",
+    "sourceOtherRequired": "Type the name of the source"
   },
   "noVacancy": "No vacancy",
   "uploadFailed": "The candidate was created, but some files could not be uploaded. You can add them on the documents tab.",
@@ -164,5 +169,17 @@
     "noMatches": "Nothing found",
     "hint": "Not listed? Type the country name or code",
     "clear": "No country code"
+  },
+  "languages": {
+    "ru": "Russian",
+    "ro": "Romanian",
+    "en": "English"
+  },
+  "languagesBefore": "Written earlier: {text}",
+  "notChosen": "Not chosen",
+  "sources": {
+    "choose": "Not stated",
+    "referral": "Referral",
+    "other": "Another source"
   }
 }

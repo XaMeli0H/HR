@@ -27,7 +27,7 @@ export default async function EditVacancyPage({ params }: PageProps<'/vacancies/
         vacancy={vacancy}
         employers={employers}
         salesPeople={pickPeople(people, 'isSales', [vacancy.acceptedByUserId])}
-        recruiters={pickPeople(people, 'isRecruiter', [vacancy.responsibleUserId])}
+        recruiters={pickPeople(people, 'isRecruiter', vacancy.recruiterIds)}
       />
     </>
   );

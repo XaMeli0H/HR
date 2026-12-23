@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, max, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db';
 import {
   candidates,
@@ -21,6 +21,7 @@ import { ACTIVE_PLACEMENT_STATUSES } from '@/features/placements/service';
 import { assertRoomUser } from '@/features/settings/service';
 import { AppError } from '@/lib/action';
 import { dayOf, today } from '@/lib/dates';
+import { MAIN_COUNTRIES, OTHER } from './profile';
 import { daysOnStage } from './tracker';
 import { PAGE_SIZE, paginate, type Paginated } from '@/lib/paginate';
 import type { Currency } from '@/lib/money';
@@ -42,6 +43,7 @@ const OPTIONAL_FIELDS = [
   'source',
   'profession',
   'languages',
+  'languageCodes',
   'notes',
   'experience',
 ] as const;
@@ -51,18 +53,24 @@ export type CandidateInput = {
   lastName: string;
   country: string;
   responsibleUserId?: number | null;
+  /** the recruiter who found the candidate */
+  attractedByUserId?: number | null;
   desiredSalaryMinor?: number | null;
   /** stored only together with an amount */
   desiredSalaryCurrency?: Currency | null;
 } & { [K in (typeof OPTIONAL_FIELDS)[number]]?: string | null };
+
+/** Codes are upper case; the typed name of another country stays as written. */
+const normalCountry = (value: string) => (/^[a-z]{2}$/i.test(value.trim()) ? value.trim().toUpperCase() : value.trim());
 
 /** Trims the text fields; empty optional fields become null. */
 function toRow(input: CandidateInput) {
   const row = {
     firstName: input.firstName.trim(),
     lastName: input.lastName.trim(),
-    country: input.country.trim().toUpperCase(),
+    country: normalCountry(input.country),
     responsibleUserId: input.responsibleUserId ?? null,
+    attractedByUserId: input.attractedByUserId ?? null,
     desiredSalaryMinor: input.desiredSalaryMinor ?? null,
     desiredSalaryCurrency: input.desiredSalaryMinor == null ? null : (input.desiredSalaryCurrency ?? 'MDL'),
   } as Pick<
@@ -71,6 +79,7 @@ function toRow(input: CandidateInput) {
     | 'lastName'
     | 'country'
     | 'responsibleUserId'
+    | 'attractedByUserId'
     | 'desiredSalaryMinor'
     | 'desiredSalaryCurrency'
     | (typeof OPTIONAL_FIELDS)[number]
@@ -83,9 +92,10 @@ function notFound(): never {
   throw new AppError('candidates.errors.notFound');
 }
 
-/** A responsible person must be an employee of this room or a host. */
+/** The people named must be employees of this room or hosts. */
 async function checkResponsible(db: Db, input: CandidateInput): Promise<void> {
   if (input.responsibleUserId != null) await assertRoomUser(db, input.responsibleUserId);
+  if (input.attractedByUserId != null) await assertRoomUser(db, input.attractedByUserId, 'attractedByUserId');
 }
 
 /**
@@ -115,9 +125,12 @@ export async function createCandidate(db: Db, input: CandidateInput, userId: num
 /** Updates the profile fields; stage and status change only through changeStage / setStatus. */
 export async function updateCandidate(db: Db, id: number, input: CandidateInput): Promise<Candidate> {
   await checkResponsible(db, input);
+  const row: Partial<ReturnType<typeof toRow>> = toRow(input);
+  // No longer on the form: what was written there before stays.
+  for (const field of ['profession', 'languages'] as const) if (input[field] === undefined) delete row[field];
   const [candidate] = await db
     .update(candidates)
-    .set({ ...toRow(input), updatedAt: Date.now() })
+    .set({ ...row, updatedAt: Date.now() })
     .where(and(eq(candidates.id, id), eq(candidates.roomId, db.roomId)))
     .returning();
   return candidate ?? notFound();
@@ -137,6 +150,7 @@ export type CandidateFilter = {
   q?: string;
   stage?: Stage;
   status?: CandidateStatus;
+  /** a country code, or `other` = none of the main countries */
   country?: string;
   /** `local` = Moldova, `foreign` = any other country */
   direction?: 'local' | 'foreign';
@@ -144,6 +158,8 @@ export type CandidateFilter = {
   pipeline?: 'waiting' | 'ready';
   /** a user id, or `none` for candidates without a responsible person */
   responsible?: number | 'none';
+  /** who found the candidate: a user id, or `none` */
+  attracted?: number | 'none';
   /** candidates proposed for this vacancy (any stage) */
   vacancy?: number;
   /** candidates proposed for a vacancy of this employer, or placed with it */
@@ -194,7 +210,8 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
   const conditions: SQL[] = [eq(candidates.roomId, db.roomId)];
   if (filter.stage) conditions.push(eq(candidates.stage, filter.stage));
   if (filter.status) conditions.push(eq(candidates.status, filter.status));
-  if (filter.country) conditions.push(eq(candidates.country, filter.country.toUpperCase()));
+  if (filter.country === OTHER) conditions.push(notInArray(candidates.country, [...MAIN_COUNTRIES]));
+  else if (filter.country) conditions.push(eq(candidates.country, filter.country.toUpperCase()));
   if (filter.direction === 'local') conditions.push(eq(candidates.country, 'MD'));
   if (filter.direction === 'foreign') conditions.push(ne(candidates.country, 'MD'));
   if (filter.pipeline) {
@@ -213,6 +230,8 @@ export async function listCandidates(db: Db, filter: CandidateFilter = {}): Prom
 
   if (filter.responsible === 'none') conditions.push(isNull(candidates.responsibleUserId));
   else if (filter.responsible) conditions.push(eq(candidates.responsibleUserId, filter.responsible));
+  if (filter.attracted === 'none') conditions.push(isNull(candidates.attractedByUserId));
+  else if (filter.attracted) conditions.push(eq(candidates.attractedByUserId, filter.attracted));
   const roomId = db.roomId;
   if (filter.vacancy) {
     conditions.push(

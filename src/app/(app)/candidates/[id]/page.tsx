@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Card } from '@/components/ui';
 import { roomDb } from '@/lib/room';
 import { countryName } from '@/features/candidates/countries';
+import { knownSource, parseLanguages } from '@/features/candidates/profile';
 import { loadCandidate } from '@/features/candidates/load';
 import { ContactLog } from '@/features/contacts/ContactLog';
 import { listContacts } from '@/features/contacts/service';
@@ -25,14 +26,20 @@ export default async function CandidateOverviewPage({ params }: PageProps<'/cand
   const date = (value: string | null) => value && formatDate(value);
   const responsible = users.find((u) => u.id === candidate.responsibleUserId)?.name;
 
+  const attractedBy = users.find((u) => u.id === candidate.attractedByUserId)?.name;
+  const languages = parseLanguages(candidate.languageCodes).map((l) => t(`languages.${l}`)).join(', ');
+  const source = knownSource(candidate.source);
+
   const sections: [string, [string, ReactNode][]][] = [
     [
       'personal',
       [
         ['country', countryName(candidate.country, locale)],
         ['birthDate', date(candidate.birthDate)],
-        ['profession', candidate.profession],
-        ['languages', candidate.languages],
+        ['languageCodes', languages],
+        // Written before these fields left the form; shown while there is something to show.
+        ...(candidate.languages ? [['languages', candidate.languages] as [string, ReactNode]] : []),
+        ...(candidate.profession ? [['profession', candidate.profession] as [string, ReactNode]] : []),
       ],
     ],
     [
@@ -53,7 +60,8 @@ export default async function CandidateOverviewPage({ params }: PageProps<'/cand
     [
       'work',
       [
-        ['source', candidate.source],
+        ['source', source === 'referral' ? t('sources.referral') : (source ?? candidate.source)],
+        ['attractedByUserId', attractedBy],
         [
           'desiredSalary',
           candidate.desiredSalaryMinor != null &&

@@ -36,7 +36,8 @@
     "result": "Final result",
     "direction": "Direction",
     "acceptedByUserId": "Accepted by",
-    "urgent": "Urgent"
+    "urgent": "Urgent",
+    "recruiterIds": "Responsible recruiters"
   },
   "statuses": {
     "closed": "Closed",
@@ -57,7 +58,8 @@
   "hints": {
     "commission": "Optional. Up to two decimals, at most 100.",
     "openedAt": "Empty means today.",
-    "sameCurrency": "In the same currency as \"salary from\"."
+    "sameCurrency": "In the same currency as \"salary from\".",
+    "recruiterIds": "You can tick several at once."
   },
   "chooseEmployer": "Choose an employer",
   "filters": {

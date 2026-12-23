@@ -27,6 +27,7 @@ import {
   mimeTypeFor,
   sanitizeFileName,
 } from '@/features/documents/files';
+import { extraRecruiters, recruiterIdsOf } from '@/features/vacancies/recruiters';
 import { AppError } from '@/lib/action';
 import { dayOf, middayOf, today } from '@/lib/dates';
 import { storage } from '@/lib/storage';
@@ -469,7 +470,8 @@ export function emptyCounts(): DirectionCounts {
 export type VacancyCounts = {
   id: number;
   direction: RecruitmentDirection | null;
-  responsibleUserId: number | null;
+  /** empty = not handed over to a recruiter */
+  recruiterIds: number[];
   openedAt: string | null;
   counts: DirectionCounts;
 };
@@ -486,7 +488,7 @@ export async function vacancyCounts(
   const vacancyWhere = filter.employerId
     ? and(eq(vacancies.roomId, roomId), eq(vacancies.employerId, filter.employerId))
     : eq(vacancies.roomId, roomId);
-  const [vacancyRows, pairs, placementRows] = await Promise.all([
+  const [vacancyRows, extra, pairs, placementRows] = await Promise.all([
     db
       .select({
         id: vacancies.id,
@@ -498,6 +500,7 @@ export async function vacancyCounts(
       })
       .from(vacancies)
       .where(vacancyWhere),
+    extraRecruiters(db),
     db
       .select({ vacancyId: vacancyCandidates.vacancyId, candidateId: vacancyCandidates.candidateId, stage: vacancyCandidates.stage })
       .from(vacancyCandidates)
@@ -517,7 +520,7 @@ export async function vacancyCounts(
       counts.openVacancies = 1;
       counts.needed = v.headcount;
     } else counts.closedVacancies = 1;
-    result.set(v.id, { id: v.id, direction: v.direction, responsibleUserId: v.responsibleUserId, openedAt: v.openedAt, counts });
+    result.set(v.id, { id: v.id, direction: v.direction, recruiterIds: recruiterIdsOf(v, extra), openedAt: v.openedAt, counts });
   }
   // A candidate counts once per vacancy; one with a placement was found and shown to the
   // client even when the vacancy pipeline has no row for them.

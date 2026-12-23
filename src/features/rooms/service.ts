@@ -35,6 +35,7 @@ import {
   vacancies,
   vacancyCandidates,
   vacancyFiles,
+  vacancyRecruiters,
 } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { storage } from '@/lib/storage';
@@ -78,6 +79,7 @@ export const ROOM_TABLES: readonly RoomTable[] = [
   stageHistory,
   vacancyCandidates,
   vacancyFiles,
+  vacancyRecruiters,
   vacancies,
   candidateContacts,
   candidates,

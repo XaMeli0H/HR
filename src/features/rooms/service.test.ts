@@ -106,6 +106,11 @@ describe('rooms', () => {
     await loadDemo(base, b.id, host.id);
     const anna = await createUser(inRoom(base, a.id), { login: 'anna', name: 'Anna', password: 'password1' });
     const ion = await createUser(inRoom(base, b.id), { login: 'ion', name: 'Ion', password: 'password1' });
+    // The demo has no shared vacancies: give each room one with an extra recruiter.
+    for (const [room, person] of [[a, anna], [b, ion]] as const) {
+      const [vacancy] = await base.select({ id: schema.vacancies.id }).from(schema.vacancies).where(eq(schema.vacancies.roomId, room.id)).limit(1);
+      await base.insert(schema.vacancyRecruiters).values({ roomId: room.id, vacancyId: vacancy.id, userId: person.id });
+    }
     const annaToken = await insertSession(base, anna.id);
     const ionToken = await insertSession(base, ion.id);
     const hostToken = await insertSession(base, host.id);

@@ -6,6 +6,7 @@ import { roomDb } from '@/lib/room';
 import { CandidateFilters } from '@/features/candidates/CandidateFilters';
 import { RememberListQuery } from '@/features/candidates/ListReturn';
 import { countryName } from '@/features/candidates/countries';
+import { knownSource, parseLanguages } from '@/features/candidates/profile';
 import { candidateFilterSchema } from '@/features/candidates/schema';
 import { listCandidatesPage } from '@/features/candidates/service';
 import { lastContacts } from '@/features/contacts/service';
@@ -71,6 +72,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
       <CandidateFilters
         filter={filter}
         people={pickPeople(people, 'isRecruiter', [...assigned.candidateRecruiters, typeof filter.responsible === 'number' ? filter.responsible : null])}
+        finders={pickPeople(people, 'isRecruiter', [...assigned.attractedBy, typeof filter.attracted === 'number' ? filter.attracted : null])}
         vacancies={vacancyList.map((v) => ({ id: v.id, name: `${v.title} — ${v.employerName}` }))}
         employers={employerList.map((e) => ({ id: e.id, name: e.name }))}
         hidden={list.hidden} showAllHref={pageHref('/candidates', { ...filter, status: 'all' }, 1)} />
@@ -86,6 +88,8 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
               <tr>
                 <Th>{t('candidates.fields.name')}</Th>
                 <Th>{t('candidates.fields.country')}</Th>
+                <Th>{t('candidates.fields.languageCodes')}</Th>
+                <Th>{t('candidates.fields.source')}</Th>
                 <Th>{t('candidates.fields.stage')}</Th>
                 <Th aria-sort={filter.sort === 'days' ? 'descending' : filter.sort === 'days_asc' ? 'ascending' : undefined}>
                   <Link href={sortHref} className="hover:text-fg">
@@ -95,6 +99,7 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                 </Th>
                 <Th>{t('candidates.fields.status')}</Th>
                 <Th>{t('candidates.fields.responsibleUserId')}</Th>
+                <Th>{t('candidates.fields.attractedByUserId')}</Th>
                 <Th>{t('candidates.fields.passportNumber')}</Th>
                 <Th>{t('contacts.fields.nextContactOn')}</Th>
               </tr>
@@ -112,6 +117,12 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                     </Link>
                   </Td>
                   <Td label={t('candidates.fields.country')}>{countryName(c.country, locale)}</Td>
+                  <Td label={t('candidates.fields.languageCodes')} className="text-muted">
+                    {parseLanguages(c.languageCodes).map((l) => t(`candidates.languages.${l}`)).join(', ') || c.languages || t('candidates.notSet')}
+                  </Td>
+                  <Td label={t('candidates.fields.source')} className="text-muted">
+                    {knownSource(c.source) === 'referral' ? t('candidates.sources.referral') : (knownSource(c.source) ?? c.source ?? t('candidates.notSet'))}
+                  </Td>
                   <Td label={t('candidates.fields.stage')}>
                     <StageStrip stage={c.stage} />
                   </Td>
@@ -129,6 +140,9 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
                   </Td>
                   <Td label={t('candidates.fields.responsibleUserId')} className={c.responsibleUserId === null ? 'text-muted' : undefined}>
                     {(c.responsibleUserId !== null && nameOf.get(c.responsibleUserId)) || t('candidates.nobody')}
+                  </Td>
+                  <Td label={t('candidates.fields.attractedByUserId')} className={c.attractedByUserId === null ? 'text-muted' : undefined}>
+                    {(c.attractedByUserId !== null && nameOf.get(c.attractedByUserId)) || t('candidates.notSet')}
                   </Td>
                   <Td label={t('candidates.fields.passportNumber')} className="text-muted">{c.passportNumber ?? t('candidates.notSet')}</Td>
                   <Td label={t('contacts.fields.nextContactOn')} className={next && next < todayDate ? 'text-danger' : 'text-muted'}>

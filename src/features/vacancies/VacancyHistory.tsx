@@ -26,6 +26,8 @@ export async function VacancyHistory({
       case 'responsibleUserId':
       case 'acceptedByUserId':
         return users.get(Number(raw)) ?? `#${String(raw)}`;
+      case 'recruiters':
+        return Array.isArray(raw) && raw.length ? raw.map((id) => users.get(Number(id)) ?? `#${String(id)}`).join(', ') : t('notSet');
       case 'salaryMinor':
       case 'salaryMaxMinor':
         return formatMoney(Number(raw), currency, locale);
@@ -53,7 +55,9 @@ export async function VacancyHistory({
             ? t('fields.salaryFrom')
             : field === 'salaryMaxMinor'
               ? t('fields.salaryMax')
-              : t(`fields.${field}` as 'fields.headcount');
+              : field === 'recruiters'
+                ? t('fields.recruiterIds')
+                : t(`fields.${field}` as 'fields.headcount');
         return t('history.changed', { field: label, from: value(field, d.from), to: value(field, d.to) });
       }
       case 'candidate_added':

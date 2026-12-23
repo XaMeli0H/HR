@@ -50,4 +50,13 @@ describe('recruitingReport', () => {
     expect(r.rows.find((x) => x.userId === recruiter)).toMatchObject({ vacancies: 1, needed: 3 });
     expect(r.totals).toMatchObject({ vacancies: 2, needed: 4 });
   });
+
+  it('counts a shared vacancy for each recruiter but once in the totals', async () => {
+    const e = await createEmployer(db, { name: 'E' });
+    await createVacancy(db, { employerId: e.id, title: 'Cook', headcount: 3, recruiterIds: [recruiter, sales], openedAt: today() });
+    const r = await recruitingReport(db, {});
+    expect(r.rows).toHaveLength(2);
+    for (const row of r.rows) expect(row).toMatchObject({ vacancies: 1, needed: 3 });
+    expect(r.totals).toMatchObject({ vacancies: 1, needed: 3 });
+  });
 });

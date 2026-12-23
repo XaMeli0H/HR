@@ -2,17 +2,19 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState, type ReactNode } from 'react';
 import { useRoomId } from '@/components/shell/RoomContext';
-import { Button, buttonClass, Card, Field, FormError, Input, MoneyInput, Select, Textarea, useActionForm } from '@/components/ui';
+import { Button, buttonClass, Card, CheckboxGroup, Field, FormError, Input, MoneyInput, Select, Textarea, useActionForm } from '@/components/ui';
 import { ACCEPT_ATTRIBUTE, MAX_UPLOAD_MB } from '@/features/documents/files';
 import { uploadDocument } from '@/features/documents/upload';
 import type { DocumentType } from '@/db/enums';
 import { ROOM_FIELD } from '@/lib/room-field';
 import { createCandidateAction, updateCandidateAction } from './actions';
 import { CountrySelect } from './CountrySelect';
+import { countryName } from './countries';
 import { PhoneInput } from './PhoneInput';
+import { CANDIDATE_LANGUAGES, CANDIDATE_SOURCES, countryFromText, isMainCountry, knownSource, OTHER, parseLanguages } from './profile';
 import type { Candidate } from './service';
 
 type CandidateFormProps = {
@@ -27,7 +29,7 @@ type CandidateFormProps = {
 };
 
 type TextField = 'firstName' | 'lastName' | 'birthDate' | 'phone' | 'email' | 'messenger' | 'passportNumber'
-  | 'passportExpiry' | 'source' | 'profession' | 'languages';
+  | 'passportExpiry';
 
 /** Create and edit form; after saving it opens the candidate card. */
 export function CandidateForm({ candidate, users, currentUserId, vacancies = [] }: CandidateFormProps) {
@@ -43,7 +45,11 @@ export function CandidateForm({ candidate, users, currentUserId, vacancies = [] 
   const photoRef = useRef<HTMLInputElement>(null);
   const otherRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [country, setCountry] = useState(candidate?.country ?? '');
+  const locale = useLocale();
+  const savedCountry = candidate?.country ?? '';
+  const [country, setCountry] = useState(savedCountry && !isMainCountry(savedCountry) ? OTHER : savedCountry);
+  const [countryOther, setCountryOther] = useState(country === OTHER ? countryName(savedCountry, locale) : '');
+  const [source, setSource] = useState<string>(candidate?.source ? (knownSource(candidate.source) ?? OTHER) : '');
   /** Set when the candidate was created but some files could not be attached. */
   const [uploadIssue, setUploadIssue] = useState<{ id: number; errors: string[] }>();
 
@@ -78,8 +84,8 @@ export function CandidateForm({ candidate, users, currentUserId, vacancies = [] 
     setUploadIssue({ id, errors });
   });
 
-  const field = (name: keyof Candidate, control: ReactNode, className?: string) => (
-    <Field label={t(`fields.${name}`)} htmlFor={`candidate-${name}`} error={fieldError(name)} className={className}>
+  const field = (name: string, control: ReactNode, className?: string, hint?: string) => (
+    <Field label={t(`fields.${name}`)} htmlFor={`candidate-${name}`} error={fieldError(name)} className={className} hint={hint}>
       {control}
     </Field>
   );
@@ -123,14 +129,37 @@ export function CandidateForm({ candidate, users, currentUserId, vacancies = [] 
               id="candidate-country"
               name="country"
               required
-              defaultValue={candidate?.country ?? ''}
+              value={country}
               onChange={(e) => setCountry(e.target.value)}
               emptyLabel={t('country.choose')}
             />,
           )}
+          {country === OTHER &&
+            field(
+              'countryOther',
+              <Input
+                id="candidate-countryOther"
+                name="countryOther"
+                required
+                maxLength={100}
+                value={countryOther}
+                onChange={(e) => setCountryOther(e.target.value)}
+                aria-invalid={fieldError('countryOther') ? true : undefined}
+              />,
+            )}
           {input('birthDate', { type: 'date' })}
-          {input('profession')}
-          {input('languages', { placeholder: t('placeholders.languages') })}
+          {field(
+            'languageCodes',
+            <CheckboxGroup
+              id="candidate-languageCodes"
+              name="languageCodes"
+              label={t('fields.languageCodes')}
+              options={CANDIDATE_LANGUAGES.map((l) => ({ value: l, label: t(`languages.${l}`) }))}
+              defaultValue={parseLanguages(candidate?.languageCodes)}
+            />,
+            undefined,
+            candidate?.languages ? t('languagesBefore', { text: candidate.languages }) : undefined,
+          )}
         </div>
       </Card>
 
@@ -142,7 +171,7 @@ export function CandidateForm({ candidate, users, currentUserId, vacancies = [] 
               id="candidate-phone"
               name="phone"
               defaultValue={candidate?.phone ?? ''}
-              country={country}
+              country={country === OTHER ? countryFromText(countryOther) : country}
               invalid={Boolean(fieldError('phone'))}
             />,
           )}
@@ -160,7 +189,46 @@ export function CandidateForm({ candidate, users, currentUserId, vacancies = [] 
 
       <Card title={t('sections.work')}>
         <div className="grid gap-4 sm:grid-cols-2">
-          {input('source', { placeholder: t('placeholders.source') })}
+          {field(
+            'source',
+            <Select id="candidate-source" name="source" value={source} onChange={(e) => setSource(e.target.value)}>
+              <option value="">{t('sources.choose')}</option>
+              {CANDIDATE_SOURCES.map((s) => (
+                <option key={s} value={s}>
+                  {s === 'referral' ? t('sources.referral') : s}
+                </option>
+              ))}
+              <option value={OTHER}>{t('sources.other')}</option>
+            </Select>,
+          )}
+          {source === OTHER &&
+            field(
+              'sourceOther',
+              <Input
+                id="candidate-sourceOther"
+                name="sourceOther"
+                required
+                maxLength={200}
+                defaultValue={knownSource(candidate?.source) ? '' : (candidate?.source ?? '')}
+                aria-invalid={fieldError('sourceOther') ? true : undefined}
+              />,
+            )}
+          {field(
+            'attractedByUserId',
+            <Select
+              id="candidate-attractedByUserId"
+              name="attractedByUserId"
+              defaultValue={(candidate ? candidate.attractedByUserId : currentUserId) ?? ''}
+              aria-invalid={fieldError('attractedByUserId') ? true : undefined}
+            >
+              <option value="">{t('notChosen')}</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                </option>
+              ))}
+            </Select>,
+          )}
           <Field label={t('fields.desiredSalary')} htmlFor="candidate-desiredSalary" error={fieldError('desiredSalary')}>
             <MoneyInput
               id="candidate-desiredSalary"

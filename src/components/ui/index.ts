@@ -1,6 +1,7 @@
 export { Badge } from './Badge';
 export { Button, buttonClass } from './Button';
 export { Card } from './Card';
+export { CheckboxGroup } from './CheckboxGroup';
 export { ConfirmButton } from './ConfirmButton';
 export { Dialog } from './Dialog';
 export { EmptyState } from './EmptyState';

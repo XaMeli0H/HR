@@ -19,9 +19,9 @@
     "messenger": "Мессенджер",
     "passportNumber": "Номер паспорта",
     "passportExpiry": "Паспорт действует до",
-    "source": "Источник",
+    "source": "Источник кандидата",
     "profession": "Профессия",
-    "languages": "Языки",
+    "languages": "Языки (прежняя запись)",
     "notes": "Заметки",
     "responsibleUserId": "Ответственный рекрутер",
     "stage": "Этап",
@@ -35,7 +35,11 @@
     "photoFile": "Фото",
     "otherFiles": "Другие документы",
     "rejectionReason": "Причина отказа",
-    "rejectionComment": "Комментарий"
+    "rejectionComment": "Комментарий",
+    "languageCodes": "Языки",
+    "countryOther": "Название страны",
+    "sourceOther": "Название источника",
+    "attractedByUserId": "Кто привлёк кандидата"
   },
   "sections": {
     "personal": "Личные данные",
@@ -45,14 +49,11 @@
     "files": "Документы"
   },
   "placeholders": {
-    "messenger": "WhatsApp, Telegram, Viber…",
-    "source": "Партнёр, реклама, рекомендация…",
-    "languages": "английский, русский…"
+    "messenger": "WhatsApp, Telegram, Viber…"
   },
   "country": {
     "choose": "Выберите страну",
-    "frequent": "Частые",
-    "all": "Все страны"
+    "other": "Другая страна"
   },
   "notSet": "—",
   "nobody": "Не назначен",
@@ -90,7 +91,9 @@
     "pipelines": {
       "waiting": "Ждут ответа работодателя",
       "ready": "Готовы к трудоустройству"
-    }
+    },
+    "anyAttracted": "Все, кто привлёк",
+    "noAttracted": "Не указано, кто привлёк"
   },
   "tabs": {
     "overview": "Обзор",
@@ -139,7 +142,9 @@
     "hasWorkingPlacement": "Сотрудник по этому трудоустройству ещё работает: сначала завершите трудоустройство на вкладке «Работа»",
     "salaryInvalid": "Введите сумму, например 1500 или 1500,50",
     "rejectionReasonRequired": "Укажите причину отказа",
-    "vacancyNotActive": "Вакансия не активна"
+    "vacancyNotActive": "Вакансия не активна",
+    "countryOtherRequired": "Напишите название страны",
+    "sourceOtherRequired": "Напишите название источника"
   },
   "noVacancy": "Без вакансии",
   "uploadFailed": "Кандидат создан, но не все файлы удалось загрузить. Их можно добавить на вкладке документов.",
@@ -164,5 +169,17 @@
     "noMatches": "Ничего не нашлось",
     "hint": "Нет в списке? Наберите название страны или код",
     "clear": "Без кода страны"
+  },
+  "languages": {
+    "ru": "Русский",
+    "ro": "Румынский",
+    "en": "Английский"
+  },
+  "languagesBefore": "Раньше было записано: {text}",
+  "notChosen": "Не выбрано",
+  "sources": {
+    "choose": "Не указан",
+    "referral": "Рекомендация",
+    "other": "Другой источник"
   }
 }

@@ -29,7 +29,7 @@ export function VacancyTable({ vacancies, showEmployer = true }: { vacancies: Va
           <Th>{t('fields.salary')}</Th>
           <Th>{t('fields.commission')}</Th>
           <Th>{t('fields.acceptedByUserId')}</Th>
-          <Th>{t('fields.responsibleUserId')}</Th>
+          <Th>{t('fields.recruiterIds')}</Th>
           <Th>{t('fields.status')}</Th>
         </tr>
       </thead>
@@ -59,7 +59,7 @@ export function VacancyTable({ vacancies, showEmployer = true }: { vacancies: Va
             <Td label={t('fields.salary')}>{formatSalaryRange(v, locale, salaryLabels) ?? t('notSet')}</Td>
             <Td label={t('fields.commission')}>{v.defaultCommissionBps == null ? t('notSet') : `${bpsToPercentInput(v.defaultCommissionBps)} %`}</Td>
             <Td label={t('fields.acceptedByUserId')} className="text-muted">{v.acceptedByName ?? t('notSet')}</Td>
-            <Td label={t('fields.responsibleUserId')}>
+            <Td label={t('fields.recruiterIds')}>
               {v.responsibleName ??
                 (isVacancyActive(v.status) ? (
                   <span className="text-warning font-medium">{t('notHandedOver')}</span>

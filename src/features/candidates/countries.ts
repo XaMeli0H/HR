@@ -33,11 +33,26 @@ const ALL_CODES = (
 export type CountryOption = { code: string; name: string };
 
 export function countryName(code: string, locale: string): string {
+  // A typed name of a country without a code is stored as it is.
+  if (!/^[A-Z]{2}$/.test(code)) return code;
   try {
     return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
   } catch {
     return code;
   }
+}
+
+/** The ISO code of a country typed by name in Russian, Romanian or English; null when unknown. */
+export function countryCodeByName(name: string): string | null {
+  const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  const wanted = fold(name);
+  if (!wanted) return null;
+  for (const locale of ['ru', 'ro', 'en']) {
+    const names = new Intl.DisplayNames([locale], { type: 'region' });
+    const code = ALL_CODES.find((c) => fold(names.of(c) ?? '') === wanted);
+    if (code) return code;
+  }
+  return null;
 }
 
 /** Frequent source countries and the rest of the ISO list, each sorted by name. */

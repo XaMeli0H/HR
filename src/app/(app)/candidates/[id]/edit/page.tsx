@@ -17,7 +17,7 @@ export default async function EditCandidatePage({ params }: PageProps<'/candidat
   return (
     <>
       <h2 className="mb-4 text-lg font-semibold">{t('editTitle')}</h2>
-      <CandidateForm candidate={candidate} users={pickPeople(users, 'isRecruiter', [candidate.responsibleUserId])} />
+      <CandidateForm candidate={candidate} users={pickPeople(users, 'isRecruiter', [candidate.responsibleUserId, candidate.attractedByUserId])} />
     </>
   );
 }

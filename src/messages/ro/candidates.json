@@ -19,9 +19,9 @@
     "messenger": "Messenger",
     "passportNumber": "Numărul pașaportului",
     "passportExpiry": "Pașaport valabil până la",
-    "source": "Sursa",
+    "source": "Sursa candidatului",
     "profession": "Profesia",
-    "languages": "Limbi",
+    "languages": "Limbi (notă anterioară)",
     "notes": "Notițe",
     "responsibleUserId": "Recrutor responsabil",
     "stage": "Etapa",
@@ -35,7 +35,11 @@
     "photoFile": "Fotografie",
     "otherFiles": "Alte documente",
     "rejectionReason": "Motivul refuzului",
-    "rejectionComment": "Comentariu"
+    "rejectionComment": "Comentariu",
+    "languageCodes": "Limbi",
+    "countryOther": "Denumirea țării",
+    "sourceOther": "Denumirea sursei",
+    "attractedByUserId": "Cine a atras candidatul"
   },
   "sections": {
     "personal": "Date personale",
@@ -45,14 +49,11 @@
     "files": "Documente"
   },
   "placeholders": {
-    "messenger": "WhatsApp, Telegram, Viber…",
-    "source": "Partener, publicitate, recomandare…",
-    "languages": "engleză, rusă…"
+    "messenger": "WhatsApp, Telegram, Viber…"
   },
   "country": {
     "choose": "Alegeți țara",
-    "frequent": "Frecvente",
-    "all": "Toate țările"
+    "other": "Altă țară"
   },
   "notSet": "—",
   "nobody": "Neatribuit",
@@ -90,7 +91,9 @@
     "pipelines": {
       "waiting": "Așteaptă răspunsul angajatorului",
       "ready": "Gata de angajare"
-    }
+    },
+    "anyAttracted": "Oricine a atras",
+    "noAttracted": "Fără cine a atras"
   },
   "tabs": {
     "overview": "Prezentare",
@@ -139,7 +142,9 @@
     "hasWorkingPlacement": "Persoana încă lucrează la această angajare: încheiați mai întâi angajarea în fila „Lucru”",
     "salaryInvalid": "Introduceți o sumă, de ex. 1500 sau 1500,50",
     "rejectionReasonRequired": "Indicați motivul refuzului",
-    "vacancyNotActive": "Vacanța nu este activă"
+    "vacancyNotActive": "Vacanța nu este activă",
+    "countryOtherRequired": "Scrieți denumirea țării",
+    "sourceOtherRequired": "Scrieți denumirea sursei"
   },
   "noVacancy": "Fără vacanță",
   "uploadFailed": "Candidatul a fost creat, dar unele fișiere nu au putut fi încărcate. Le puteți adăuga în fila de documente.",
@@ -164,5 +169,17 @@
     "noMatches": "Nimic găsit",
     "hint": "Nu e în listă? Tastați numele țării sau prefixul",
     "clear": "Fără prefix"
+  },
+  "languages": {
+    "ru": "Rusă",
+    "ro": "Română",
+    "en": "Engleză"
+  },
+  "languagesBefore": "Notat anterior: {text}",
+  "notChosen": "Neales",
+  "sources": {
+    "choose": "Neindicată",
+    "referral": "Recomandare",
+    "other": "Altă sursă"
   }
 }

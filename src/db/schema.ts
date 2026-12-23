@@ -148,6 +148,7 @@ export const candidates = sqliteTable(
     roomId: roomId(),
     firstName: text('firstName').notNull(),
     lastName: text('lastName').notNull(),
+    /** ISO code, or the typed name of a country that has none */
     country: text('country').notNull(),
     birthDate: text('birthDate'),
     phone: text('phone'),
@@ -157,7 +158,10 @@ export const candidates = sqliteTable(
     passportExpiry: text('passportExpiry'),
     source: text('source'),
     profession: text('profession'),
+    /** free text written before the choice of languages; kept as it was */
     languages: text('languages'),
+    /** chosen languages as `ru,ro,en` (see `parseLanguages`) */
+    languageCodes: text('languageCodes'),
     /** optional; used only to warn when a room's kind does not fit */
     gender: text('gender', { enum: GENDERS }),
     notes: text('notes'),
@@ -173,6 +177,8 @@ export const candidates = sqliteTable(
     responsibleUserId: integer('responsibleUserId').references(() => users.id, {
       onDelete: 'set null',
     }),
+    /** the recruiter who found the candidate */
+    attractedByUserId: integer('attractedByUserId').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: integer('updatedAt')
       .notNull()
@@ -338,6 +344,25 @@ export const vacancies = sqliteTable(
     urgent: integer('urgent', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [index('vacancies_room').on(t.roomId)],
+);
+
+/** Recruiters of a vacancy besides the first one (`vacancies.responsibleUserId`). */
+export const vacancyRecruiters = sqliteTable(
+  'vacancyRecruiters',
+  {
+    id: id(),
+    roomId: roomId(),
+    vacancyId: integer('vacancyId')
+      .notNull()
+      .references(() => vacancies.id),
+    userId: integer('userId')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    index('vacancyRecruiters_room').on(t.roomId),
+    uniqueIndex('vacancyRecruiters_pair').on(t.vacancyId, t.userId),
+  ],
 );
 
 /** Candidates considered for a vacancy: one row per pair, with the client's feedback. */

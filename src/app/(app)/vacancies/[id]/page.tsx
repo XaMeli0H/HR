@@ -67,11 +67,11 @@ export default async function VacancyPage({ params }: PageProps<'/vacancies/[id]
     ['headcount', vacancy.headcount],
     ['acceptedByUserId', vacancy.acceptedByUserId == null ? null : (userNames.get(vacancy.acceptedByUserId) ?? null)],
     [
-      'responsibleUserId',
-      vacancy.responsibleUserId == null ? (
+      'recruiterIds',
+      vacancy.recruiterIds.length === 0 ? (
         <span className="text-warning font-medium">{t('notHandedOver')}</span>
       ) : (
-        (userNames.get(vacancy.responsibleUserId) ?? null)
+        vacancy.recruiterIds.map((id) => userNames.get(id) ?? `#${id}`).join(', ')
       ),
     ],
     ['salary', salary],

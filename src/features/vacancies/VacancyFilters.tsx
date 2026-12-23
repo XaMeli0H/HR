@@ -59,7 +59,7 @@ export function VacancyFilters({ filter, employers, salesPeople, recruiters, hid
             </option>
           ))}
         </Select>
-        <Select name="userId" defaultValue={filter.userId ?? ''} aria-label={t('fields.responsibleUserId')} className="sm:w-48">
+        <Select name="userId" defaultValue={filter.userId ?? ''} aria-label={t('fields.recruiterIds')} className="sm:w-48">
           <option value="">{t('filters.anyResponsible')}</option>
           {recruiters.map((u) => (
             <option key={u.id} value={u.id}>

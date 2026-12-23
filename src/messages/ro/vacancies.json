@@ -36,7 +36,8 @@
     "result": "Rezultatul final",
     "direction": "Direcție",
     "acceptedByUserId": "Cine a preluat postul",
-    "urgent": "Urgentă"
+    "urgent": "Urgentă",
+    "recruiterIds": "Recrutori responsabili"
   },
   "statuses": {
     "closed": "Închisă",
@@ -57,7 +58,8 @@
   "hints": {
     "commission": "Opțional. Cel mult două zecimale, maximum 100.",
     "openedAt": "Gol — data de azi.",
-    "sameCurrency": "În aceeași valută ca „salariu de la”."
+    "sameCurrency": "În aceeași valută ca „salariu de la”.",
+    "recruiterIds": "Puteți bifa mai mulți deodată."
   },
   "chooseEmployer": "Alegeți angajatorul",
   "filters": {
