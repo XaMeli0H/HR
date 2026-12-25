@@ -55,7 +55,7 @@ export function MobileNav({ appName, roomName, overdueCount, children }: MobileN
           aria-label={t('openMenu')}
           aria-expanded={open}
           aria-haspopup="dialog"
-          className="hover:bg-surface-hover rounded-md p-2"
+          className="hover:bg-surface-hover rounded-md p-2 transition-[background-color,scale] duration-150 active:scale-95"
         >
           <Menu className="size-5" aria-hidden />
         </button>
@@ -79,7 +79,7 @@ export function MobileNav({ appName, roomName, overdueCount, children }: MobileN
         onClose={() => setOpen(false)}
         onClick={closeOnLinkOrShade}
         aria-label={t('menu')}
-        className="bg-surface text-fg m-0 h-dvh max-h-none w-[min(18rem,85vw)] max-w-none border-r p-0 backdrop:bg-black/40"
+        className="drawer bg-surface text-fg m-0 h-dvh max-h-none w-[min(18rem,85vw)] max-w-none border-r p-0 backdrop:bg-black/40"
       >
         <div className="flex h-full flex-col gap-3 overflow-y-auto overscroll-contain p-3">
           <div className="flex items-start gap-2">

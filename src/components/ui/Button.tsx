@@ -18,7 +18,9 @@ export type ButtonVariant = keyof typeof VARIANTS;
 
 export function buttonClass(variant: ButtonVariant = 'primary', size: keyof typeof SIZES = 'md') {
   return cn(
-    'inline-flex items-center justify-center rounded-md font-medium whitespace-nowrap transition-colors',
+    'inline-flex items-center justify-center rounded-md font-medium whitespace-nowrap',
+    // A press is felt: the button gives a little under the finger.
+    'transition-[color,background-color,border-color,opacity,scale] duration-150 ease-out active:scale-[0.97]',
     'disabled:pointer-events-none disabled:opacity-50',
     VARIANTS[variant],
     SIZES[size],

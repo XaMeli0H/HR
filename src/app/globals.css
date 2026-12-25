@@ -215,3 +215,178 @@
     scroll-padding-top: 4rem;
   }
 }
+
+/*
+ * Motion. One easing and short durations everywhere, so the interface feels of a piece:
+ * things ease out into place and never bounce. Everything here is decoration: with
+ * "reduce motion" switched on in the system it is all turned off at the end of this file.
+ */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+/* A message or a block that appears in place (form error, empty list). */
+@utility fade-in {
+  animation: fade-in 0.2s var(--ease-out) backwards;
+}
+
+/*
+ * Modal window (<Dialog>): eases in from slightly below; on a phone, where it is a sheet
+ * along the bottom edge, from further down. Closing is instant on purpose: its content
+ * is removed at once, and an empty frame fading away looks worse than no fade.
+ */
+.modal {
+  transition:
+    opacity 0.18s var(--ease-out),
+    transform 0.22s var(--ease-out);
+}
+
+.modal::backdrop {
+  transition: background-color 0.2s ease-out;
+}
+
+@starting-style {
+  .modal[open] {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
+
+  .modal[open]::backdrop {
+    background-color: transparent;
+  }
+
+  @media (width < 40rem) {
+    .modal[open] {
+      transform: translateY(2rem);
+    }
+  }
+}
+
+/*
+ * The phone menu: slides in from the left edge and back out. `allow-discrete` keeps the
+ * dialog displayed (and in the top layer) until the slide out has finished.
+ */
+.drawer {
+  /* Fixed by itself, not only while modal: it must stay in place while it slides out after close(). */
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  transform: translateX(-100%);
+  transition:
+    transform 0.24s var(--ease-out),
+    overlay 0.24s allow-discrete,
+    display 0.24s allow-discrete;
+}
+
+.drawer[open] {
+  transform: none;
+}
+
+.drawer::backdrop {
+  background-color: transparent;
+  transition:
+    background-color 0.24s ease-out,
+    overlay 0.24s allow-discrete,
+    display 0.24s allow-discrete;
+}
+
+.drawer[open]::backdrop {
+  background-color: rgb(0 0 0 / 0.4);
+}
+
+@starting-style {
+  .drawer[open] {
+    transform: translateX(-100%);
+  }
+
+  .drawer[open]::backdrop {
+    background-color: transparent;
+  }
+}
+
+/*
+ * The thin bar along the top edge while the next page is being fetched (<NavProgress>).
+ * It waits a moment before showing, so a page that opens at once shows no bar at all,
+ * then creeps towards the right edge without ever reaching it; "done" fills and fades.
+ */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nav-progress[data-state='loading'] {
+  animation: nav-progress 10s cubic-bezier(0.05, 0.8, 0.1, 1) 0.15s forwards;
+}
+
+.nav-progress[data-state='done'] {
+  animation: nav-progress-done 0.3s ease-out forwards;
+}
+
+@keyframes nav-progress {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleX(0.92);
+  }
+}
+
+@keyframes nav-progress-done {
+  from {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+/* Wide tables: the row under the pointer is tinted, unless it has a colour of its own. */
+@media (hover: hover) and (width >= 40rem) {
+  .table-scroll tbody tr {
+    transition: background-color 0.12s ease-out;
+  }
+
+  /* `hover:bg-…` is caught by the second pattern too: a row with its own hover keeps it. */
+  .table-scroll tbody tr:not([class^='bg-'], [class*=' bg-'], [class*='hover:bg-']):hover {
+    background-color: color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+
+  /* A bar that fills in an instant is only a flash. */
+  .nav-progress {
+    display: none;
+  }
+}

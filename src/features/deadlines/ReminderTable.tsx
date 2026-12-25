@@ -11,7 +11,7 @@ import type { Reminder } from './reminders';
 export const SOON_DAYS = 7;
 
 type Props = {
-  reminders: Reminder[];
+  reminders: readonly Reminder[];
   /** Column with the candidate's name (hidden on the card tab). */
   showCandidate?: boolean;
   /** Done / delete buttons for manual rows. */

@@ -2,6 +2,8 @@ import { Suspense, type ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { SpeedReporter } from '@/components/shell/SpeedReporter';
 import { countOverdue } from '@/features/deadlines/reminders';
+import { NavProgress } from '@/components/shell/NavProgress';
+import { PageTransition } from '@/components/shell/PageTransition';
 import { MobileNav } from '@/components/shell/MobileNav';
 import { RoomProvider } from '@/components/shell/RoomContext';
 import { Sidebar } from '@/components/shell/Sidebar';
@@ -28,11 +30,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </aside>
       <Suspense fallback={null}>
         <SpeedReporter />
+        <NavProgress />
       </Suspense>
       <div className="flex w-full max-w-full min-w-0 flex-1 flex-col">
         <Topbar user={user} />
         <main className="mx-auto w-full max-w-6xl flex-1 p-3 sm:p-4 md:p-6">
-          <RoomProvider roomId={room.id}>{children}</RoomProvider>
+          <RoomProvider roomId={room.id}>
+            <PageTransition>{children}</PageTransition>
+          </RoomProvider>
         </main>
       </div>
     </div>

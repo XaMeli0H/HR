@@ -286,27 +286,26 @@ export async function listVacancies(db: Db, filter: VacancyFilter = {}): Promise
   if (filter.to) conditions.push(lte(vacancies.openedAt, filter.to));
   const acceptedBy = alias(users, 'acceptedBy');
 
-  const [extra, people] = await Promise.all([
+  const [extra, people, rows] = await Promise.all([
     extraRecruiters(db),
     db
       .select({ id: users.id, name: users.name })
       .from(users)
       .where(or(eq(users.roomId, db.roomId), isNull(users.roomId))),
+    db
+      .select({
+        vacancy: vacancies,
+        employerName: employers.name,
+        employerArchivedAt: employers.archivedAt,
+        acceptedByName: acceptedBy.name,
+      })
+      .from(vacancies)
+      .innerJoin(employers, and(eq(employers.id, vacancies.employerId), eq(employers.roomId, db.roomId)))
+      .leftJoin(acceptedBy, eq(acceptedBy.id, vacancies.acceptedByUserId))
+      .where(and(...conditions))
+      .orderBy(desc(vacancies.id)),
   ]);
   const nameOf = new Map(people.map((u) => [u.id, u.name]));
-
-  const rows = await db
-    .select({
-      vacancy: vacancies,
-      employerName: employers.name,
-      employerArchivedAt: employers.archivedAt,
-      acceptedByName: acceptedBy.name,
-    })
-    .from(vacancies)
-    .innerJoin(employers, and(eq(employers.id, vacancies.employerId), eq(employers.roomId, db.roomId)))
-    .leftJoin(acceptedBy, eq(acceptedBy.id, vacancies.acceptedByUserId))
-    .where(and(...conditions))
-    .orderBy(desc(vacancies.id));
 
   const q = filter.q?.trim().toLocaleLowerCase();
   return rows

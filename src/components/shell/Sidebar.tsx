@@ -31,7 +31,7 @@ export function Sidebar({ overdueCount = 0, vertical = false }: { overdueCount?:
             href={href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap',
+              'flex shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap transition-colors duration-150',
               vertical ? 'py-2.5' : 'py-1.5',
               active ? 'bg-accent-soft text-accent font-medium' : 'text-fg hover:bg-surface-hover',
             )}

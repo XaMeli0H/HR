@@ -8,7 +8,7 @@ import { DeadlineFilters } from '@/features/deadlines/DeadlineFilters';
 import { DeadlineFormButton } from '@/features/deadlines/DeadlineFormButton';
 import { DeadlineRowActions } from '@/features/deadlines/DeadlineRowActions';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
-import { listReminders } from '@/features/deadlines/reminders';
+import { listAllReminders } from '@/features/deadlines/reminders';
 import { ALL_HORIZON, deadlineFilterSchema } from '@/features/deadlines/schema';
 import { listDoneDeadlines } from '@/features/deadlines/service';
 import { listActiveUsers } from '@/features/settings/service';
@@ -27,12 +27,14 @@ export default async function DeadlinesPage({ searchParams }: PageProps<'/deadli
   const todayDate = today();
   const [t, all, candidates, users, done] = await Promise.all([
     getTranslations('deadlines'),
-    listReminders(db, { today: todayDate, horizonDays: horizon === ALL_HORIZON ? null : horizon }),
+    listAllReminders(db, todayDate),
     listCandidateOptions(db),
     listActiveUsers(db),
     listDoneDeadlines(db),
   ]);
-  const reminders = source ? all.filter((r) => r.source === source) : all;
+  // Overdue items are shown whatever the horizon.
+  const within = horizon === ALL_HORIZON ? all : all.filter((r) => r.daysLeft <= horizon);
+  const reminders = source ? within.filter((r) => r.source === source) : within;
 
   return (
     <>

@@ -164,19 +164,21 @@ export type ExpenseTotals = {
 
 /** Separate grouped queries: no correlated subqueries, so candidates cannot be mixed. */
 export async function expenseTotals(db: Db, candidateId: number): Promise<ExpenseTotals> {
-  const perCategory = await db
-    .select({ category: expenses.category, total: sum(expenses.baseAmountMinor) })
-    .from(expenses)
-    .where(and(eq(expenses.candidateId, candidateId), eq(expenses.roomId, db.roomId)))
-    .groupBy(expenses.category);
-  const [reimbursable] = await db
-    .select({ total: sum(expenses.baseAmountMinor) })
-    .from(expenses)
-    .where(and(eq(expenses.candidateId, candidateId), eq(expenses.roomId, db.roomId), ne(expenses.reimbursableBy, 'none')));
-  const [reimbursed] = await db
-    .select({ total: sum(reimbursements.baseAmountMinor) })
-    .from(reimbursements)
-    .where(and(eq(reimbursements.candidateId, candidateId), eq(reimbursements.roomId, db.roomId)));
+  const [perCategory, [reimbursable], [reimbursed]] = await Promise.all([
+    db
+      .select({ category: expenses.category, total: sum(expenses.baseAmountMinor) })
+      .from(expenses)
+      .where(and(eq(expenses.candidateId, candidateId), eq(expenses.roomId, db.roomId)))
+      .groupBy(expenses.category),
+    db
+      .select({ total: sum(expenses.baseAmountMinor) })
+      .from(expenses)
+      .where(and(eq(expenses.candidateId, candidateId), eq(expenses.roomId, db.roomId), ne(expenses.reimbursableBy, 'none'))),
+    db
+      .select({ total: sum(reimbursements.baseAmountMinor) })
+      .from(reimbursements)
+      .where(and(eq(reimbursements.candidateId, candidateId), eq(reimbursements.roomId, db.roomId))),
+  ]);
 
   const byCategory: Record<string, number> = {};
   for (const row of perCategory) byCategory[row.category] = Number(row.total ?? 0);

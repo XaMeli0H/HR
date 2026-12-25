@@ -10,7 +10,7 @@ import { ScaleSwitcher } from './ScaleSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
 const linkButton =
-  'text-muted hover:text-fg hover:bg-surface-hover flex items-center gap-1.5 rounded-md px-2 py-1 text-sm';
+  'text-muted hover:text-fg hover:bg-surface-hover flex items-center gap-1.5 rounded-md px-2 py-1 text-sm transition-colors';
 
 /**
  * Theme, scale, language, the host's way back to the rooms, the user and sign out.

@@ -34,12 +34,16 @@ export async function generateMetadata({ params }: LayoutProps<'/candidates/[id]
 export default async function CandidateLayout({ params, children }: LayoutProps<'/candidates/[id]'>) {
   const db = await roomDb();
   await requireUser();
-  const [candidate, t, locale] = await Promise.all([
-    loadCandidate((await params).id),
+  const { id } = await params;
+  const candidateId = Number(id);
+  // History is asked for together with the candidate: the read is bound to this room, and
+  // an address that names no candidate ends in "not found" from loadCandidate anyway.
+  const [candidate, history, t, locale] = await Promise.all([
+    loadCandidate(id),
+    Number.isSafeInteger(candidateId) && candidateId > 0 ? listStageHistory(db, candidateId) : [],
     getTranslations(),
     getLocale(),
   ]);
-  const history = await listStageHistory(db, candidate.id);
   const tracker = buildTracker(candidate.stage, history.map((h) => ({ toStage: h.toStage, at: h.at })), (await getNow()).getTime());
   const steps = tracker.steps.map((s) => ({
     stage: s.stage,

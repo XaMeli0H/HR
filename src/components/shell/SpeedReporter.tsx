@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import type { PageTimingKind } from '@/db/enums';
+import { isAppNavigationClick } from '@/lib/nav-click';
 
 function send(kind: PageTimingKind, ms: number) {
   const body = JSON.stringify({ address: location.pathname + location.search, kind, ms: Math.round(ms) });
@@ -24,14 +25,7 @@ export function SpeedReporter() {
 
   useEffect(() => {
     function onClick(event: MouseEvent) {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-        return;
-      }
-      const link = (event.target as Element | null)?.closest?.('a');
-      if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
-      const url = new URL(link.href, location.href);
-      if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
-      if (url.pathname === location.pathname && url.search === location.search) return;
+      if (!isAppNavigationClick(event)) return;
       clickedAt.current = performance.now();
     }
     document.addEventListener('click', onClick, true);

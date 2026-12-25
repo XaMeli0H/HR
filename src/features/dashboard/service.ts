@@ -76,7 +76,7 @@ export type AttentionRow = {
  */
 export async function attentionList(
   db: Db,
-  opts: { now: number; today: string; limit: number; reminders?: Reminder[] },
+  opts: { now: number; today: string; limit: number; reminders?: readonly Reminder[] },
 ): Promise<AttentionRow[]> {
   const lastChange = lastStageChange(db);
   const [rows, reminders] = await Promise.all([

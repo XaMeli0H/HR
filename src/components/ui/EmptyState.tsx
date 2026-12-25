@@ -4,7 +4,7 @@ type EmptyStateProps = { icon?: ReactNode; title: ReactNode; description?: React
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+    <div className="fade-in flex flex-col items-center gap-2 px-4 py-10 text-center">
       {icon && <div className="text-muted">{icon}</div>}
       <p className="font-medium">{title}</p>
       {description && <p className="text-muted max-w-md text-sm">{description}</p>}

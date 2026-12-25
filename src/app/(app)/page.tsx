@@ -16,7 +16,7 @@ import {
 import { PANEL_PERIODS, type PanelPeriod } from '@/features/dashboard/rules';
 import { attentionList, commissionForPeriod, expensesForMonth, stageCounts } from '@/features/dashboard/service';
 import { ReminderTable } from '@/features/deadlines/ReminderTable';
-import { listReminders } from '@/features/deadlines/reminders';
+import { listAllReminders } from '@/features/deadlines/reminders';
 import { getBaseCurrency, getStaleDays } from '@/features/settings/service';
 import { listStaleVacancies, STALE_VACANCY_DAYS } from '@/features/vacancies/pipeline';
 import { StaleVacancies } from '@/features/vacancies/StaleVacancies';
@@ -50,27 +50,29 @@ export default async function DashboardPage({ searchParams }: PageProps<'/'>) {
   const now = (await getNow()).getTime();
   // Open reminders are read once (no horizon): the "who waits longest" table needs overdue ones from long ago,
   // the nearest-deadlines block takes the 30-day window from the same list.
-  const [t, locale, baseCurrency, counts, allReminders, expenses, commission, staleVacancies] = await Promise.all([
+  const [t, locale, baseCurrency, counts, allReminders, expenses, commission, staleVacancies, staleDays] = await Promise.all([
     getTranslations('dashboard'),
     getLocale(),
     getBaseCurrency(db),
     stageCounts(db),
-    listReminders(db, { today: todayDate, horizonDays: null }),
+    listAllReminders(db, todayDate),
     expensesForMonth(db, month),
     commissionForPeriod(db, month),
     listStaleVacancies(db, todayDate),
+    getStaleDays(db),
   ]);
-  const staleDays = await getStaleDays(db);
-  const panel = await loadPanel(db, {
+  const [panel, attention] = await Promise.all([
+    loadPanel(db, {
     today: todayDate,
     now,
     period,
     direction,
     staleDays,
-    userId: scope === 'mine' ? user.id : undefined,
-  });
+      userId: scope === 'mine' ? user.id : undefined,
+    }),
+    attentionList(db, { now, today: todayDate, limit: ATTENTION_LIMIT, reminders: allReminders }),
+  ]);
   const links = { direction, ...panel.range };
-  const attention = await attentionList(db, { now, today: todayDate, limit: ATTENTION_LIMIT, reminders: allReminders });
   const reminders = allReminders.filter((r) => r.daysLeft <= HORIZON_DAYS);
   const [y, m] = month.split('-').map(Number);
   const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(

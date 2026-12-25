@@ -1,4 +1,5 @@
 import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { cache } from 'react';
 import type { Db } from '@/db';
 import type { DocumentType } from '@/db/enums';
 import { candidates, deadlines, documents, users } from '@/db/schema';
@@ -59,25 +60,49 @@ const SOURCE_ORDER: Record<ReminderSource, number> = { manual: 0, document: 1, p
  */
 export async function listReminders(db: Db, filter: ReminderFilter): Promise<Reminder[]> {
   const { today, horizonDays, candidateId } = filter;
-  const active = new Map(
-    (
-      await db
-        .select({
-          id: candidates.id,
-          firstName: candidates.firstName,
-          lastName: candidates.lastName,
-          passportExpiry: candidates.passportExpiry,
-        })
-        .from(candidates)
-        .where(
-          and(
-            eq(candidates.roomId, db.roomId),
-            eq(candidates.status, 'active'),
-            candidateId ? eq(candidates.id, candidateId) : undefined,
-          ),
-        )
-    ).map((c) => [c.id, c]),
-  );
+  // The reads do not depend on each other: asked together, they cost one wait instead of five.
+  const [activeRows, userRows, manual, docs, housing] = await Promise.all([
+    db
+      .select({
+        id: candidates.id,
+        firstName: candidates.firstName,
+        lastName: candidates.lastName,
+        passportExpiry: candidates.passportExpiry,
+      })
+      .from(candidates)
+      .where(
+        and(
+          eq(candidates.roomId, db.roomId),
+          eq(candidates.status, 'active'),
+          candidateId ? eq(candidates.id, candidateId) : undefined,
+        ),
+      ),
+    db.select({ id: users.id, name: users.name }).from(users),
+    db
+      .select()
+      .from(deadlines)
+      .where(
+        and(
+          eq(deadlines.roomId, db.roomId),
+          isNull(deadlines.doneAt),
+          candidateId ? eq(deadlines.candidateId, candidateId) : undefined,
+        ),
+      )
+      .orderBy(asc(deadlines.id)),
+    db
+      .select()
+      .from(documents)
+      .where(
+        and(
+          eq(documents.roomId, db.roomId),
+          isNotNull(documents.expiresAt),
+          candidateId ? eq(documents.candidateId, candidateId) : undefined,
+        ),
+      )
+      .orderBy(asc(documents.id)),
+    housingReminders(db, today, candidateId),
+  ]);
+  const active = new Map(activeRows.map((c) => [c.id, c]));
   const nameOf = (id: number | null) => {
     const c = id === null ? undefined : active.get(id);
     return c ? `${c.firstName} ${c.lastName}` : null;
@@ -89,18 +114,7 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
     if (horizonDays === null || daysLeft <= horizonDays) all.push({ ...r, daysLeft, overdue: daysLeft < 0 });
   };
 
-  const userNames = new Map((await db.select({ id: users.id, name: users.name }).from(users)).map((u) => [u.id, u.name]));
-  const manual = await db
-    .select()
-    .from(deadlines)
-    .where(
-      and(
-        eq(deadlines.roomId, db.roomId),
-        isNull(deadlines.doneAt),
-        candidateId ? eq(deadlines.candidateId, candidateId) : undefined,
-      ),
-    )
-    .orderBy(asc(deadlines.id));
+  const userNames = new Map(userRows.map((u) => [u.id, u.name]));
   for (const d of manual) {
     if (d.candidateId !== null && !active.has(d.candidateId)) continue;
     add({
@@ -116,17 +130,6 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
     });
   }
 
-  const docs = await db
-    .select()
-    .from(documents)
-    .where(
-      and(
-        eq(documents.roomId, db.roomId),
-        isNotNull(documents.expiresAt),
-        candidateId ? eq(documents.candidateId, candidateId) : undefined,
-      ),
-    )
-    .orderBy(asc(documents.id));
   const kept: (typeof docs)[number][] = [];
   const latest = new Map<string, (typeof docs)[number]>();
   const passportWithExpiry = new Set<number>();
@@ -166,7 +169,7 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
     });
   }
 
-  for (const h of await housingReminders(db, today, candidateId)) add({ ...h, title: '' });
+  for (const h of housing) add({ ...h, title: '' });
 
   return all.sort(
     (a, b) =>
@@ -174,9 +177,18 @@ export async function listReminders(db: Db, filter: ReminderFilter): Promise<Rem
   );
 }
 
+/**
+ * Every open reminder of the room, read once per request: the menu badge, the dashboard
+ * and the deadlines page all ask for it while one page is being built. Callers must not
+ * change the list (filter and sort copies of it).
+ */
+export const listAllReminders = cache(
+  (db: Db, today: string): Promise<readonly Reminder[]> => listReminders(db, { today, horizonDays: null }),
+);
+
 /** How many reminders are overdue on `today`. */
 export async function countOverdue(db: Db, today: string): Promise<number> {
-  return (await listReminders(db, { today, horizonDays: -1 })).length;
+  return (await listAllReminders(db, today)).filter((r) => r.overdue).length;
 }
 
 /**
