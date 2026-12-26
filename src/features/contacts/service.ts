@@ -1,4 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
+import { cache } from 'react';
 import type { Db } from '@/db';
 import type { ContactChannel } from '@/db/enums';
 import { candidateContacts, candidates, users } from '@/db/schema';
@@ -60,7 +61,10 @@ export async function listContacts(db: Db, candidateId: number): Promise<Contact
 }
 
 /** The latest contact of every candidate of the room that has one, in one query. */
-export async function lastContacts(db: Db): Promise<Map<number, LastContact>> {
+export const lastContacts = cache(readLastContacts);
+
+/** Read once per page: lists and follow-ups share the result. */
+async function readLastContacts(db: Db): Promise<Map<number, LastContact>> {
   const rows = await db
     .select({
       candidateId: candidateContacts.candidateId,

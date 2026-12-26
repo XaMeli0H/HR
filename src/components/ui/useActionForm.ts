@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { unstable_rethrow } from 'next/navigation';
+import { unstable_isUnrecognizedActionError, unstable_rethrow } from 'next/navigation';
 import { useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRoomId } from '@/components/shell/RoomContext';
 import type { ActionResult } from '@/lib/action';
@@ -40,7 +40,8 @@ export function useActionForm<T>(
         // The request itself failed (no connection, the server restarted): say so in the
         // form and keep what was typed, instead of replacing the page with the error screen.
         console.error(error);
-        next = { ok: false, error: 'common.errors.unknown' };
+        // A new version was released while this page stayed open: its forms are gone on the server.
+        next = { ok: false, error: unstable_isUnrecognizedActionError(error) ? 'common.errors.outdated' : 'common.errors.unknown' };
       } finally {
         sending.current = false;
       }

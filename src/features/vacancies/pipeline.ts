@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { cache } from 'react';
 import type { Db } from '@/db';
 import {
   ACTIVE_VACANCY_STATUSES,
@@ -275,7 +276,10 @@ export type StaleVacancy = {
  * Active vacancies of non-archived employers that are open longer than `days`, or whose
  * search period has ended; the longest open first.
  */
-export async function listStaleVacancies(db: Db, today: string, days = STALE_VACANCY_DAYS): Promise<StaleVacancy[]> {
+export const listStaleVacancies = cache(findStaleVacancies);
+
+/** Read once per page: the dashboard asks for it twice. */
+async function findStaleVacancies(db: Db, today: string, days = STALE_VACANCY_DAYS): Promise<StaleVacancy[]> {
   const rows = await db
     .select({
       id: vacancies.id,

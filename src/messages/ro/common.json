@@ -12,6 +12,7 @@
     "invalid": "Verificați datele introduse",
     "required": "Câmp obligatoriu",
     "unknown": "Ceva nu a mers bine. Încercați din nou",
+    "outdated": "A apărut o versiune nouă a programului. Reîncărcați pagina și încercați din nou",
     "amountTooLarge": "Suma este prea mare: cel mult 10 000 000,00"
   },
   "saved": "Salvat",

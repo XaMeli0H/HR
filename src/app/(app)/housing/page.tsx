@@ -39,8 +39,7 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
   const tab: HousingTab = params.tab ?? 'overview';
   const todayDate = today();
   const date = params.date ?? todayDate;
-  const defaultDays = await getSoonDays(db);
-  const days = params.days ?? defaultDays;
+  const soonDays = getSoonDays(db);
   const filter: OverviewFilter = {
     locationId: params.inLocation,
     propertyId: params.property,
@@ -49,13 +48,15 @@ export default async function HousingPage({ searchParams }: PageProps<'/housing'
     status: params.status,
     employerId: params.employer,
   };
-  const t = await getTranslations('housing');
-  const [locations, properties, unread, users] = await Promise.all([
+  const [t, defaultDays, locations, properties, unread, users] = await Promise.all([
+    getTranslations('housing'),
+    soonDays,
     listLocations(db),
     listPropertyOptions(db),
     countUnreadHousingEvents(db, user.id),
     listUsers(db),
   ]);
+  const days = params.days ?? defaultDays;
   const activeUsers = users.filter((u) => u.disabledAt === null).map((u) => ({ id: u.id, name: u.name }));
 
   // The date and filters travel between the overview and the money tab; the search has its own.

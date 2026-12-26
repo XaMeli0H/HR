@@ -203,7 +203,7 @@ export const stageHistory = sqliteTable(
       .references(() => users.id),
     comment: text('comment'),
   },
-  (t) => [index('stageHistory_room').on(t.roomId)],
+  (t) => [index('stageHistory_room').on(t.roomId), index('stageHistory_candidate').on(t.candidateId)],
 );
 
 export const employers = sqliteTable(
@@ -343,7 +343,7 @@ export const vacancies = sqliteTable(
     /** marked urgent by the team; shown first and counted on the dashboard */
     urgent: integer('urgent', { mode: 'boolean' }).notNull().default(false),
   },
-  (t) => [index('vacancies_room').on(t.roomId)],
+  (t) => [index('vacancies_room').on(t.roomId), index('vacancies_employer').on(t.employerId)],
 );
 
 /** Recruiters of a vacancy besides the first one (`vacancies.responsibleUserId`). */
@@ -388,6 +388,7 @@ export const vacancyCandidates = sqliteTable(
   (t) => [
     index('vacancyCandidates_room').on(t.roomId),
     uniqueIndex('vacancyCandidates_pair').on(t.vacancyId, t.candidateId),
+    index('vacancyCandidates_candidate').on(t.candidateId),
   ],
 );
 
@@ -432,7 +433,7 @@ export const placements = sqliteTable(
     status: text('status', { enum: PLACEMENT_STATUSES }).notNull().default('agreed'),
     notes: text('notes'),
   },
-  (t) => [index('placements_room').on(t.roomId)],
+  (t) => [index('placements_room').on(t.roomId), index('placements_candidate').on(t.candidateId)],
 );
 
 export const commissionAccruals = sqliteTable(
@@ -477,7 +478,7 @@ export const expenses = sqliteTable(
       .references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index('expenses_room').on(t.roomId)],
+  (t) => [index('expenses_room').on(t.roomId), index('expenses_candidate').on(t.candidateId)],
 );
 
 export const reimbursements = sqliteTable(
@@ -500,7 +501,7 @@ export const reimbursements = sqliteTable(
       .references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index('reimbursements_room').on(t.roomId)],
+  (t) => [index('reimbursements_room').on(t.roomId), index('reimbursements_candidate').on(t.candidateId)],
 );
 
 export const documents = sqliteTable(
@@ -525,7 +526,7 @@ export const documents = sqliteTable(
       .references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index('documents_room').on(t.roomId)],
+  (t) => [index('documents_room').on(t.roomId), index('documents_candidate').on(t.candidateId)],
 );
 
 /** Contact log: every conversation with a candidate and what came of it. */
@@ -562,7 +563,7 @@ export const deadlines = sqliteTable(
     notes: text('notes'),
     createdAt: createdAt(),
   },
-  (t) => [index('deadlines_room').on(t.roomId)],
+  (t) => [index('deadlines_room').on(t.roomId), index('deadlines_candidate').on(t.candidateId)],
 );
 
 

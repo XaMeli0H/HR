@@ -21,18 +21,17 @@ export default async function CandidateWorkPage({ params }: PageProps<'/candidat
   const db = await roomDb();
   await requireUser();
   const candidate = await loadCandidate((await params).id);
-  const [t, baseCurrency, placements, totals] = await Promise.all([
+  const [t, baseCurrency, placements, totals, accruals] = await Promise.all([
     getTranslations(),
     getBaseCurrency(db),
     listPlacements(db, { candidateId: candidate.id }),
     commissionTotals(db, candidate.id),
+    listAccruals(db, { candidateId: candidate.id }),
   ]);
   const todayDate = today();
   const active = placements.find((p) => p.status === 'agreed' || p.status === 'working');
   const past = placements.filter((p) => p !== active);
-  const rowsByPlacement = new Map(
-    await Promise.all(placements.map(async (p) => [p.id, await listAccruals(db, { placementId: p.id })] as const)),
-  );
+  const rowsByPlacement = new Map(placements.map((p) => [p.id, accruals.filter((a) => a.placementId === p.id)] as const));
   const activeRows = (active && rowsByPlacement.get(active.id)) || [];
 
   let linkForm = null;

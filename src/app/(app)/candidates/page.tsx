@@ -31,15 +31,18 @@ export default async function CandidatesPage({ searchParams }: PageProps<'/candi
   await requireUser();
   const { page, ...filter } = candidateFilterSchema.parse(await searchParams);
   const { stuck, followup, ...serviceFilter } = filter;
-  const staleDays = await getStaleDays(db);
   const now = (await getNow()).getTime();
-  const followUpIds = followup
-    ? (await followUpList(db, { now, today: today(), staleDays })).map((r) => r.candidateId)
-    : undefined;
-  const [t, locale, list, contacts, people, vacancyList, employerList, assigned] = await Promise.all([
+  // The list waits for the setting (and the follow-up ids); everything else is read meanwhile.
+  const staleSetting = getStaleDays(db);
+  const listing = staleSetting.then(async (days) => {
+    const ids = followup ? (await followUpList(db, { now, today: today(), staleDays: days })).map((r) => r.candidateId) : undefined;
+    return listCandidatesPage(db, { ...serviceFilter, stuckDays: stuck ? days : undefined, ids, now, page });
+  });
+  const [t, locale, staleDays, list, contacts, people, vacancyList, employerList, assigned] = await Promise.all([
     getTranslations(),
     getLocale(),
-    listCandidatesPage(db, { ...serviceFilter, stuckDays: stuck ? staleDays : undefined, ids: followUpIds, now, page }),
+    staleSetting,
+    listing,
     lastContacts(db),
     listRoomPeople(db),
     listVacancies(db),

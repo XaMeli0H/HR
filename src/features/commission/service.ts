@@ -149,12 +149,13 @@ export async function unmarkReceived(db: Db, id: number): Promise<Accrual> {
   return setReceived(db, id, 'received', null);
 }
 
-export type AccrualFilter = { placementId?: number; period?: string; status?: AccrualStatus };
+export type AccrualFilter = { placementId?: number; candidateId?: number; period?: string; status?: AccrualStatus };
 
 /** By month, then by candidate name. */
 export async function listAccruals(db: Db, filter: AccrualFilter = {}): Promise<AccrualListItem[]> {
   const conditions: SQL[] = [eq(commissionAccruals.roomId, db.roomId)];
   if (filter.placementId) conditions.push(eq(commissionAccruals.placementId, filter.placementId));
+  if (filter.candidateId) conditions.push(eq(placements.candidateId, filter.candidateId));
   if (filter.period) conditions.push(eq(commissionAccruals.period, filter.period));
   if (filter.status) conditions.push(eq(commissionAccruals.status, filter.status));
   const rows = await db
