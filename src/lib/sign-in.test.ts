@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { sql } from 'drizzle-orm';
+import { and, gt, lte, sql } from 'drizzle-orm';
 import { migrate as runMigrations } from 'drizzle-orm/libsql/migrator';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { closeDb, createDb, type BaseDb } from '@/db';
 import { migrate } from '@/db/migrate';
 import { loginAttempts } from '@/db/schema';
@@ -24,6 +24,14 @@ import { AppError } from '@/lib/action';
 import { createBaseTestDb, createTestDb } from '@/test/db';
 import { authenticate, hashPassword } from './auth';
 import { SIGN_IN_LOCK_MS, addressOf, signIn, type SignInResult } from './sign-in';
+
+// The check of a password is the real one; it is only noted every time it is made. Whether a
+// password was looked at does not show in the answer, and some tests below are about just that.
+vi.mock(import('./auth'), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, authenticate: vi.fn(original.authenticate) };
+});
+const checks = vi.mocked(authenticate);
 
 const MINUTE = 60_000;
 /** A fixed moment, so that nothing here depends on the clock. */
@@ -93,6 +101,16 @@ describe('signIn from one address', () => {
     const { db } = await roomWithAnna();
     await guess(db, 'anna', 5, T);
     expect(await signIn(db, 'anna', 'password1', HOME, T + MINUTE)).toEqual(CLOSED);
+  });
+
+  it('does not look at the password while sign-in from the address is closed', async () => {
+    const { db } = await roomWithAnna();
+    await guess(db, 'anna', 5, T);
+    // Checking a password is slow on purpose: a closed sign-in must not be a way to keep the
+    // server busy, and how long the answer takes must not tell a right password from a wrong one.
+    checks.mockClear();
+    expect(await guess(db, 'anna', 3, T + MINUTE)).toEqual([CLOSED, CLOSED, CLOSED]);
+    expect(checks).not.toHaveBeenCalled();
   });
 
   it('opens sign-in again by itself after fifteen minutes', async () => {
@@ -165,9 +183,15 @@ describe('signIn from one address', () => {
 
   it('checks no more than five passwords of many sent at once', async () => {
     const { db } = await roomWithAnna();
-    // Twenty attempts at the same moment. If an attempt were counted only after its password
-    // is checked, all twenty would be checked before the first of them is counted.
-    const answers = await Promise.all(Array.from({ length: 20 }, (_, i) => signIn(db, 'anna', `wrong-${i}`, HOME, T)));
+    // Twenty attempts at the same moment, the last of them with the right password. If an
+    // attempt were counted only after its password is checked, all twenty would be checked
+    // before the first of them is counted, and the right password would sign in.
+    checks.mockClear();
+    const answers = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => signIn(db, 'anna', i === 19 ? 'password1' : `wrong-${i}`, HOME, T)),
+    );
+    expect(checks).toHaveBeenCalledTimes(5);
+    expect(answers.filter((a) => a.ok)).toHaveLength(0);
     expect(answers.filter((a) => !a.ok && a.error === INVALID.error)).toHaveLength(4);
     expect(answers.filter((a) => !a.ok && a.error === CLOSED.error)).toHaveLength(16);
   });
@@ -204,6 +228,14 @@ describe('signIn from different addresses', () => {
     const answers = await guessFromMany(db, 'anna', T);
     expect(answers).toEqual([...Array.from({ length: 19 }, () => INVALID), CLOSED]);
     expect(await signIn(db, 'anna', 'password1', HOME, T + MINUTE)).toEqual(CLOSED);
+  });
+
+  it('does not look at the password while the login is closed for everybody', async () => {
+    const { db } = await roomWithAnna();
+    await guessFromMany(db, 'anna', T);
+    checks.mockClear();
+    expect(await guess(db, 'anna', 3, T + MINUTE)).toEqual([CLOSED, CLOSED, CLOSED]);
+    expect(checks).not.toHaveBeenCalled();
   });
 
   it('still checks the twentieth password: the right one signs in', async () => {
@@ -272,6 +304,14 @@ describe('what signIn keeps in the database', () => {
     expect(await guess(db, 'ghost-2', 4, T + 20 * MINUTE)).toEqual([INVALID, INVALID, INVALID, CLOSED]);
   });
 
+  it('drops the records of attempts that no longer count after a right password too', async () => {
+    const { db } = await roomWithAnna();
+    await signIn(db, 'ghost', 'wrong', ELSEWHERE, T);
+    expect(await signIn(db, 'anna', 'password1', HOME, T + 20 * MINUTE)).toMatchObject({ ok: true });
+    // Anna's own records go with her sign-in; those of ghost are twenty minutes old.
+    expect(await db.select().from(loginAttempts)).toHaveLength(0);
+  });
+
   it('keeps sign-in closed while older records are dropped', async () => {
     const { db } = await roomWithAnna();
     await guess(db, 'anna', 4, T);
@@ -281,6 +321,22 @@ describe('what signIn keeps in the database', () => {
     await signIn(db, 'ghost', 'wrong', ELSEWHERE, T + 20 * MINUTE);
     expect(await signIn(db, 'anna', 'password1', HOME, T + 20 * MINUTE)).toEqual(CLOSED);
     expect(await signIn(db, 'anna', 'password1', HOME, T + 29 * MINUTE)).toMatchObject({ ok: true });
+  });
+
+  it('leaves no closed record where the clean-up would read it without dropping it', async () => {
+    const { db } = await roomWithAnna();
+    await guess(db, 'anna', 4, T);
+    // The fifth wrong password comes fourteen minutes after the first: closed until T + 29 minutes.
+    expect(await signIn(db, 'anna', 'wrong', HOME, T + 14 * MINUTE)).toEqual(CLOSED);
+    // On every attempt, for any login, the clean-up reads the records counted from more than
+    // fifteen minutes ago. One that it may not drop yet must not be among them: whoever sends
+    // many logins closed like this would make every attempt read them all.
+    const at = T + 20 * MINUTE;
+    const readInVain = await db
+      .select()
+      .from(loginAttempts)
+      .where(and(lte(loginAttempts.since, at - 15 * MINUTE), gt(loginAttempts.lockedUntil, at)));
+    expect(readInVain).toHaveLength(0);
   });
 });
 

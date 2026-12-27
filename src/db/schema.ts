@@ -849,7 +849,7 @@ export const loginAttempts = sqliteTable(
     source: text('source').notNull(),
     /** how many passwords were tried since `since` (a right one ends the count: the record goes) */
     failures: integer('failures').notNull(),
-    /** when the count began (ms) */
+    /** when the count began (ms); of a closed record, when it closed */
     since: integer('since').notNull(),
     /** sign-in is closed until this moment (ms); null while it is open */
     lockedUntil: integer('lockedUntil'),

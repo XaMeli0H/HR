@@ -110,7 +110,10 @@ async function count(db: BaseDb, login: string, source: string, limit: number, n
       target: [t.login, t.source],
       set: {
         failures,
-        since: sql`case when ${over} then ${now} else ${t.since} end`,
+        // A record that closes is counted from its closing: the clean-up finds records by
+        // `since` and must not come upon this one before it opens (while `SIGN_IN_LOCK_MS` is
+        // not longer than `WINDOW_MS`). Nothing else reads `since` of a closed record.
+        since: sql`case when ${over} or ${failures} >= ${limit} then ${now} else ${t.since} end`,
         lockedUntil: sql`case when ${failures} >= ${limit} then ${now + SIGN_IN_LOCK_MS} else null end`,
       },
       // A closed record stays as it is: going on trying does not keep it closed longer.
