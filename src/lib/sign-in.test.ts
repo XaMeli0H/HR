@@ -416,20 +416,88 @@ describe('a request that changes nothing about an account', () => {
 });
 
 describe('addressOf', () => {
+  /** A server of one's own whose owner says that a proxy in front of it writes the header. */
+  const BEHIND_PROXY = { HR_TRUST_PROXY: 'true' };
+  const read = (forwardedFor: string | null) => addressOf(forwardedFor, BEHIND_PROXY);
+
   it('takes a single address as it is', () => {
-    expect(addressOf('203.0.113.7')).toBe('203.0.113.7');
+    expect(read('203.0.113.7')).toBe('203.0.113.7');
   });
 
   it('takes the last address of a list: the one the nearest proxy saw, not what the sender wrote', () => {
-    expect(addressOf('198.51.100.1, 10.0.0.1,203.0.113.7')).toBe('203.0.113.7');
-  });
-
-  it('reads one address the same whatever its case and the spaces around it', () => {
-    expect(addressOf(' 2001:DB8::1 ')).toBe('2001:db8::1');
+    expect(read('198.51.100.1, 10.0.0.1,203.0.113.7')).toBe('203.0.113.7');
   });
 
   it('gives an empty address when there is none', () => {
-    expect([addressOf(null), addressOf(''), addressOf('  ')]).toEqual(['', '', '']);
+    expect([read(null), read(''), read('  ')]).toEqual(['', '', '']);
+  });
+
+  it('gives an empty address when the last entry is empty: the one before it came with the request', () => {
+    expect([read('203.0.113.7, '), read('203.0.113.7,')]).toEqual(['', '']);
+  });
+
+  it('reads the header on Vercel, which writes it itself', () => {
+    expect(addressOf('203.0.113.7', { VERCEL: '1', VERCEL_ENV: 'production' })).toBe('203.0.113.7');
+    expect(addressOf('203.0.113.7', { VERCEL: '1', VERCEL_ENV: 'preview' })).toBe('203.0.113.7');
+  });
+
+  it('does not read the header where nobody is known to write it: there the sender writes what they like', () => {
+    expect(addressOf('203.0.113.7', {})).toBe('');
+    expect(addressOf('203.0.113.7', { HR_TRUST_PROXY: 'false' })).toBe('');
+    expect(addressOf('203.0.113.7', { HR_TRUST_PROXY: '' })).toBe('');
+    // A computer that only downloaded the variables of the project on Vercel.
+    expect(addressOf('203.0.113.7', { VERCEL: '1', VERCEL_ENV: 'development' })).toBe('');
+  });
+
+  it('leaves out the port that some proxies write after the address', () => {
+    expect(read('203.0.113.7:54321')).toBe('203.0.113.7');
+    expect(read('[2001:db8:1:2::9]:54321')).toBe('2001:db8:1:2::/64');
+    expect(read('[2001:db8:1:2::9]')).toBe('2001:db8:1:2::/64');
+  });
+
+  it('gives an empty address for what is not an address', () => {
+    const notAddresses = [
+      'unknown',
+      '203.0.113',
+      '203.0.113.7.1',
+      '203.0.113.256',
+      '203.0.113.7:',
+      '203.0.113.7:http',
+      '2001:db8::g',
+      '2001:db8:::1',
+      '[2001:db8::1',
+      '2001:db8::1]:443',
+      '[203.0.113.7',
+      '<b>',
+    ];
+    expect(notAddresses.map(read)).toEqual(notAddresses.map(() => ''));
+  });
+
+  it('counts an IPv6 address by its network: whoever has one address has all of that network', () => {
+    const network = '2001:db8:1:2::/64';
+    expect(read('2001:db8:1:2::1')).toBe(network);
+    expect(read(' 2001:DB8:1:2:FFFF:FFFF:FFFF:FFFF ')).toBe(network);
+    expect(read('2001:0db8:0001:0002:0000:0000:0000:0001')).toBe(network);
+    expect(read('2001:db8:1:2:a:b:c:d%eth0')).toBe(network);
+    // The name of a network card after «%» may have dots and colons of its own.
+    expect(read('2001:db8::5:6:7:8%eth0.100:1')).toBe('2001:db8:0:0::/64');
+    expect(read('2001:db8:1:2::203.0.113.7')).toBe(network);
+    // The last two groups written as an IPv4 address are two groups, not one.
+    expect(read('::1:2:3:4:5.6.7.8')).toBe('0:0:1:2::/64');
+    expect(read('2001:db8:1:3::1')).toBe('2001:db8:1:3::/64');
+    // The gap of zeros may fall anywhere, the network part included.
+    expect(read('2001:db8:1::2:0:0:1')).toBe('2001:db8:1:0::/64');
+    expect(read('2001:db8::1')).toBe('2001:db8:0:0::/64');
+    expect(read('1:2:3:4:5:6:7::')).toBe('1:2:3:4::/64');
+    expect(read('::2:3:4:5:6:7:8')).toBe('0:2:3:4::/64');
+    expect(read('::1')).toBe('0:0:0:0::/64');
+  });
+
+  it('reads an IPv4 address written as an IPv6 one as the IPv4 address it is', () => {
+    expect(read('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(read('::FFFF:CB00:7107')).toBe('203.0.113.7');
+    expect(read('0:0:0:0:0:ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(read('[::ffff:203.0.113.7]:54321')).toBe('203.0.113.7');
   });
 });
 

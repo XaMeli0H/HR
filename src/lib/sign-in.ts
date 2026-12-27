@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
+import { isIPv4, isIPv6 } from 'node:net';
 import { and, eq, gt, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { BaseDb } from '@/db';
 import { loginAttempts } from '@/db/schema';
 import { authenticate, normalizeLogin, type User } from './auth';
+import { onVercel, type EnvLike } from './hosting';
 
 /**
  * Sign-in that cannot be used to find a password by trying.
@@ -11,6 +13,8 @@ import { authenticate, normalizeLogin, type User } from './auth';
  * together. The count of an address is the tight one, so that a stranger who guesses closes
  * sign-in only from where they sit, not for the person at their own address. The count of
  * all addresses is the loose one behind it, for guessing from many addresses at once.
+ * Where addresses are not known (see `addressOf`) everybody counts as one address, and the
+ * tight count closes sign-in for all.
  * A count runs for `WINDOW_MS` from its first password and then begins again.
  */
 
@@ -36,12 +40,54 @@ function fingerprint(text: string): string {
 }
 
 /**
- * The address a request came from, out of its `x-forwarded-for` header. Of several the last
- * one counts: the nearest proxy saw it itself, the ones before it are what the sender wrote.
- * Empty when there is none; such requests are counted together.
+ * The address a request came from, out of its `x-forwarded-for` header. Empty when it is not
+ * known; such requests are counted together.
+ *
+ * The header is read only where a proxy in front of the program is known to write it: on
+ * Vercel, and on a server of one's own that says so with `HR_TRUST_PROXY=true`. Anywhere else
+ * it is what the sender wrote, and a new address with every password would be a way around
+ * the count of an address. Of several addresses the last one counts: the nearest proxy saw it
+ * itself, the ones before it came with the request.
  */
-export function addressOf(forwardedFor: string | null): string {
-  return forwardedFor?.split(',').at(-1)?.trim().toLowerCase() ?? '';
+export function addressOf(forwardedFor: string | null, env: EnvLike = process.env): string {
+  if (!onVercel(env) && env.HR_TRUST_PROXY !== 'true') return '';
+  return counted(forwardedFor?.split(',').at(-1)?.trim() ?? '');
+}
+
+/**
+ * What is counted as one address, for an address as a proxy writes it; empty for what is not
+ * an address. An IPv6 address is counted by its network, the first 64 bits: whoever has one
+ * address has every address of that network, a new one for each password.
+ */
+function counted(written: string): string {
+  // With a port and in brackets: «203.0.113.7:443», «[2001:db8::1]:443», «[2001:db8::1]».
+  const address = /^\[([^\]]*)\](?::\d+)?$/.exec(written)?.[1] ?? /^([^:]*):\d+$/.exec(written)?.[1] ?? written;
+  if (isIPv4(address)) return address;
+  if (!isIPv6(address)) return '';
+  const groups = groupsOf(address);
+  // An IPv4 address written as an IPv6 one: «::ffff:203.0.113.7».
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+    return [groups[6] >> 8, groups[6] & 0xff, groups[7] >> 8, groups[7] & 0xff].join('.');
+  }
+  return `${groups.slice(0, 4).map((group) => group.toString(16)).join(':')}::/64`;
+}
+
+/** The eight groups of an IPv6 address, as numbers. */
+function groupsOf(address: string): number[] {
+  // Without the zone of a local address: «fe80::1%eth0».
+  let text = address.split('%')[0];
+  // The last two groups may be written as an IPv4 address: «::ffff:203.0.113.7».
+  const last = text.slice(text.lastIndexOf(':') + 1);
+  if (last.includes('.')) {
+    const [a, b, c, d] = last.split('.').map(Number);
+    text = `${text.slice(0, -last.length)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  // «::» stands for as many groups of zeros as are missing; without it all eight are written.
+  const [head, tail = ''] = text.split('::');
+  const before = head ? head.split(':') : [];
+  const after = tail ? tail.split(':') : [];
+  const zeros = Array<string>(8 - before.length - after.length).fill('0');
+  return [...before, ...zeros, ...after].map((group) => parseInt(group, 16));
 }
 
 /**

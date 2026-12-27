@@ -43,6 +43,8 @@ const appDb = globalThis as unknown as { hrDb?: BaseDb };
 let base: BaseDb;
 
 beforeEach(async () => {
+  // The program is told that a proxy in front of it writes X-Forwarded-For: otherwise it does not read the header.
+  vi.stubEnv('HR_TRUST_PROXY', 'true');
   request.forwardedFor = null;
   request.passedOn = false;
   request.cookies.clear();
@@ -52,6 +54,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   delete appDb.hrDb;
 });
 
@@ -125,6 +128,20 @@ describe('login', () => {
   it('counts everybody whose address is not known as one address', async () => {
     expect(await guess(5, null)).toEqual([INVALID, INVALID, INVALID, INVALID, CLOSED]);
     expect(await send('anna', 'password1', null)).toEqual(CLOSED);
+  });
+
+  it('counts the addresses of one IPv6 network as one address', async () => {
+    for (let i = 1; i <= 5; i++) await send('anna', `wrong-${i}`, `2001:db8:1:2::${i}`);
+    expect(await send('anna', 'password1', '2001:db8:1:2:ffff::9')).toEqual(CLOSED);
+    await expect(send('anna', 'password1', '2001:db8:1:3::1')).rejects.toMatchObject(redirectTo('/'));
+  });
+
+  it('counts all visitors as one address where no proxy is known to write the header', async () => {
+    vi.stubEnv('HR_TRUST_PROXY', '');
+    vi.stubEnv('VERCEL', '');
+    // A new address in the header for every password: whoever guesses writes it themselves.
+    for (let i = 1; i <= 5; i++) await send('anna', `wrong-${i}`, `198.51.100.${i}`);
+    expect(await send('anna', 'password1', HOME)).toEqual(CLOSED);
   });
 
   // Asked of a page that has no code for it, an action is passed on by Next in a request of its
