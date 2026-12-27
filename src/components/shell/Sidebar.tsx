@@ -12,6 +12,45 @@ function isActive(pathname: string, href: string) {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/**
+ * In a low window the menu scrolls. Every page opened brings its section into view, and there it stays when
+ * the menu changes its size (a new scale, another window), unless the person has scrolled away from it.
+ * Returns the ref for the menu.
+ */
+function useOpenSectionInView(pathname: string) {
+  const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = menu.current;
+    const open = nav?.querySelector('[aria-current]');
+    if (!nav || !open) return;
+    let inView = true;
+    const resized = new ResizeObserver(() => {
+      if (!inView) return;
+      const room = parseFloat(getComputedStyle(nav).paddingTop);
+      const box = nav.getBoundingClientRect();
+      const item = open.getBoundingClientRect();
+      // Not `scrollIntoView`: that would also move a page zoomed in with two fingers.
+      if (item.top < box.top + room) nav.scrollTop -= box.top + room - item.top;
+      else if (item.bottom > box.bottom - room) nav.scrollTop += item.bottom + room - box.bottom;
+    });
+    // The browser looks at this after the resize above, so only the person's own scrolling is noticed here.
+    // A menu without height is hidden: the window is as narrow as a phone.
+    const scrolled = new IntersectionObserver(
+      (entries) => {
+        for (const { isIntersecting } of entries) inView = isIntersecting || nav.clientHeight === 0;
+      },
+      { root: nav },
+    );
+    resized.observe(nav);
+    scrolled.observe(open);
+    return () => {
+      resized.disconnect();
+      scrolled.disconnect();
+    };
+  }, [pathname]);
+  return menu;
+}
+
 type SidebarProps = {
   /** Shown as a badge on the deadlines item; nothing when 0. */
   overdueCount?: number;
@@ -29,17 +68,7 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
   const t = useTranslations('nav');
   const collapsed = useMenuCollapsed() && !drawer;
   const [hint, setHint] = useState<{ href: string; top: number } | null>(null);
-  const menu = useRef<HTMLElement>(null);
-
-  // In a low window the menu scrolls. The open section is brought into view when another one is opened and
-  // whenever the menu changes its size: as the page loads, with a new scale or in another window.
-  useEffect(() => {
-    const nav = menu.current;
-    if (!nav) return;
-    const observer = new ResizeObserver(() => nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }));
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, [pathname]);
+  const menu = useOpenSectionInView(pathname);
 
   function showHint(href: string, link: HTMLElement) {
     const { top, height } = link.getBoundingClientRect();
