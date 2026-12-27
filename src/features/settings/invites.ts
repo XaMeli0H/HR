@@ -4,6 +4,7 @@ import type { BaseDb, Db } from '@/db';
 import { passwordLinks, rooms, sessions, users } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { hashPassword, hashToken, normalizeLogin, userColumns, type SessionUser, type User } from '@/lib/auth';
+import { forgetSignInAttempts } from '@/lib/sign-in';
 import type { Duty } from './people';
 import { INVITED, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './service';
 
@@ -130,14 +131,16 @@ export async function acceptLink(db: BaseDb, token: string, password: string, no
       .where(and(eq(passwordLinks.id, hashToken(token)), gt(passwordLinks.expiresAt, now)))
       .returning({ userId: passwordLinks.userId });
     if (!link) throw new AppError('auth.errors.linkInvalid');
-    const updated = await tx
+    const [user] = await tx
       .update(users)
       .set({ passwordHash })
       .where(and(eq(users.id, link.userId), isNull(users.disabledAt)))
-      .returning({ id: users.id });
-    if (updated.length === 0) throw new AppError('auth.errors.linkInvalid');
+      .returning({ login: users.login });
+    if (!user) throw new AppError('auth.errors.linkInvalid');
     await tx.delete(sessions).where(eq(sessions.userId, link.userId));
     await tx.delete(passwordLinks).where(eq(passwordLinks.userId, link.userId));
+    // Sign-in may be closed after wrong passwords; with the new one the person signs in at once.
+    await forgetSignInAttempts(tx, user.login);
     return link.userId;
   });
 }

@@ -5,6 +5,7 @@ import { candidates, commissionAccruals, expenses, reimbursements, passwordLinks
 import { AppError } from '@/lib/action';
 import type { Duty } from './people';
 import { hashPassword, normalizeLogin, userColumns, type User } from '@/lib/auth';
+import { forgetSignInAttempts } from '@/lib/sign-in';
 import { CURRENCIES, isRateInRange, type Currency } from '@/lib/money';
 
 const BASE_CURRENCY_KEY = 'baseCurrency';
@@ -167,7 +168,7 @@ function checkPassword(password: string): void {
 /** An employee of this room; a host or somebody from another room is "not found" here. */
 async function requireUserRow(db: Db, userId: number) {
   const [row] = await db
-    .select({ id: users.id, disabledAt: users.disabledAt })
+    .select({ id: users.id, login: users.login, disabledAt: users.disabledAt })
     .from(users)
     .where(and(eq(users.id, userId), eq(users.roomId, db.roomId)));
   if (!row) throw new AppError('settings.errors.userNotFound');
@@ -203,26 +204,33 @@ export async function listAssigned(db: Db): Promise<{ acceptedBy: (number | null
 /** Sets a new password of an employee of this room and ends all their sessions (they sign in again). */
 export async function setPassword(db: Db, userId: number, password: string): Promise<void> {
   checkPassword(password);
-  await requireUserRow(db, userId);
+  const user = await requireUserRow(db, userId);
   const passwordHash = await hashPassword(password);
   await db.batch([
     db.update(users).set({ passwordHash }).where(and(eq(users.id, userId), eq(users.roomId, db.roomId))),
     db.delete(sessions).where(eq(sessions.userId, userId)),
     // An invitation still in somebody's mailbox must not change the new password.
     db.delete(passwordLinks).where(eq(passwordLinks.userId, userId)),
+    // Sign-in may be closed after wrong passwords; with the new one the employee signs in at once
+    // (a deactivated one, as soon as they are activated again).
+    forgetSignInAttempts(db, user.login),
   ]);
 }
 
 /** A host changes their own password. Their sessions stay open (the one that asks is among them). */
 export async function setHostPassword(db: BaseDb, hostId: number, password: string): Promise<void> {
   checkPassword(password);
+  const [host] = await db
+    .select({ login: users.login })
+    .from(users)
+    .where(and(eq(users.id, hostId), isNull(users.roomId)));
+  if (!host) throw new AppError('settings.errors.userNotFound');
   const passwordHash = await hashPassword(password);
-  const updated = await db
-    .update(users)
-    .set({ passwordHash })
-    .where(and(eq(users.id, hostId), isNull(users.roomId)))
-    .returning({ id: users.id });
-  if (updated.length === 0) throw new AppError('settings.errors.userNotFound');
+  await db.batch([
+    db.update(users).set({ passwordHash }).where(and(eq(users.id, hostId), isNull(users.roomId))),
+    // Sign-in may be closed after wrong passwords; with the new one the host signs in at once.
+    forgetSignInAttempts(db, host.login),
+  ]);
 }
 
 /**
@@ -276,6 +284,18 @@ export async function deactivateUser(db: Db, userId: number, actingUserId: numbe
   ]);
 }
 
+/**
+ * Lets a deactivated employee of this room sign in again. What was counted against their
+ * login stays: forgotten here, it would let whoever manages the staff go on guessing a
+ * colleague's password without end, by deactivating them and activating them again.
+ *
+ * The passwords tried while they were deactivated stay as well, though none of them could let
+ * anybody in. They cannot be told for certain from the ones tried just before: a password that
+ * began after the moment written down for the deactivation may still have been checked against
+ * the working account. So nothing is forgotten by the time it was counted either.
+ *
+ * A new password is what opens sign-in at once.
+ */
 export async function reactivateUser(db: Db, userId: number): Promise<void> {
   await requireUserRow(db, userId);
   await db.update(users).set({ disabledAt: null }).where(and(eq(users.id, userId), eq(users.roomId, db.roomId)));
@@ -286,7 +306,11 @@ export async function hasUsers(db: BaseDb): Promise<boolean> {
   return row !== undefined;
 }
 
-/** Adds an employee to this room. Logins are unique across all rooms: one sign-in page serves everybody. */
+/**
+ * Adds an employee to this room. Logins are unique across all rooms: one sign-in page serves everybody.
+ * What was counted against the login stays: the program itself adds employees by invitation
+ * (`createInvited`), and there the count is forgotten when they set their password by the link.
+ */
 export async function createUser(
   db: Db,
   input: { login: string; name: string; password: string } & Partial<Record<Duty, boolean>>,
@@ -318,28 +342,43 @@ export async function createHost(db: BaseDb, input: { login: string; name: strin
   const login = normalizeLogin(input.login);
   const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.login, login));
   if (taken) throw new AppError('settings.errors.loginTaken', 'login');
-  const [user] = await db
-    .insert(users)
-    .values({ login, name: input.name.trim(), passwordHash: await hashPassword(input.password), roomId: null })
-    .returning(userColumns);
+  const [[user]] = await db.batch([
+    db
+      .insert(users)
+      .values({ login, name: input.name.trim(), passwordHash: await hashPassword(input.password), roomId: null })
+      .returning(userColumns),
+    // Somebody may have tried this login before the account existed; the new host signs in at once.
+    forgetSignInAttempts(db, login),
+  ]);
   return user;
 }
 
 /**
  * Creates the very first user: the host (no room; they create the rooms). The insert only
- * happens while the users table is empty (one atomic statement), so concurrent setups
- * cannot both succeed.
+ * happens while the users table is empty, and the check is part of the statement itself, so
+ * concurrent setups cannot both succeed.
  */
 export async function createFirstUser(
   db: BaseDb,
   input: { login: string; name: string; password: string },
 ): Promise<User> {
+  const login = normalizeLogin(input.login);
   const passwordHash = await hashPassword(input.password);
-  const [user] = await db.all<User>(sql`
-    INSERT INTO ${users} (login, name, passwordHash, createdAt)
-    SELECT ${normalizeLogin(input.login)}, ${input.name.trim()}, ${passwordHash}, ${Date.now()}
-    WHERE NOT EXISTS (SELECT 1 FROM ${users})
-    RETURNING id, login, name`);
+  const noAccounts = sql`NOT EXISTS (SELECT 1 FROM ${users})`;
+  // One batch, so both happen or neither does: an account left behind by a request that
+  // was answered with an error could not be asked for again.
+  const [, [user]] = await db.batch([
+    // Somebody may have tried this login while there was no account; the host signs in at
+    // once. Under the condition of the insert, and before it, while the condition can still
+    // hold: anybody may ask for the first host, and a refusal must forget nothing.
+    forgetSignInAttempts(db, login, noAccounts),
+    db.all<User>(sql`
+      INSERT INTO ${users} (login, name, passwordHash, createdAt)
+      SELECT ${login}, ${input.name.trim()}, ${passwordHash}, ${Date.now()}
+      WHERE ${noAccounts}
+      RETURNING id, login, name`),
+  ]);
   if (!user) throw new AppError('auth.errors.alreadySetUp');
-  return user;
+  // A plain object: inside a batch the driver hands over its own kind of row.
+  return { id: user.id, login: user.login, name: user.name };
 }

@@ -832,3 +832,27 @@ export const pageTimings = sqliteTable(
   },
   (t) => [index('pageTimings_at').on(t.at)],
 );
+
+/**
+ * Wrong passwords at sign-in, counted so that a password cannot be found by trying. Not room
+ * data. Nothing typed is kept as it was (people type their password into the login field),
+ * and the address is not kept either: only fingerprints. A login has one record per address
+ * it was tried from and one for all addresses together. Records that no longer count are
+ * dropped at the next attempt to sign in.
+ */
+export const loginAttempts = sqliteTable(
+  'loginAttempts',
+  {
+    /** sha256 of the login as it is compared (trimmed, lower case), whether or not anybody has it */
+    login: text('login').notNull(),
+    /** sha256 of the login together with the address; '' is the record of all addresses together */
+    source: text('source').notNull(),
+    /** how many passwords were tried since `since` (a right one ends the count: the record goes) */
+    failures: integer('failures').notNull(),
+    /** when the count began (ms) */
+    since: integer('since').notNull(),
+    /** sign-in is closed until this moment (ms); null while it is open */
+    lockedUntil: integer('lockedUntil'),
+  },
+  (t) => [primaryKey({ columns: [t.login, t.source] }), index('loginAttempts_since').on(t.since)],
+);

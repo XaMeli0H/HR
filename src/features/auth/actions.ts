@@ -1,11 +1,13 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { db } from '@/db';
 import { failure, parseInput, type ActionResult } from '@/lib/action';
-import { authenticate, createSession, destroySession } from '@/lib/auth';
+import { createSession, destroySession } from '@/lib/auth';
+import { addressOf, signIn } from '@/lib/sign-in';
 import { createFirstUser } from '@/features/settings/service';
 import { acceptLink, requestReset } from '@/features/settings/invites';
 import { sendLink } from '@/features/settings/inviteMail';
@@ -16,11 +18,18 @@ const loginSchema = z.object({ login: z.string().trim().min(1), password: z.stri
 export async function login(form: FormData): Promise<ActionResult<never>> {
   const input = parseInput(loginSchema, form);
   if (!input.ok) return input;
-  const user = await authenticate(db, input.data.login, input.data.password);
-  if (!user) return { ok: false, error: 'auth.errors.invalidCredentials' };
-  await createSession(db, user.id);
+  const request = await headers();
+  // Asked of a page that has no code for it, an action is passed on by Next in a request of
+  // its own, which may carry the address of the program instead of the visitor's: the count
+  // of an address would then be no limit. The sign-in form asks its own page, so what was
+  // passed on is not from the form and is answered before the password is looked at.
+  if (request.has('x-action-forwarded')) return { ok: false, error: 'common.errors.unknown' };
+  const address = addressOf(request.get('x-forwarded-for'));
+  const result = await signIn(db, input.data.login, input.data.password, address);
+  if (!result.ok) return result;
+  await createSession(db, result.user.id);
   // A host chooses a room first; an employee goes straight to work in their own.
-  redirect(user.isHost ? '/rooms' : '/');
+  redirect(result.user.isHost ? '/rooms' : '/');
 }
 
 /** Creates the very first user, the host, and signs them in; refused once any user exists. */
