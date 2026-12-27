@@ -5,75 +5,59 @@ import { useTranslations } from 'next-intl';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { MENU_COOKIE, menuValue, savePreference } from '@/lib/preferences';
-import { SIDE_MENU_ID } from './nav';
-import { OverdueLink } from './OverdueLink';
 
-const MenuContext = createContext<{ hidden: boolean; toggle: () => void }>({ hidden: false, toggle: () => {} });
+const MenuContext = createContext<{ collapsed: boolean; toggle: () => void }>({ collapsed: false, toggle: () => {} });
+
+/** Whether the left menu is collapsed to a strip of icons. */
+export function useMenuCollapsed(): boolean {
+  return useContext(MenuContext).collapsed;
+}
 
 type MenuShellProps = {
-  initialHidden: boolean;
+  initialCollapsed: boolean;
   className?: string;
   children: ReactNode;
 };
 
 /**
- * The frame of a room's pages: holds whether the left menu is hidden (from `md` up) and says so
- * in `data-menu`, which the menu and the page follow in CSS. The choice is remembered on this
- * device and comes back from the server as `initialHidden`, so the page is drawn right the first time.
+ * The frame of a room's pages: holds whether the left menu is collapsed (from `md` up) and says so
+ * in `data-menu`, which everything around the menu follows in CSS. The choice is remembered on this
+ * device and comes back from the server as `initialCollapsed`, so the page is drawn right the first time.
  */
-export function MenuShell({ initialHidden, className, children }: MenuShellProps) {
-  const [hidden, setHidden] = useState(initialHidden);
+export function MenuShell({ initialCollapsed, className, children }: MenuShellProps) {
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
   function toggle() {
-    const next = !hidden;
-    setHidden(next);
+    const next = !collapsed;
+    setCollapsed(next);
     savePreference(MENU_COOKIE, menuValue(next));
   }
   return (
-    <MenuContext.Provider value={{ hidden, toggle }}>
-      <div data-menu={hidden ? 'hidden' : 'shown'} className={cn('group/shell', className)}>
+    <MenuContext.Provider value={{ collapsed, toggle }}>
+      <div data-menu={collapsed ? 'collapsed' : 'expanded'} className={cn('group/shell', className)}>
         {children}
       </div>
     </MenuContext.Provider>
   );
 }
 
-type MenuToggleProps = {
-  roomName: string;
-  overdueCount: number;
-};
-
-/**
- * The button that hides the left menu and brings it back. While the menu is hidden it also says
- * which room this is and how many deadlines are overdue: both are otherwise read in the menu.
- */
-export function MenuToggle({ roomName, overdueCount }: MenuToggleProps) {
+/** The button at the top of the left menu: collapses it and expands it back. A square like the icons under it. */
+export function MenuToggle() {
   const t = useTranslations('nav');
-  const { hidden, toggle } = useContext(MenuContext);
-  const Icon = hidden ? PanelLeftOpen : PanelLeftClose;
+  const { collapsed, toggle } = useContext(MenuContext);
+  const Icon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={t('menu')}
-        aria-expanded={!hidden}
-        aria-controls={SIDE_MENU_ID}
-        title={t(hidden ? 'showMenu' : 'hideMenu')}
-        className={cn(
-          'text-muted hover:text-fg hover:bg-surface-hover -ml-1.5 rounded-md p-1.5',
-          'transition-[background-color,color,scale] duration-150 active:scale-95',
-        )}
-      >
-        <Icon className="size-5" aria-hidden />
-      </button>
-      {hidden && (
-        <>
-          <span className="text-muted max-w-48 truncate text-xs" title={roomName}>
-            {roomName}
-          </span>
-          <OverdueLink count={overdueCount} className="px-1.5 py-1" />
-        </>
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={t('menu')}
+      aria-expanded={!collapsed}
+      title={t(collapsed ? 'expandMenu' : 'collapseMenu')}
+      className={cn(
+        'text-muted hover:text-fg hover:bg-surface-hover flex size-9 shrink-0 items-center justify-center rounded-md',
+        'transition-[background-color,color,scale] duration-150 active:scale-95',
       )}
-    </div>
+    >
+      <Icon className="size-5" aria-hidden />
+    </button>
   );
 }

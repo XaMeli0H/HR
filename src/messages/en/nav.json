@@ -10,6 +10,11 @@
   "deadlines": "Deadlines",
   "reports": "Reports",
   "settings": "Settings",
+  "groups": {
+    "recruitment": "Recruitment",
+    "finance": "Finance and housing",
+    "management": "Management"
+  },
   "rooms": "Rooms",
   "theme": {
     "label": "Theme",
@@ -23,6 +28,6 @@
   "overdue": "Overdue deadlines: {count}",
   "openMenu": "Open menu",
   "closeMenu": "Close menu",
-  "hideMenu": "Hide menu",
-  "showMenu": "Show menu"
+  "collapseMenu": "Collapse menu",
+  "expandMenu": "Expand menu"
 }

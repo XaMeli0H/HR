@@ -10,6 +10,11 @@
   "deadlines": "Сроки",
   "reports": "Отчёты",
   "settings": "Настройки",
+  "groups": {
+    "recruitment": "Подбор",
+    "finance": "Деньги и жильё",
+    "management": "Управление"
+  },
   "rooms": "Комнаты",
   "theme": {
     "label": "Тема",
@@ -23,6 +28,6 @@
   "overdue": "Просрочено сроков: {count}",
   "openMenu": "Открыть меню",
   "closeMenu": "Закрыть меню",
-  "hideMenu": "Скрыть меню",
-  "showMenu": "Показать меню"
+  "collapseMenu": "Свернуть меню",
+  "expandMenu": "Развернуть меню"
 }

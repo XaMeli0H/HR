@@ -88,7 +88,7 @@ export function MobileNav({ appName, roomName, overdueCount, children }: MobileN
               <X className="size-5" aria-hidden />
             </button>
           </div>
-          <Sidebar overdueCount={overdueCount} vertical />
+          <Sidebar overdueCount={overdueCount} drawer />
           <div className="mt-auto border-t pt-3">{children}</div>
         </div>
       </dialog>

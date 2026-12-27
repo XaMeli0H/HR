@@ -10,6 +10,11 @@
   "deadlines": "Termene",
   "reports": "Rapoarte",
   "settings": "Setări",
+  "groups": {
+    "recruitment": "Recrutare",
+    "finance": "Finanțe și cazare",
+    "management": "Administrare"
+  },
   "rooms": "Camere",
   "theme": {
     "label": "Temă",
@@ -23,6 +28,6 @@
   "overdue": "Termene depășite: {count}",
   "openMenu": "Deschide meniul",
   "closeMenu": "Închide meniul",
-  "hideMenu": "Ascunde meniul",
-  "showMenu": "Afișează meniul"
+  "collapseMenu": "Restrânge meniul",
+  "expandMenu": "Extinde meniul"
 }

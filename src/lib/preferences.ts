@@ -15,17 +15,17 @@ export function toScale(value: string | undefined): Scale {
   return SCALES.find((s) => String(s) === value) ?? 100;
 }
 
-/** Whether the left menu is hidden on this device (from `md` up; a phone has its drawer). */
+/** Whether the left menu is collapsed to a strip of icons on this device (from `md` up; a phone has its drawer). */
 export const MENU_COOKIE = 'hr_menu';
 
-/** The menu is shown unless the person hid it. */
-export function toMenuHidden(value: string | undefined): boolean {
-  return value === 'hidden';
+/** The menu is expanded unless the person collapsed it. `hidden`: the choice of those who hid it when it could be hidden. */
+export function toMenuCollapsed(value: string | undefined): boolean {
+  return value === 'collapsed' || value === 'hidden';
 }
 
 /** What the menu cookie holds for the choice made. */
-export function menuValue(hidden: boolean): string {
-  return hidden ? 'hidden' : 'shown';
+export function menuValue(collapsed: boolean): string {
+  return collapsed ? 'collapsed' : 'expanded';
 }
 
 /** Client-side: remembers a preference for a year. */

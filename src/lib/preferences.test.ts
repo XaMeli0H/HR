@@ -1,23 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { menuValue, toMenuHidden } from './preferences';
+import { menuValue, toMenuCollapsed } from './preferences';
 
 describe('the left menu preference', () => {
-  it('shows the menu when nothing was chosen', () => {
-    expect(toMenuHidden(undefined)).toBe(false);
+  it('leaves the menu expanded when nothing was chosen', () => {
+    expect(toMenuCollapsed(undefined)).toBe(false);
   });
 
-  it('hides the menu when the person hid it', () => {
-    expect(toMenuHidden('hidden')).toBe(true);
+  it('collapses the menu when the person collapsed it', () => {
+    expect(toMenuCollapsed('collapsed')).toBe(true);
   });
 
-  it('shows the menu for a value it does not know', () => {
-    expect(toMenuHidden('')).toBe(false);
-    expect(toMenuHidden('true')).toBe(false);
-    expect(toMenuHidden('HIDDEN')).toBe(false);
+  it('collapses the menu for a person who hid it back when it could be hidden', () => {
+    expect(toMenuCollapsed('hidden')).toBe(true);
+  });
+
+  it('leaves the menu expanded for any other value', () => {
+    expect(toMenuCollapsed('')).toBe(false);
+    expect(toMenuCollapsed('shown')).toBe(false);
+    expect(toMenuCollapsed('true')).toBe(false);
+    expect(toMenuCollapsed('COLLAPSED')).toBe(false);
   });
 
   it('reads back what it wrote', () => {
-    expect(toMenuHidden(menuValue(true))).toBe(true);
-    expect(toMenuHidden(menuValue(false))).toBe(false);
+    expect(toMenuCollapsed(menuValue(true))).toBe(true);
+    expect(toMenuCollapsed(menuValue(false))).toBe(false);
   });
 });

@@ -6,7 +6,6 @@ import type { SessionUser } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { getPreferences } from '@/lib/preferences-server';
 import { LocaleSwitcher } from './LocaleSwitcher';
-import { MenuToggle } from './MenuShell';
 import { ScaleSwitcher } from './ScaleSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
@@ -66,19 +65,17 @@ export async function UserControls({ user, stacked = false }: { user: SessionUse
 }
 
 /** The top bar from `md` up; on a phone the same controls live in the menu drawer. */
-export function Topbar({
-  user,
-  roomName,
-  overdueCount,
-}: {
-  user: SessionUser;
-  roomName: string;
-  overdueCount: number;
-}) {
+export function Topbar({ user, roomName }: { user: SessionUser; roomName: string }) {
   return (
     <header className="bg-bg hidden max-w-full min-w-0 items-center gap-3 border-b px-4 py-2 md:flex">
-      <MenuToggle roomName={roomName} overdueCount={overdueCount} />
-      {/* The controls wrap among themselves; the menu button keeps its place at the left edge. */}
+      {/* Which room this is: the left menu says it, but has no space for it while collapsed. */}
+      <p
+        className="text-muted hidden max-w-48 truncate text-xs md:group-data-[menu=collapsed]/shell:block"
+        title={roomName}
+      >
+        {roomName}
+      </p>
+      {/* The controls wrap among themselves; the name of the room keeps its place at the left edge. */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3">
         <UserControls user={user} />
       </div>

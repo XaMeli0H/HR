@@ -3,18 +3,18 @@ import {
   MENU_COOKIE,
   SCALE_COOKIE,
   THEME_COOKIE,
-  toMenuHidden,
+  toMenuCollapsed,
   toScale,
   toTheme,
   type Scale,
   type Theme,
 } from './preferences';
 
-export async function getPreferences(): Promise<{ theme: Theme; scale: Scale; menuHidden: boolean }> {
+export async function getPreferences(): Promise<{ theme: Theme; scale: Scale; menuCollapsed: boolean }> {
   const store = await cookies();
   return {
     theme: toTheme(store.get(THEME_COOKIE)?.value),
     scale: toScale(store.get(SCALE_COOKIE)?.value),
-    menuHidden: toMenuHidden(store.get(MENU_COOKIE)?.value),
+    menuCollapsed: toMenuCollapsed(store.get(MENU_COOKIE)?.value),
   };
 }
