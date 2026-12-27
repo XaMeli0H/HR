@@ -41,7 +41,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           'md:transition-[margin-left,visibility] md:duration-200 md:ease-out',
           'md:group-data-[menu=hidden]/shell:invisible md:group-data-[menu=hidden]/shell:-ml-56',
           // While hidden, the width moves together with the margin: both follow the scale, and the
-          // menu stays out of sight. A menu that is shown takes a new scale at once, as the page does.
+          // menu stays out of sight. A menu that is shown takes a new scale at once.
           'md:group-data-[menu=hidden]/shell:transition-[margin-left,width,visibility]',
         )}
       >
