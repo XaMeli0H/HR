@@ -38,7 +38,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         id={SIDE_MENU_ID}
         className={cn(
           'bg-surface hidden p-3 md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-r',
-          'md:transition-[margin-left,visibility] md:duration-200 md:ease-out',
+          // The width moves together with the margin: both follow the scale, and the hidden menu stays out of sight.
+          'md:transition-[margin-left,width,visibility] md:duration-200 md:ease-out',
           'md:group-data-[menu=hidden]/shell:invisible md:group-data-[menu=hidden]/shell:-ml-56',
         )}
       >
