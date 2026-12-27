@@ -22,5 +22,7 @@
   "signOut": "Sign out",
   "overdue": "Overdue deadlines: {count}",
   "openMenu": "Open menu",
-  "closeMenu": "Close menu"
+  "closeMenu": "Close menu",
+  "hideMenu": "Hide menu",
+  "showMenu": "Show menu"
 }

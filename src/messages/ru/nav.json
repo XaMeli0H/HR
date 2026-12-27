@@ -22,5 +22,7 @@
   "signOut": "Выйти",
   "overdue": "Просрочено сроков: {count}",
   "openMenu": "Открыть меню",
-  "closeMenu": "Закрыть меню"
+  "closeMenu": "Закрыть меню",
+  "hideMenu": "Скрыть меню",
+  "showMenu": "Показать меню"
 }

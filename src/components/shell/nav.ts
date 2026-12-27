@@ -12,6 +12,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+/** The id of the left menu from `md` up; the button that hides it points at it. */
+export const SIDE_MENU_ID = 'side-menu';
+
 /** Sidebar items; `key` is the label key in the `nav` namespace. */
 export const NAV_ITEMS: ReadonlyArray<{ href: string; key: string; icon: LucideIcon }> = [
   { href: '/', key: 'dashboard', icon: LayoutDashboard },

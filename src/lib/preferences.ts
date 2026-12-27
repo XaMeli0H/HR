@@ -15,6 +15,19 @@ export function toScale(value: string | undefined): Scale {
   return SCALES.find((s) => String(s) === value) ?? 100;
 }
 
+/** Whether the left menu is hidden on this device (from `md` up; a phone has its drawer). */
+export const MENU_COOKIE = 'hr_menu';
+
+/** The menu is shown unless the person hid it. */
+export function toMenuHidden(value: string | undefined): boolean {
+  return value === 'hidden';
+}
+
+/** What the menu cookie holds for the choice made. */
+export function menuValue(hidden: boolean): string {
+  return hidden ? 'hidden' : 'shown';
+}
+
 /** Client-side: remembers a preference for a year. */
 export function savePreference(name: string, value: string): void {
   document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`;

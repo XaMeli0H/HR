@@ -22,5 +22,7 @@
   "signOut": "Ieșire",
   "overdue": "Termene depășite: {count}",
   "openMenu": "Deschide meniul",
-  "closeMenu": "Închide meniul"
+  "closeMenu": "Închide meniul",
+  "hideMenu": "Ascunde meniul",
+  "showMenu": "Afișează meniul"
 }

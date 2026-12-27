@@ -1,10 +1,11 @@
 'use client';
 
-import { CalendarClock, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { OverdueLink } from './OverdueLink';
 import { Sidebar } from './Sidebar';
 
 type MobileNavProps = {
@@ -63,16 +64,7 @@ export function MobileNav({ appName, roomName, overdueCount, children }: MobileN
           <span className="text-accent block font-semibold">{appName}</span>
           <span className="text-muted block truncate text-xs">{roomName}</span>
         </Link>
-        {overdueCount > 0 && (
-          <Link
-            href="/deadlines"
-            className="text-danger hover:bg-surface-hover flex items-center gap-1 rounded-md p-2 text-sm font-medium"
-          >
-            <CalendarClock className="size-5" aria-hidden />
-            <span aria-hidden>{overdueCount}</span>
-            <span className="sr-only">{t('overdue', { count: overdueCount })}</span>
-          </Link>
-        )}
+        <OverdueLink count={overdueCount} className="p-2" />
       </header>
       <dialog
         ref={ref}
