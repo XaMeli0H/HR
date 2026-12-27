@@ -1,5 +1,7 @@
 {
   "appName": "HRmanager",
+  "version": "Версия {version}",
+  "versionUnknown": "Версия: без номера",
   "actions": {
     "save": "Сохранить",
     "cancel": "Отмена",

@@ -1,5 +1,7 @@
 {
   "appName": "HRmanager",
+  "version": "Versiunea {version}",
+  "versionUnknown": "Versiune: fără număr",
   "actions": {
     "save": "Salvează",
     "cancel": "Anulează",

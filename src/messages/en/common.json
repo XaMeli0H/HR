@@ -1,5 +1,7 @@
 {
   "appName": "HRmanager",
+  "version": "Version {version}",
+  "versionUnknown": "Version: unknown",
   "actions": {
     "save": "Save",
     "cancel": "Cancel",

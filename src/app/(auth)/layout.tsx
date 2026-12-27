@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
+import { AppVersion } from '@/components/shell/AppVersion';
 import { LocaleSwitcher } from '@/components/shell/LocaleSwitcher';
 import { ThemeSwitcher } from '@/components/shell/ThemeSwitcher';
 import { getPreferences } from '@/lib/preferences-server';
@@ -19,6 +20,8 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
           {children}
         </div>
       </main>
+      {/* Readable without signing in: this is how a release is checked from outside. */}
+      <AppVersion className="p-4 text-center" />
     </div>
   );
 }
