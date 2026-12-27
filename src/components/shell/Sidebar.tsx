@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { useMenuCollapsed } from './MenuShell';
 import { NAV_GROUPS, NAV_ITEMS, type NavItem } from './nav';
@@ -29,6 +29,12 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
   const t = useTranslations('nav');
   const collapsed = useMenuCollapsed() && !drawer;
   const [hint, setHint] = useState<{ href: string; top: number } | null>(null);
+  const menu = useRef<HTMLElement>(null);
+
+  // In a low window the menu scrolls: the open section is brought into view, after a reload too.
+  useEffect(() => {
+    menu.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname]);
 
   function showHint(href: string, link: HTMLElement) {
     const { top, height } = link.getBoundingClientRect();
@@ -52,7 +58,8 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
         onClick={() => setHint(null)}
         className={cn(
           'flex shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap transition-colors duration-150',
-          drawer ? 'py-2.5' : 'relative h-9 overflow-hidden',
+          // Clip, not hidden: a search on the page would scroll to the invisible name and push the icon out.
+          drawer ? 'py-2.5' : 'relative h-9 overflow-clip',
           active ? 'bg-accent-soft text-accent font-medium' : 'text-fg hover:bg-surface-hover',
         )}
       >
@@ -61,8 +68,11 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
         {href === '/deadlines' && overdueCount > 0 && (
           <span
             className={cn(
-              'bg-danger rounded-full font-medium text-white',
-              collapsed ? 'absolute top-0 right-0 min-w-3.5 px-1 text-center text-[0.625rem]/3.5' : 'ml-auto px-1.5 text-xs',
+              'bg-danger rounded-full font-medium',
+              // So small, white digits would be hard to read on the light red of the dark theme.
+              collapsed
+                ? 'text-bg absolute top-0 right-0 min-w-3.5 px-1 text-center text-[0.625rem]/3.5'
+                : 'ml-auto px-1.5 text-xs text-white',
             )}
           >
             <span aria-hidden>{overdueCount}</span>
@@ -88,11 +98,13 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
   }
   return (
     <nav
+      ref={menu}
       aria-label={t('menu')}
       onScroll={() => setHint(null)}
       className={cn(
-        // The padding is room for the focus ring, which the scroll box would cut off.
-        'relative -m-1 flex flex-col gap-0.5 overflow-x-hidden overflow-y-auto p-1',
+        // As wide as the whole column, so that the shades reach its edges. The padding is also room for the
+        // focus ring, which the scroll box would cut off: 4px, whatever the scale.
+        'menu-scroll relative -mx-3 -my-1.5 flex scroll-p-1.5 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-3 py-1.5',
         // A scroll bar that takes up width would leave none for the icons.
         collapsed && '[scrollbar-width:none]',
       )}
@@ -105,7 +117,7 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
           className="flex flex-col gap-0.5"
         >
           {heading && (
-            <div aria-hidden className="text-muted relative flex h-7 items-end overflow-hidden px-2.5 pb-1 text-xs whitespace-nowrap">
+            <div aria-hidden className="text-muted relative flex h-7 items-end overflow-clip px-2.5 pb-1 text-xs whitespace-nowrap">
               <span className={cn('transition-opacity duration-150', collapsed && 'opacity-0')}>{t(heading)}</span>
               <span
                 className={cn(

@@ -15,6 +15,10 @@ import { currentRoom } from '@/lib/room';
 import { today } from '@/lib/dates';
 import { getPreferences } from '@/lib/preferences-server';
 
+/** The menu glides between its two widths, and the page takes what the menu gives up (`--menu-w` in globals.css). */
+const menuWidth =
+  'md:transition-[--menu-w] md:duration-200 md:ease-out md:group-data-[menu=collapsed]/shell:[--menu-w:3.75]';
+
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { user, room, db } = await currentRoom();
   const [t, overdueCount, { menuCollapsed }] = await Promise.all([
@@ -36,9 +40,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       */}
       <aside
         className={cn(
-          'bg-surface hidden p-3 md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-r',
-          'md:transition-[width] md:duration-200 md:ease-out',
-          'md:group-data-[menu=collapsed]/shell:z-30 md:group-data-[menu=collapsed]/shell:w-[calc(3.75rem+1px)]',
+          'bg-surface hidden p-3 md:sticky md:top-0 md:flex md:h-dvh md:shrink-0 md:flex-col md:border-r',
+          'md:w-[calc(var(--menu-w)*1rem+1px)] md:group-data-[menu=collapsed]/shell:z-30',
+          menuWidth,
         )}
       >
         <div className="mb-3 flex items-start">
@@ -57,7 +61,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <MenuToggle />
         </div>
         <Sidebar overdueCount={overdueCount} />
-        <AppVersion className="mt-auto px-2.5 pt-3 group-data-[menu=collapsed]/shell:hidden" />
+        <AppVersion className="mt-auto overflow-clip px-2.5 pt-3 whitespace-nowrap group-data-[menu=collapsed]/shell:hidden" />
         <AppVersion short className="-mx-3 mt-auto hidden pt-3 text-center group-data-[menu=collapsed]/shell:block" />
       </aside>
       <Suspense fallback={null}>
@@ -66,13 +70,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </Suspense>
       <div className="flex w-full max-w-full min-w-0 flex-1 flex-col">
         <Topbar user={user} roomName={room.name} />
-        {/* The page takes the width the collapsed menu gave up (72 + 14 - 3.75rem): more room on a wide screen too. */}
-        <main
-          className={cn(
-            'mx-auto w-full max-w-6xl flex-1 p-3 sm:p-4 md:p-6',
-            'md:transition-[max-width] md:duration-200 md:ease-out md:group-data-[menu=collapsed]/shell:max-w-[82.25rem]',
-          )}
-        >
+        {/* 72rem beside the expanded menu, more beside the strip: together with the menu always 86rem. */}
+        <main className={cn('mx-auto w-full max-w-[calc((86-var(--menu-w))*1rem)] flex-1 p-3 sm:p-4 md:p-6', menuWidth)}>
           <RoomProvider roomId={room.id}>
             <PageTransition>{children}</PageTransition>
           </RoomProvider>

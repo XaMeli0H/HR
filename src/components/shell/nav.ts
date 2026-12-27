@@ -43,5 +43,5 @@ export const NAV_GROUPS: ReadonlyArray<{ heading: string | null; items: Readonly
   },
 ];
 
-/** The same items in one row, without groups. */
+/** The same items in one list, without groups. */
 export const NAV_ITEMS: ReadonlyArray<NavItem> = NAV_GROUPS.flatMap((group) => group.items);

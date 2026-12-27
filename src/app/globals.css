@@ -64,6 +64,16 @@
   --color-bed-overdue: var(--bed-overdue);
 }
 
+/*
+ * The width of the left menu in rem, as a bare number. This number glides when the menu is collapsed
+ * or expanded, and the widths are computed from it: a new scale changes them at once, like the page.
+ */
+@property --menu-w {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 14;
+}
+
 /* Diagonal stripes over a filled bed status (soon free, booked, closed). */
 @utility stripes {
   background-image: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.22) 0 5px, transparent 5px 10px);
@@ -119,6 +129,20 @@
 
   .table-scroll:focus-visible {
     outline-offset: 0.125rem;
+  }
+
+  /*
+   * The left menu in a low window: made the same way, a shade at the top or the bottom edge where
+   * more items are hidden. An even band: on a strip this narrow a rounded one is hardly seen.
+   */
+  .menu-scroll {
+    background:
+      linear-gradient(to bottom, var(--surface) 30%, transparent) center top / 100% 2rem no-repeat local,
+      linear-gradient(to top, var(--surface) 30%, transparent) center bottom / 100% 2rem no-repeat local,
+      linear-gradient(to bottom, color-mix(in oklab, var(--fg) 22%, transparent), transparent)
+        center top / 100% 1rem no-repeat scroll,
+      linear-gradient(to top, color-mix(in oklab, var(--fg) 22%, transparent), transparent)
+        center bottom / 100% 1rem no-repeat scroll;
   }
 }
 
