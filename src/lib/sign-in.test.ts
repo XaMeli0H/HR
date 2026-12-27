@@ -323,20 +323,34 @@ describe('what signIn keeps in the database', () => {
     expect(await signIn(db, 'anna', 'password1', HOME, T + 29 * MINUTE)).toMatchObject({ ok: true });
   });
 
-  it('leaves no closed record where the clean-up would read it without dropping it', async () => {
+  /**
+   * On every attempt, for any login, the clean-up reads the records counted from more than
+   * fifteen minutes ago. One that it may not drop yet, being closed still, must not be among
+   * them: whoever sends many logins closed like this would make every attempt read them all.
+   */
+  function readInVain(db: BaseDb, at: number) {
+    return db
+      .select()
+      .from(loginAttempts)
+      .where(and(lte(loginAttempts.since, at - 15 * MINUTE), gt(loginAttempts.lockedUntil, at)));
+  }
+
+  it('leaves no record closed for an address where the clean-up would read it without dropping it', async () => {
     const { db } = await roomWithAnna();
     await guess(db, 'anna', 4, T);
     // The fifth wrong password comes fourteen minutes after the first: closed until T + 29 minutes.
     expect(await signIn(db, 'anna', 'wrong', HOME, T + 14 * MINUTE)).toEqual(CLOSED);
-    // On every attempt, for any login, the clean-up reads the records counted from more than
-    // fifteen minutes ago. One that it may not drop yet must not be among them: whoever sends
-    // many logins closed like this would make every attempt read them all.
-    const at = T + 20 * MINUTE;
-    const readInVain = await db
-      .select()
-      .from(loginAttempts)
-      .where(and(lte(loginAttempts.since, at - 15 * MINUTE), gt(loginAttempts.lockedUntil, at)));
-    expect(readInVain).toHaveLength(0);
+    expect(await readInVain(db, T + 20 * MINUTE)).toHaveLength(0);
+  });
+
+  it('leaves no record closed for everybody where the clean-up would read it without dropping it', async () => {
+    const { db } = await roomWithAnna();
+    await guessFromMany(db, 'anna', T, 19);
+    // The twentieth wrong password comes fourteen minutes after the first, from one more
+    // address: the login is closed for everybody until T + 29 minutes.
+    expect(await signIn(db, 'anna', 'wrong', HOME, T + 14 * MINUTE)).toEqual(CLOSED);
+    expect(await signIn(db, 'anna', 'password1', ELSEWHERE, T + 20 * MINUTE)).toEqual(CLOSED);
+    expect(await readInVain(db, T + 20 * MINUTE)).toHaveLength(0);
   });
 });
 

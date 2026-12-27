@@ -847,7 +847,7 @@ export const loginAttempts = sqliteTable(
     login: text('login').notNull(),
     /** sha256 of the login together with the address; '' is the record of all addresses together */
     source: text('source').notNull(),
-    /** how many passwords were tried since `since` (a right one ends the count: the record goes) */
+    /** how many passwords were tried in this count (a right one ends the count: the record goes) */
     failures: integer('failures').notNull(),
     /** when the count began (ms); of a closed record, when it closed */
     since: integer('since').notNull(),
