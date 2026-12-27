@@ -77,8 +77,8 @@ describe('upload command in its own process group', () => {
     // pid file even while the rest of the suite loads the machine.
     // The wrapper is handed to /bin/sh rather than launched as a program itself: the first
     // launch of a program file written a moment ago can be held up by the system (on macOS
-    // 0.15–0.4 s as a rule, over 2 s at times on a busy machine), and that would come out of
-    // these two seconds.
+    // 0.15–0.4 s as a rule; on a busy machine about one launch in three hundred took over
+    // 2 s), and that would come out of these two seconds.
     const result = await runBackup(options({ uploadCommand: `/bin/sh "${wrapper}" {file}`, uploadTimeoutMs: 2000 }));
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(result.ok).toBe(false);
