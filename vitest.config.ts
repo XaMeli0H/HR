@@ -8,5 +8,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Vitest's default is 5 s a test. The heaviest database tests take up to a second on a free
+    // computer and several times longer on a busy one, where the default failed a test with
+    // nothing wrong in the program. Tests that need more (backups, scale) set their own limit.
+    testTimeout: 20_000,
   },
 });
