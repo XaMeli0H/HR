@@ -31,9 +31,14 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
   const [hint, setHint] = useState<{ href: string; top: number } | null>(null);
   const menu = useRef<HTMLElement>(null);
 
-  // In a low window the menu scrolls: the open section is brought into view, after a reload too.
+  // In a low window the menu scrolls. The open section is brought into view when another one is opened and
+  // whenever the menu changes its size: as the page loads, with a new scale or in another window.
   useEffect(() => {
-    menu.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    const nav = menu.current;
+    if (!nav) return;
+    const observer = new ResizeObserver(() => nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }));
+    observer.observe(nav);
+    return () => observer.disconnect();
   }, [pathname]);
 
   function showHint(href: string, link: HTMLElement) {
@@ -59,7 +64,8 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
         className={cn(
           'flex shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm whitespace-nowrap transition-colors duration-150',
           // Clip, not hidden: a search on the page would scroll to the invisible name and push the icon out.
-          drawer ? 'py-2.5' : 'relative h-9 overflow-clip',
+          // In focus above the next item: the background of the open section would cover the ring.
+          drawer ? 'py-2.5' : 'relative h-9 overflow-clip focus-visible:z-10',
           active ? 'bg-accent-soft text-accent font-medium' : 'text-fg hover:bg-surface-hover',
         )}
       >
