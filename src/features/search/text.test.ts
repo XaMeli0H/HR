@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { foldText } from './text';
+
+describe('foldText', () => {
+  it('lowercases, also Cyrillic letters', () => {
+    expect(foldText('Ищу РАБОТУ Сварщиком')).toBe('ищу работу сварщиком');
+    expect(foldText('Looking FOR a Job')).toBe('looking for a job');
+  });
+
+  it('treats ё as е', () => {
+    expect(foldText('Ёлка и ещё одна ёлка')).toBe('елка и еще одна елка');
+    // the decomposed form: е followed by a combining diaeresis
+    expect(foldText('е\u0308лка')).toBe('елка');
+  });
+
+  it('keeps the other Cyrillic letters as they are', () => {
+    expect(foldText('Район, мой, їжак, ўзор')).toBe('район, мой, їжак, ўзор');
+    // a decomposed й is the same letter
+    expect(foldText('мои\u0306')).toBe('мой');
+  });
+
+  it('drops the diacritics of Latin letters: Romanian is written with and without them', () => {
+    expect(foldText('CAUT de LUCRU în Germania, ȘOFER')).toBe('caut de lucru in germania, sofer');
+    expect(foldText('Țară, fără, câine')).toBe('tara, fara, caine');
+    // the cedilla forms from old keyboards are the same letters
+    expect(foldText('şofer, ţară')).toBe('sofer, tara');
+    expect(foldText('Schönefeld')).toBe('schonefeld');
+  });
+
+  it('turns every run of spaces, tabs and line breaks into one space and trims', () => {
+    expect(foldText('  ищу \t работу\r\n\n  в   Берлине \u00a0 ')).toBe('ищу работу в берлине');
+  });
+
+  it('unifies look-alike forms of the same character', () => {
+    // full-width letters and digits, a ligature
+    expect(foldText('ＴＥＬ ０６９')).toBe('tel 069');
+    expect(foldText('ﬁrma')).toBe('firma');
+  });
+
+  it('does not tell kinds of quotes and dashes apart', () => {
+    expect(foldText('«Работа» — “сразу”, ‘да’')).toBe('"работа" - "сразу", \'да\'');
+    expect(foldText('2–3 года, 8‑часовой день')).toBe('2-3 года, 8-часовой день');
+  });
+
+  it('keeps digits and the rest of punctuation as they are', () => {
+    expect(foldText('+373 (69) 555-010, @ion_ceban')).toBe('+373 (69) 555-010, @ion_ceban');
+  });
+
+  it('gives an empty string for an empty or blank text', () => {
+    expect(foldText('')).toBe('');
+    expect(foldText(' \n\t ')).toBe('');
+  });
+
+  it('gives the same result when applied twice', () => {
+    const once = foldText('  Ёж   ＡＢＣ\nﬁ  «Țară» — мой ');
+    expect(foldText(once)).toBe(once);
+  });
+});

@@ -1,0 +1,90 @@
+{
+  "title": "Search",
+  "tabs": {
+    "findings": "Findings",
+    "rejected": "Rejected",
+    "requests": "Requests",
+    "sources": "Sources",
+    "stats": "Totals"
+  },
+  "words": {
+    "verdicts": {
+      "fits": "Fits",
+      "maybe": "Clarify",
+      "no": "Doesn't fit"
+    },
+    "ratings": {
+      "none": "Not rated",
+      "good": "Good",
+      "bad": "Not good"
+    },
+    "conditionKinds": {
+      "must": "Required",
+      "exclude": "Excludes",
+      "plus": "Nice to have",
+      "minus": "Unwanted"
+    },
+    "requestKinds": {
+      "candidate": "Candidates",
+      "other": "Other"
+    },
+    "requestStates": {
+      "active": "Active",
+      "paused": "Paused",
+      "archived": "Archived"
+    },
+    "answers": {
+      "yes": "yes",
+      "no": "no",
+      "unknown": "unknown"
+    },
+    "contactTypes": {
+      "phone": "Phone",
+      "telegram": "Telegram",
+      "whatsapp": "WhatsApp",
+      "viber": "Viber",
+      "email": "Email",
+      "link": "Link",
+      "other": "Other"
+    },
+    "sourceKinds": {
+      "manual": "Pasted by hand"
+    },
+    "steps": {
+      "parse": "Request text parsing",
+      "screen": "Screening",
+      "review": "Detailed review"
+    }
+  },
+  "errors": {
+    "notFound": "Not found: it may have been deleted already",
+    "disabled": "Search is not turned on for this room",
+    "ownerOnly": "Only the room owner can delete",
+    "titleRequired": "Enter a name for the request",
+    "textRequired": "Describe in words what we are looking for",
+    "mustRequired": "At least one required condition is needed",
+    "conditionRequired": "A condition cannot be empty",
+    "tooManyConditions": "Too many conditions: 30 at most",
+    "tooLong": "The text is too long",
+    "vacancyNotFound": "Vacancy not found",
+    "requestRequired": "Choose a request",
+    "archived": "The request is archived: bring it back to work first",
+    "pasteEmpty": "Paste the text of the post",
+    "tooManyItems": "Too many posts at once: 200 at most",
+    "urlInvalid": "The link must start with http:// or https://",
+    "limitReached": "The monthly AI spending limit is used up. The host can raise it",
+    "noKey": "The AI service key is not set, so the review does not work. Contact the host",
+    "aiFailed": "The AI service did not answer. Try again",
+    "aiBusy": "The AI service is overloaded. Try again in a few minutes",
+    "draftFailed": "The AI could not parse the request text. Fill in the conditions by hand",
+    "limitRequired": "Enter the monthly spending limit",
+    "limitInvalid": "The limit is a whole number of dollars from 1 to 10,000"
+  },
+  "host": {},
+  "queue": {},
+  "findings": {},
+  "rejected": {},
+  "requests": {},
+  "sources": {},
+  "stats": {}
+}

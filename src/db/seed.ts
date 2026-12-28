@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { closeDb, createDb, dbConfig, inRoom, type BaseDb, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import { seedBulk } from '@/db/seed-bulk';
+import { seedSearch } from '@/db/seed-search';
 import type { ExpenseCategory, ReimbursableBy } from '@/db/enums';
 import { candidates, housingBeds, housingLocations, stageHistory } from '@/db/schema';
 import { changeStage, createCandidate, setStatus, type Candidate, type CandidateInput } from '@/features/candidates/service';
@@ -565,6 +566,7 @@ export async function seedRoom(db: Db, userId: number, options: Pick<SeedOptions
   await seedDeadlines(ctx, people);
   await seedContacts(ctx, people);
   await withToday(ctx.today, () => seedHousing(ctx));
+  await seedSearch(db, userId, now);
   if (options.bulk) await seedBulk(db, options.bulk, userId);
 }
 

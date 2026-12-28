@@ -176,3 +176,68 @@ export type OfferReaction = (typeof OFFER_REACTIONS)[number];
 /** How a page was opened: `load` = fresh (address bar, refresh, first visit), `nav` = a link inside the app. */
 export const PAGE_TIMING_KINDS = ['load', 'nav'] as const;
 export type PageTimingKind = (typeof PAGE_TIMING_KINDS)[number];
+
+/*
+ * Search: a room describes what it is looking for (a "request" with conditions), adverts
+ * are brought in ("items"), and the program sorts them: a quick screen first, then a
+ * detailed review of every advert against every request it may suit (a "match").
+ */
+
+/** What a request looks for: people for work, or anything else (a flat, a sofa). */
+export const SEARCH_REQUEST_KINDS = ['candidate', 'other'] as const;
+export type SearchRequestKind = (typeof SEARCH_REQUEST_KINDS)[number];
+
+/** `paused` does not see new adverts; `archived` is closed but stays in the totals. */
+export const SEARCH_REQUEST_STATES = ['active', 'paused', 'archived'] as const;
+export type SearchRequestState = (typeof SEARCH_REQUEST_STATES)[number];
+
+/**
+ * `must` has to hold and `exclude` rules an advert out: these two decide the verdict.
+ * `plus` and `minus` only move a finding up or down the list.
+ */
+export const SEARCH_CONDITION_KINDS = ['must', 'exclude', 'plus', 'minus'] as const;
+export type SearchConditionKind = (typeof SEARCH_CONDITION_KINDS)[number];
+
+/** Who worded a condition: an employee, or the program when it read the request's text. */
+export const SEARCH_CONDITION_ORIGINS = ['user', 'ai'] as const;
+export type SearchConditionOrigin = (typeof SEARCH_CONDITION_ORIGINS)[number];
+
+/** A condition switched `off` is kept but not checked. */
+export const SEARCH_CONDITION_STATES = ['active', 'off'] as const;
+export type SearchConditionState = (typeof SEARCH_CONDITION_STATES)[number];
+
+/** Where adverts come from. `manual`: an employee pasted the text. */
+export const SEARCH_SOURCE_KINDS = ['manual'] as const;
+export type SearchSourceKind = (typeof SEARCH_SOURCE_KINDS)[number];
+
+/** A row in a queue: `taken` while a portion works on it, `error` after three failures. */
+export const SEARCH_QUEUE_STATES = ['waiting', 'taken', 'done', 'error'] as const;
+export type SearchQueueState = (typeof SEARCH_QUEUE_STATES)[number];
+
+/** Why a match exists: the quick screen let it through, or a person picked it out of the rejected. */
+export const SEARCH_MATCH_REASONS = ['screen', 'manual'] as const;
+export type SearchMatchReason = (typeof SEARCH_MATCH_REASONS)[number];
+
+/** The program's conclusion about an advert for a request. */
+export const SEARCH_VERDICTS = ['fits', 'maybe', 'no'] as const;
+export type SearchVerdict = (typeof SEARCH_VERDICTS)[number];
+
+/** A person's mark on a match; the program learns from these. */
+export const SEARCH_RATINGS = ['none', 'good', 'bad'] as const;
+export type SearchRating = (typeof SEARCH_RATINGS)[number];
+
+/** What the program found in an advert about one condition. */
+export const SEARCH_ANSWERS = ['yes', 'no', 'unknown'] as const;
+export type SearchAnswerValue = (typeof SEARCH_ANSWERS)[number];
+
+/** What a paid call was for: reading a request's text, the quick screen, the detailed review. */
+export const SEARCH_USAGE_STEPS = ['parse', 'screen', 'review'] as const;
+export type SearchUsageStep = (typeof SEARCH_USAGE_STEPS)[number];
+
+/** `reserved`: set aside before the call, the most it can cost; `done`: what it did cost. */
+export const SEARCH_USAGE_STATES = ['reserved', 'done'] as const;
+export type SearchUsageState = (typeof SEARCH_USAGE_STATES)[number];
+
+/** How to reach the author of an advert. */
+export const SEARCH_CONTACT_TYPES = ['phone', 'telegram', 'whatsapp', 'viber', 'email', 'link', 'other'] as const;
+export type SearchContactType = (typeof SEARCH_CONTACT_TYPES)[number];

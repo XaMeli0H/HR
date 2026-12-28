@@ -1,4 +1,5 @@
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { type AnySQLiteColumn, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { LOCALES } from '@/i18n/config';
 import { CURRENCIES } from '@/lib/money';
 import { STAGES } from '@/lib/stages';
 import {
@@ -31,6 +32,21 @@ import {
   OFFER_REACTIONS,
   RECRUITMENT_DIRECTIONS,
   PAGE_TIMING_KINDS,
+  SEARCH_CONDITION_KINDS,
+  SEARCH_CONDITION_ORIGINS,
+  SEARCH_CONDITION_STATES,
+  SEARCH_MATCH_REASONS,
+  SEARCH_QUEUE_STATES,
+  SEARCH_RATINGS,
+  SEARCH_REQUEST_KINDS,
+  SEARCH_REQUEST_STATES,
+  SEARCH_SOURCE_KINDS,
+  SEARCH_USAGE_STATES,
+  SEARCH_USAGE_STEPS,
+  SEARCH_VERDICTS,
+  type SearchAnswerValue,
+  type SearchConditionKind,
+  type SearchContactType,
 } from './enums';
 
 /*
@@ -812,6 +828,288 @@ export const auditLog = sqliteTable(
     data: text('data'),
   },
   (t) => [index('auditLog_room').on(t.roomId), index('auditLog_entity').on(t.entity, t.entityId)],
+);
+
+/*
+ * Search (docs/Поиск.md). A room says what it is looking for (requests with conditions),
+ * adverts are brought in (items), and the program sorts them in two paid steps: a quick
+ * screen of an advert against all live requests, then a detailed review of the advert
+ * against each request it may suit (matches). People rate the findings, and the ratings
+ * go back into the review as examples. Off for a room unless the host turns it on.
+ */
+
+/** A request's text sorted out: what the model is told to look for. Free text; empty when not said. */
+export type SearchBrief = {
+  /** what is sought, in a phrase */
+  looking: string;
+  /** whose adverts are wanted: the one who offers it or the one who seeks it */
+  author: string;
+  geography: string;
+  languages: string;
+  /** what to pull out of an advert: price, district, phone... */
+  extract: string[];
+};
+
+/** What the review found about one condition, with the condition's wording at that moment. */
+export type SearchAnswer = {
+  conditionId: number;
+  kind: SearchConditionKind;
+  text: string;
+  answer: SearchAnswerValue;
+  /** the advert's own words the answer rests on; null when there are none */
+  quote: string | null;
+};
+
+/** Something pulled out of an advert: `key` is what was asked for (price, district...). */
+export type SearchFact = { key: string; value: string };
+
+export type SearchContact = { type: SearchContactType; value: string };
+
+export const searchRequests = sqliteTable(
+  'searchRequests',
+  {
+    id: id(),
+    roomId: roomId(),
+    kind: text('kind', { enum: SEARCH_REQUEST_KINDS }).notNull(),
+    title: text('title').notNull(),
+    /** what the employee typed, in their own words */
+    text: text('text').notNull(),
+    brief: text('brief', { mode: 'json' }).$type<SearchBrief>().notNull(),
+    /** the language the explanations are written in */
+    language: text('language', { enum: LOCALES }).notNull().default('ru'),
+    /** a request for candidates may serve a vacancy; the vacancy can go, the request stays */
+    vacancyId: integer('vacancyId').references(() => vacancies.id, { onDelete: 'set null' }),
+    state: text('state', { enum: SEARCH_REQUEST_STATES }).notNull().default('active'),
+    /** grows when the conditions or the brief change; a match remembers the version it was reviewed under */
+    version: integer('version').notNull().default(1),
+    createdByUserId: integer('createdByUserId').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: integer('updatedAt').notNull(),
+  },
+  (t) => [index('searchRequests_room').on(t.roomId, t.state)],
+);
+
+/** One condition of a request. A live request has at least one active `must`. */
+export const searchConditions = sqliteTable(
+  'searchConditions',
+  {
+    id: id(),
+    roomId: roomId(),
+    requestId: integer('requestId')
+      .notNull()
+      .references(() => searchRequests.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: SEARCH_CONDITION_KINDS }).notNull(),
+    text: text('text').notNull(),
+    origin: text('origin', { enum: SEARCH_CONDITION_ORIGINS }).notNull().default('user'),
+    state: text('state', { enum: SEARCH_CONDITION_STATES }).notNull().default('active'),
+    /** order on the screen */
+    position: integer('position').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index('searchConditions_request').on(t.requestId)],
+);
+
+/** A place adverts come from: a group, a channel, a site; for pasted text, whatever the employee called it. */
+export const searchSources = sqliteTable(
+  'searchSources',
+  {
+    id: id(),
+    roomId: roomId(),
+    kind: text('kind', { enum: SEARCH_SOURCE_KINDS }).notNull(),
+    /** the place's own id on its platform; for pasted text, a key made from the title */
+    externalId: text('externalId').notNull(),
+    title: text('title').notNull(),
+    url: text('url'),
+    enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('searchSources_place').on(t.roomId, t.kind, t.externalId)],
+);
+
+/**
+ * An advert as it came in. The same text from the same author, or with the same contacts,
+ * is kept once: a repeat is a row without text that points at the first one (`sameAsId`).
+ * Lives 14 days, longer only while a finding needs it.
+ */
+export const searchItems = sqliteTable(
+  'searchItems',
+  {
+    id: id(),
+    roomId: roomId(),
+    sourceId: integer('sourceId')
+      .notNull()
+      .references(() => searchSources.id, { onDelete: 'cascade' }),
+    /** the advert's own id in its source; pasted text has none, so each paste gets a random one */
+    externalId: text('externalId').notNull(),
+    authorName: text('authorName'),
+    /** who wrote it, as `<source kind>:<id or name>`; null when unknown, and null never equals null */
+    authorKey: text('authorKey'),
+    /** null on a repeat: the text is the first one's */
+    text: text('text'),
+    /** the text in lower case for the word search: SQLite's own lower() and LIKE fold Latin letters only */
+    folded: text('folded'),
+    url: text('url'),
+    /** when it was published, if the source says */
+    postedAt: integer('postedAt'),
+    receivedAt: integer('receivedAt').notNull(),
+    /** fingerprint of the text without phones and links */
+    textHash: text('textHash').notNull(),
+    /** fingerprint of the phones and links in the text; null when it has none */
+    contactsHash: text('contactsHash'),
+    /** set on a repeat: the first advert with this text from this author */
+    sameAsId: integer('sameAsId').references((): AnySQLiteColumn => searchItems.id, { onDelete: 'cascade' }),
+    /** the same text also came from somebody else */
+    similar: integer('similar', { mode: 'boolean' }).notNull().default(false),
+    /** the quick screen's queue */
+    screenState: text('screenState', { enum: SEARCH_QUEUE_STATES }).notNull().default('waiting'),
+    /** who holds the row while it is `taken`, and until when; a claim past its time is free again */
+    claimToken: text('claimToken'),
+    claimUntil: integer('claimUntil'),
+    attempts: integer('attempts').notNull().default(0),
+    /** ids of the requests the quick screen has already shown this advert to */
+    seenBy: text('seenBy', { mode: 'json' })
+      .$type<number[]>()
+      .notNull()
+      .$defaultFn(() => []),
+    /** past this moment it is not shown, and is deleted once no finding holds it */
+    expiresAt: integer('expiresAt').notNull(),
+  },
+  (t) => [
+    uniqueIndex('searchItems_external').on(t.sourceId, t.externalId),
+    index('searchItems_queue').on(t.roomId, t.screenState),
+    index('searchItems_text').on(t.roomId, t.textHash),
+    index('searchItems_sameAs').on(t.sameAsId),
+    index('searchItems_expires').on(t.expiresAt),
+  ],
+);
+
+/**
+ * An advert against a request: first a row in the detailed review's queue, then its result.
+ * A finding is a match the program called `fits` or `maybe`, or one a person rated `good`.
+ */
+export const searchMatches = sqliteTable(
+  'searchMatches',
+  {
+    id: id(),
+    roomId: roomId(),
+    requestId: integer('requestId')
+      .notNull()
+      .references(() => searchRequests.id, { onDelete: 'cascade' }),
+    itemId: integer('itemId')
+      .notNull()
+      .references(() => searchItems.id, { onDelete: 'cascade' }),
+    reason: text('reason', { enum: SEARCH_MATCH_REASONS }).notNull(),
+    /** the detailed review's queue; claims work as in `searchItems` */
+    state: text('state', { enum: SEARCH_QUEUE_STATES }).notNull().default('waiting'),
+    claimToken: text('claimToken'),
+    claimUntil: integer('claimUntil'),
+    attempts: integer('attempts').notNull().default(0),
+    /** the request's version the review was made under */
+    requestVersion: integer('requestVersion'),
+    /** null until reviewed */
+    verdict: text('verdict', { enum: SEARCH_VERDICTS }),
+    /** 0..100; only orders the findings, never decides the verdict */
+    score: integer('score'),
+    explanation: text('explanation'),
+    toClarify: text('toClarify'),
+    answers: text('answers', { mode: 'json' }).$type<SearchAnswer[]>(),
+    facts: text('facts', { mode: 'json' }).$type<SearchFact[]>(),
+    contacts: text('contacts', { mode: 'json' }).$type<SearchContact[]>(),
+    rating: text('rating', { enum: SEARCH_RATINGS }).notNull().default('none'),
+    ratingReason: text('ratingReason'),
+    ratedByUserId: integer('ratedByUserId').references(() => users.id, { onDelete: 'set null' }),
+    ratedAt: integer('ratedAt'),
+    /** put out of sight by a person; says nothing about quality and keeps the rating */
+    hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+    /** the candidate made from this finding */
+    candidateId: integer('candidateId').references(() => candidates.id, { onDelete: 'set null' }),
+    movedAt: integer('movedAt'),
+    createdAt: createdAt(),
+    reviewedAt: integer('reviewedAt'),
+    /** null: kept for as long as the request lives (a rated match) */
+    expiresAt: integer('expiresAt'),
+  },
+  (t) => [
+    uniqueIndex('searchMatches_pair').on(t.requestId, t.itemId),
+    index('searchMatches_item').on(t.itemId),
+    index('searchMatches_queue').on(t.roomId, t.state),
+  ],
+);
+
+/**
+ * Every paid call to the model, one row per attempt. The most the call can cost is set
+ * aside before it (`reserved`) and replaced with what it did cost after it (`done`); a
+ * reservation whose call may have been charged stays and counts as spent. This is the
+ * room's bill: it outlives requests and "wipe everything collected".
+ */
+export const searchUsage = sqliteTable(
+  'searchUsage',
+  {
+    id: id(),
+    roomId: roomId(),
+    /** `YYYY-MM`, UTC: the limit is monthly */
+    month: text('month').notNull(),
+    /** `YYYY-MM-DD`, UTC */
+    day: text('day').notNull(),
+    step: text('step', { enum: SEARCH_USAGE_STEPS }).notNull(),
+    requestId: integer('requestId').references(() => searchRequests.id, { onDelete: 'set null' }),
+    model: text('model').notNull(),
+    state: text('state', { enum: SEARCH_USAGE_STATES }).notNull(),
+    /** millionths of a US dollar */
+    costMicroUsd: integer('costMicroUsd').notNull(),
+    /** tokens read (cached ones included) and written */
+    inputTokens: integer('inputTokens').notNull().default(0),
+    outputTokens: integer('outputTokens').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index('searchUsage_month').on(t.roomId, t.month), index('searchUsage_request').on(t.requestId)],
+);
+
+/** Daily counts per source. Counts outlive the adverts they count. Days are UTC. */
+export const searchDailySources = sqliteTable(
+  'searchDailySources',
+  {
+    roomId: roomId(),
+    day: text('day').notNull(),
+    sourceId: integer('sourceId')
+      .notNull()
+      .references(() => searchSources.id, { onDelete: 'cascade' }),
+    /** everything that came in */
+    received: integer('received').notNull().default(0),
+    /** of those, repeats of an advert already here */
+    repeats: integer('repeats').notNull().default(0),
+    /** of those, thrown away before any model saw them: empty, too short, too old */
+    dropped: integer('dropped').notNull().default(0),
+    /** the quick screen found no request they could suit */
+    screenedOut: integer('screenedOut').notNull().default(0),
+    /** deleted by age before they were sorted */
+    expired: integer('expired').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.roomId, t.day, t.sourceId] }), index('searchDailySources_source').on(t.sourceId)],
+);
+
+/** Daily counts per source and request: how the detailed reviews ended. */
+export const searchDailyRequests = sqliteTable(
+  'searchDailyRequests',
+  {
+    roomId: roomId(),
+    day: text('day').notNull(),
+    sourceId: integer('sourceId')
+      .notNull()
+      .references(() => searchSources.id, { onDelete: 'cascade' }),
+    requestId: integer('requestId')
+      .notNull()
+      .references(() => searchRequests.id, { onDelete: 'cascade' }),
+    reviewed: integer('reviewed').notNull().default(0),
+    fits: integer('fits').notNull().default(0),
+    maybe: integer('maybe').notNull().default(0),
+    no: integer('no').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roomId, t.day, t.sourceId, t.requestId] }),
+    index('searchDailyRequests_source').on(t.sourceId),
+    index('searchDailyRequests_request').on(t.requestId),
+  ],
 );
 
 /**

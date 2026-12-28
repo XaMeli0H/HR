@@ -24,6 +24,7 @@ export const NAMESPACES = [
   'rooms',
   'housing',
   'speed',
+  'search',
 ] as const;
 
 export function toLocale(value: string | undefined): Locale {

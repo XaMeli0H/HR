@@ -1,0 +1,90 @@
+{
+  "title": "Căutare",
+  "tabs": {
+    "findings": "Rezultate",
+    "rejected": "Respinse",
+    "requests": "Cereri",
+    "sources": "Surse",
+    "stats": "Statistici"
+  },
+  "words": {
+    "verdicts": {
+      "fits": "Se potrivește",
+      "maybe": "De clarificat",
+      "no": "Nu se potrivește"
+    },
+    "ratings": {
+      "none": "Fără notă",
+      "good": "E bun",
+      "bad": "Nu e bun"
+    },
+    "conditionKinds": {
+      "must": "Obligatorie",
+      "exclude": "Exclude",
+      "plus": "De dorit",
+      "minus": "Nedorită"
+    },
+    "requestKinds": {
+      "candidate": "Candidați",
+      "other": "Altceva"
+    },
+    "requestStates": {
+      "active": "Activă",
+      "paused": "În pauză",
+      "archived": "În arhivă"
+    },
+    "answers": {
+      "yes": "da",
+      "no": "nu",
+      "unknown": "necunoscut"
+    },
+    "contactTypes": {
+      "phone": "Telefon",
+      "telegram": "Telegram",
+      "whatsapp": "WhatsApp",
+      "viber": "Viber",
+      "email": "E-mail",
+      "link": "Link",
+      "other": "Altele"
+    },
+    "sourceKinds": {
+      "manual": "Introdus manual"
+    },
+    "steps": {
+      "parse": "Analiza textului cererii",
+      "screen": "Triere",
+      "review": "Analiză detaliată"
+    }
+  },
+  "errors": {
+    "notFound": "Nu a fost găsit: poate a fost deja șters",
+    "disabled": "Secțiunea «Căutare» nu este activată pentru această cameră",
+    "ownerOnly": "Doar proprietarul camerei poate șterge",
+    "titleRequired": "Indicați denumirea cererii",
+    "textRequired": "Descrieți în cuvinte ce căutăm",
+    "mustRequired": "Este nevoie de cel puțin o condiție obligatorie",
+    "conditionRequired": "Condiția nu poate fi goală",
+    "tooManyConditions": "Prea multe condiții: cel mult 30",
+    "tooLong": "Text prea lung",
+    "vacancyNotFound": "Postul vacant nu a fost găsit",
+    "requestRequired": "Alegeți cererea",
+    "archived": "Cererea este în arhivă: mai întâi readuceți-o în lucru",
+    "pasteEmpty": "Inserați textul anunțului",
+    "tooManyItems": "Prea multe anunțuri odată: cel mult 200",
+    "urlInvalid": "Linkul trebuie să înceapă cu http:// sau https://",
+    "limitReached": "Limita lunară de cheltuieli pentru IA a fost atinsă. O poate mări gazda",
+    "noKey": "Cheia serviciului de IA nu este setată, de aceea analiza nu funcționează. Adresați-vă gazdei",
+    "aiFailed": "Serviciul de IA nu a răspuns. Încercați din nou",
+    "aiBusy": "Serviciul de IA este supraîncărcat. Încercați peste câteva minute",
+    "draftFailed": "IA nu a putut analiza textul cererii. Completați condițiile manual",
+    "limitRequired": "Indicați limita lunară de cheltuieli",
+    "limitInvalid": "Limita este un număr întreg de dolari, de la 1 la 10 000"
+  },
+  "host": {},
+  "queue": {},
+  "findings": {},
+  "rejected": {},
+  "requests": {},
+  "sources": {},
+  "stats": {}
+}

@@ -35,6 +35,14 @@ const ROOM_TABLES = [
   'housingBookings',
   'housingEvents',
   'auditLog',
+  'searchRequests',
+  'searchConditions',
+  'searchSources',
+  'searchItems',
+  'searchMatches',
+  'searchUsage',
+  'searchDailySources',
+  'searchDailyRequests',
 ];
 const TOUCHES_ROOM_DATA = new RegExp(`"(${ROOM_TABLES.join('|')})"`);
 

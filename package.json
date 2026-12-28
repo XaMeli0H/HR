@@ -23,6 +23,7 @@
     "backup:keygen": "node --import tsx src/ops/keygen.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@libsql/client": "0.18.0",
     "@vercel/blob": "2.9.0",
     "age-encryption": "0.3.1",
