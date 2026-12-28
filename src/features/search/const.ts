@@ -54,6 +54,20 @@ export const CONDITIONS_MAX = 30;
 export const SOURCE_TITLE_MAX = 200;
 export const RATING_REASON_MAX = 500;
 export const URL_MAX = 2000;
+export const AUTHOR_NAME_MAX = 120;
+/** One field of the brief (what we look for, who writes, where, in which languages). */
+export const BRIEF_FIELD_MAX = 500;
+/** The most things a request may ask to pull out of an advert, and the length of one. */
+export const EXTRACT_MAX = 12;
+export const EXTRACT_ITEM_MAX = 80;
+
+/** Money of the search is counted in millionths of a dollar: whole numbers, no rounding drift. */
+export const MICRO_PER_USD = 1_000_000;
+/**
+ * Added to the size of a prompt when money is set aside for a call: what the service adds on its
+ * own (the answer format, message framing) must fit into the reservation too.
+ */
+export const RESERVE_MARGIN_TOKENS = 4000;
 
 /** Monthly spending limit of a room: whole dollars, between these bounds. */
 export const LIMIT_MIN_USD = 1;
