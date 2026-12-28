@@ -6,6 +6,8 @@ import { LIMIT_MAX_USD, LIMIT_MIN_USD } from './const';
 
 const ENABLED_KEY = 'searchEnabled';
 const LIMIT_KEY = 'searchMonthlyLimitUsd';
+/** The keys of `roomSettings` that hold the settings of the section. */
+export const SEARCH_SETTING_KEYS = [ENABLED_KEY, LIMIT_KEY];
 const ON = '1';
 const OFF = '0';
 
@@ -27,15 +29,20 @@ function readLimit(stored: string | undefined): number | null {
   return isLimit(value) ? value : null;
 }
 
+/** The settings out of the stored rows of one room: the place that decides how a stored text is read. */
+export function readSearchSettings(rows: ReadonlyArray<{ key: string; value: string }>): SearchSettings {
+  const stored = new Map(rows.map((row) => [row.key, row.value]));
+  const monthlyLimitUsd = readLimit(stored.get(LIMIT_KEY));
+  return { enabled: stored.get(ENABLED_KEY) === ON && monthlyLimitUsd !== null, monthlyLimitUsd };
+}
+
 /** Whether the room has the «Search» section and how much it may spend a month. */
 export async function getSearchSettings(db: Db): Promise<SearchSettings> {
   const rows = await db
     .select()
     .from(roomSettings)
-    .where(and(eq(roomSettings.roomId, db.roomId), inArray(roomSettings.key, [ENABLED_KEY, LIMIT_KEY])));
-  const stored = new Map(rows.map((row) => [row.key, row.value]));
-  const monthlyLimitUsd = readLimit(stored.get(LIMIT_KEY));
-  return { enabled: stored.get(ENABLED_KEY) === ON && monthlyLimitUsd !== null, monthlyLimitUsd };
+    .where(and(eq(roomSettings.roomId, db.roomId), inArray(roomSettings.key, SEARCH_SETTING_KEYS)));
+  return readSearchSettings(rows);
 }
 
 /**
