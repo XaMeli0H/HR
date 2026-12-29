@@ -16,7 +16,7 @@ import {
   REQUEST_TEXT_MAX,
   REQUEST_TITLE_MAX,
 } from './const';
-import { foldText } from './text';
+import { distinctByText } from './text';
 
 /* What the form of a request sends. Used in the browser too: nothing of the server here. */
 
@@ -24,16 +24,6 @@ const TOO_LONG = 'search.errors.tooLong';
 
 const id = z.number().int().positive();
 const briefField = z.string().trim().max(BRIEF_FIELD_MAX, TOO_LONG);
-
-/** Without empty ones and repeats; of two wordings that compare equal the first stays. */
-function distinct(items: string[]): string[] {
-  const seen = new Map<string, string>();
-  for (const item of items) {
-    const key = foldText(item);
-    if (key && !seen.has(key)) seen.set(key, item);
-  }
-  return [...seen.values()];
-}
 
 const condition = z.object({
   id: id.optional(),
@@ -54,7 +44,7 @@ export const requestSchema = z.object({
     languages: briefField,
     extract: z
       .array(z.string().trim().max(EXTRACT_ITEM_MAX, TOO_LONG))
-      .transform(distinct)
+      .transform((items) => distinctByText(items, (item) => item))
       .pipe(z.array(z.string()).max(EXTRACT_MAX, TOO_LONG)),
   }),
   language: z.enum(LOCALES),

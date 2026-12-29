@@ -48,3 +48,13 @@ export function cutText(text: string, max: number, tail = ''): string {
   while (space > 0 && !/\s/.test(text.charAt(space))) space--;
   return text.slice(0, space * 2 >= end ? space : end).trimEnd() + tail;
 }
+
+/** Without empty ones and repeats; of two that compare equal the first stays. */
+export function distinctByText<T>(items: T[], textOf: (item: T) => string): T[] {
+  const seen = new Map<string, T>();
+  for (const item of items) {
+    const key = foldText(textOf(item));
+    if (key && !seen.has(key)) seen.set(key, item);
+  }
+  return [...seen.values()];
+}

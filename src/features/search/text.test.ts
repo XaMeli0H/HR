@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutText, foldText } from './text';
+import { cutText, distinctByText, foldText } from './text';
 
 describe('foldText', () => {
   it('lowercases, also Cyrillic letters', () => {
@@ -102,5 +102,24 @@ describe('cutText', () => {
     expect(cutText(family.repeat(3), family.length - 1)).toBe('');
     // a letter with a combining mark
     expect(cutText('еееи\u0306', 4)).toBe('еее');
+  });
+});
+
+describe('distinctByText', () => {
+  const textOf = (item: { text: string }) => item.text;
+
+  it('keeps the first of wordings that compare equal, the whole item', () => {
+    const first = { text: 'Есть ёлка', n: 1 };
+    const result = distinctByText([first, { text: 'есть  елка', n: 2 }], textOf);
+    expect(result).toEqual([first]);
+    expect(result[0]).toBe(first);
+  });
+
+  it('drops empty and blank ones', () => {
+    expect(distinctByText(['', 'a', '   ', ' \n\t '], (item) => item)).toEqual(['a']);
+  });
+
+  it('keeps the order', () => {
+    expect(distinctByText(['c', 'a', 'C', 'b', 'a'], (item) => item)).toEqual(['c', 'a', 'b']);
   });
 });
