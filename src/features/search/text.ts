@@ -27,3 +27,24 @@ export function foldText(text: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+const CHARACTERS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * The beginning of a text, at most `max` long together with `tail`, which is added only when
+ * something was cut off. Cut between words, unless a word is so long that little would be
+ * left without a part of it, and never inside a character made of several code units.
+ */
+export function cutText(text: string, max: number, tail = ''): string {
+  if (text.length <= max) return text;
+  const room = max - tail.length;
+  let end = 0;
+  for (const { index, segment } of CHARACTERS.segment(text)) {
+    if (index + segment.length > room) break;
+    end = index + segment.length;
+  }
+  // The cut may have fallen inside a word: back to the space before it.
+  let space = end;
+  while (space > 0 && !/\s/.test(text.charAt(space))) space--;
+  return text.slice(0, space * 2 >= end ? space : end).trimEnd() + tail;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldText } from './text';
+import { cutText, foldText } from './text';
 
 describe('foldText', () => {
   it('lowercases, also Cyrillic letters', () => {
@@ -65,5 +65,42 @@ describe('foldText', () => {
   it('drops the emoji variation selector and the frame of a keycap digit', () => {
     expect(foldText('❗\ufe0fБез животных')).toBe('❗без животных');
     expect(foldText('1\ufe0f\u20e3 комната')).toBe('1 комната');
+  });
+});
+
+describe('cutText', () => {
+  it('leaves a text that fits as it is', () => {
+    expect(cutText('Диван в Берлине', 15)).toBe('Диван в Берлине');
+    expect(cutText('', 10)).toBe('');
+    expect(cutText('Диван в Берлине', 15, '…')).toBe('Диван в Берлине');
+  });
+
+  it('cuts between words, without the space before the cut', () => {
+    expect(cutText('Диван в Берлине', 14)).toBe('Диван в');
+    expect(cutText('Диван в Берлине', 8)).toBe('Диван в');
+    // the limit falls right after a word: the word stays
+    expect(cutText('Диван в Берлине', 7)).toBe('Диван в');
+    expect(cutText('Диван\nв Берлине', 6)).toBe('Диван');
+  });
+
+  it('adds the tail only when something was cut off, and keeps to the limit with it', () => {
+    expect(cutText('Диван в Берлине', 14, '…')).toBe('Диван в…');
+    expect(cutText('Диван в Берлине', 8, '…')).toBe('Диван в…');
+    expect(cutText('Диван в Берлине', 7, '…')).toBe('Диван…');
+  });
+
+  it('cuts inside a word that leaves nothing else to show', () => {
+    expect(cutText('а'.repeat(50), 10)).toBe('а'.repeat(10));
+    expect(cutText(`и ${'а'.repeat(50)}`, 10)).toBe(`и ${'а'.repeat(8)}`);
+    expect(cutText('а'.repeat(50), 10, '…')).toBe(`${'а'.repeat(9)}…`);
+  });
+
+  it('never cuts a character in two', () => {
+    // one emoji of several code units
+    const family = '👨‍👩‍👧';
+    expect(cutText(family.repeat(3), family.length + 3)).toBe(family);
+    expect(cutText(family.repeat(3), family.length - 1)).toBe('');
+    // a letter with a combining mark
+    expect(cutText('еееи\u0306', 4)).toBe('еее');
   });
 });

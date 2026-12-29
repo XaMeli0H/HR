@@ -69,6 +69,7 @@
     "vacancyNotFound": "Vacancy not found",
     "requestRequired": "Choose a request",
     "archived": "The request is archived: bring it back to work first",
+    "paused": "The request is paused: resume it first",
     "changed": "The request has changed since you opened it. Reload the page and make your edits again",
     "pasteEmpty": "Paste the text of the post",
     "tooManyItems": "Too many posts at once: 200 at most",
@@ -77,6 +78,7 @@
     "noKey": "The AI service key is not set, so the review does not work. Contact the host",
     "aiFailed": "The AI service did not answer. Try again",
     "aiBusy": "The AI service is overloaded. Try again in a few minutes",
+    "aiAccount": "The AI service does not accept requests: the key is not valid or the account is out of money. Contact the host",
     "draftFailed": "The AI could not parse the request text. Fill in the conditions by hand",
     "limitRequired": "Enter the monthly spending limit",
     "limitInvalid": "The limit is a whole number of dollars from 1 to 10000"

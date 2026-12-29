@@ -69,6 +69,7 @@
     "vacancyNotFound": "Postul vacant nu a fost găsit",
     "requestRequired": "Alegeți cererea",
     "archived": "Cererea este în arhivă: mai întâi readuceți-o în lucru",
+    "paused": "Cererea este în pauză: mai întâi reluați-o",
     "changed": "Cererea s-a modificat de când ați deschis-o. Reîncărcați pagina și introduceți modificările din nou",
     "pasteEmpty": "Inserați textul anunțului",
     "tooManyItems": "Prea multe anunțuri odată: cel mult 200",
@@ -77,6 +78,7 @@
     "noKey": "Cheia serviciului de IA nu este setată, de aceea analiza nu funcționează. Adresați-vă gazdei",
     "aiFailed": "Serviciul de IA nu a răspuns. Încercați din nou",
     "aiBusy": "Serviciul de IA este supraîncărcat. Încercați peste câteva minute",
+    "aiAccount": "Serviciul de IA nu acceptă solicitări: cheia nu este valabilă sau s-au terminat banii din cont. Adresați-vă gazdei",
     "draftFailed": "IA nu a putut analiza textul cererii. Completați condițiile manual",
     "limitRequired": "Indicați limita lunară de cheltuieli",
     "limitInvalid": "Limita este un număr întreg de dolari, de la 1 la 10 000"
