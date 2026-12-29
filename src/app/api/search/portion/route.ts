@@ -13,16 +13,19 @@ export const maxDuration = 300;
 
 /**
  * Safari (every iPhone too) drops a request that brings no byte for 60 s, and a call to the model
- * may take longer. A portion not done by now is answered at once, with a space this often.
+ * may take longer. A portion not done by now is answered at once, and gets a space this often.
  */
 const SIGN_OF_LIFE_MS = 10_000;
+
+/** Safari holds back the start of an answer until it has 1024 bytes of it, so the first sign is that long. */
+const FIRST_SIGN = ' '.repeat(1024);
 
 /** `no-transform`: compression on the way would hoard the spaces, and none would reach the page. */
 const HEADERS = { 'Cache-Control': 'no-store, no-transform' };
 
 type Outcome = { result: ActionResult<PortionReport>; status: number };
 
-function reply(result: ActionResult<PortionReport>, status = 200) {
+function reply(result: ActionResult<PortionReport>, status: number) {
   return Response.json(result, { status, headers: HEADERS });
 }
 
@@ -78,7 +81,7 @@ function keepAlive(running: Promise<Outcome>): Response {
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       const send = (text: string) => controller.enqueue(encoder.encode(text));
-      send(' ');
+      send(FIRST_SIGN);
       timer = setInterval(() => send(' '), SIGN_OF_LIFE_MS);
       void running.then(
         ({ result }) => {
@@ -124,5 +127,7 @@ export async function POST(request: Request) {
   const done = await within(running, SIGN_OF_LIFE_MS);
   // A failed portion that was quick leaves nothing to wait for and nothing to sweep.
   if (!done || done.result.ok) sweepAfter(running);
+  // A page closed by now gets no stream: nobody would read or cancel it, and its timer would tick on.
+  if (!done && request.signal.aborted) return new Response(null, { headers: HEADERS });
   return done ? reply(done.result, done.status) : keepAlive(running);
 }

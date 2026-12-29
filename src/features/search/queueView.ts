@@ -86,6 +86,22 @@ export type QueueRow = {
 
 export type QueueView = { row: QueueRow | null; failed: number };
 
+export type QueueWords = {
+  key: string;
+  /** whether to lead the host to where the monthly limit is set */
+  raiseLimit: boolean;
+};
+
+/** The states an employee can only tell the host about: the host is told what to do. */
+const HOST_WORDS: ReadonlySet<QueueRow['kind']> = new Set<Halt>([
+  'noKey',
+  'auth',
+  'spendLimit',
+  'refused',
+  'unknownModel',
+  'limit',
+]);
+
 /** What the person can do about it. A full record, so that a new reason cannot pass unnoticed. */
 const HALT_ACTION: Record<Halt, QueueAction | null> = {
   noRequests: 'createRequest',
@@ -167,6 +183,13 @@ export function queueView(state: QueueMotor): QueueView | null {
   const row = queueRow(state);
   const { failed } = state.queue;
   return row || failed > 0 ? { row, failed } : null;
+}
+
+/** What the row says, and to whom. */
+export function queueWords({ kind, error }: Pick<QueueRow, 'kind' | 'error'>, isHost: boolean): QueueWords {
+  if (error) return { key: error, raiseLimit: false };
+  const own = isHost && HOST_WORDS.has(kind);
+  return { key: `search.queue.${own ? 'hostState' : 'state'}.${kind}`, raiseLimit: own && kind === 'limit' };
 }
 
 /** What has come from the server. An answer of another shape is as good as none. */

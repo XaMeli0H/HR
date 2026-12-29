@@ -15,6 +15,7 @@ import { onQueueNudge } from './queueSignal';
 import {
   nextQueue,
   queueView,
+  queueWords,
   readAnswer,
   startQueue,
   type QueueAction,
@@ -101,7 +102,7 @@ function useQueueMotor(queue: QueueState, roomId: number | undefined): [QueueMot
  * how it goes. The layout it stands in stays between the tabs, so the work goes on wherever the
  * person is in the section. The lists are never read anew without a press: a card may be being read.
  */
-export function QueueBar({ queue }: { queue: QueueState }) {
+export function QueueBar({ queue, isHost }: { queue: QueueState; isHost: boolean }) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
@@ -112,7 +113,7 @@ export function QueueBar({ queue }: { queue: QueueState }) {
   const row = view?.row ?? null;
   const failed = view?.failed ?? 0;
   const action = row?.action ?? null;
-  const words = row && (row.error ?? `search.queue.state.${row.kind}`);
+  const words = row && queueWords(row, isHost);
   // «Create a request» explains the number, so there the number comes first.
   const countFirst = row?.kind === 'noRequests';
 
@@ -155,14 +156,14 @@ export function QueueBar({ queue }: { queue: QueueState }) {
               {row?.count && countFirst ? `${t('search.queue.waitingFirst', { count: row.count })} ` : null}
               {/* Without the number, which changes with every portion. */}
               <span role="status" aria-live="polite">
-                {words && t(words)}
+                {words && t(words.key)}
               </span>
               {row?.count && !countFirst ? ` ${t('search.queue.waiting', { count: row.count })}` : null}
             </p>
             {row?.hint && <p className="text-muted text-xs">{t(`search.queue.hint.${row.hint}`)}</p>}
           </div>
         </div>
-        {(action || row?.show) && (
+        {(action || row?.show || words?.raiseLimit) && (
           // The action button comes last and still keeps its place when the other one appears: at the right
           // edge from `sm` up; on a phone at the left one, or in the line above if both do not fit in one.
           <div className="flex flex-row-reverse flex-wrap-reverse justify-end gap-2 sm:shrink-0 sm:flex-row">
@@ -170,6 +171,11 @@ export function QueueBar({ queue }: { queue: QueueState }) {
               <Button variant="secondary" size="sm" disabled={opening} onClick={showFindings}>
                 {t('search.queue.showFindings')}
               </Button>
+            )}
+            {words?.raiseLimit && (
+              <Link href="/rooms" className={buttonClass('secondary', 'sm')}>
+                {t('search.queue.action.raiseLimit')}
+              </Link>
             )}
             {action === 'createRequest' ? (
               <Link ref={createLink} href="/search/requests/new" className={buttonClass('secondary', 'sm')}>

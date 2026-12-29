@@ -8,6 +8,7 @@ import {
   LONG_PAUSE_MS,
   nextQueue,
   queueView,
+  queueWords,
   readAnswer,
   startQueue,
   type QueueEvent,
@@ -238,6 +239,72 @@ describe('what the bar says and offers', () => {
         action: worded(actions),
       });
     }
+  });
+});
+
+describe('whose words the bar says', () => {
+  // A full record, so that a new state cannot be left undecided: true where the host is told otherwise.
+  const OWN: Record<Exclude<QueueRow['kind'], 'denied'>, boolean> = {
+    running: false,
+    done: false,
+    doneRest: false,
+    stopped: false,
+    noRequests: false,
+    noKey: true,
+    auth: true,
+    spendLimit: true,
+    refused: true,
+    unknownModel: true,
+    limit: true,
+    busy: false,
+    disabled: false,
+    failed: false,
+    unreadable: false,
+    silent: false,
+    lost: false,
+    offline: false,
+  };
+  const kinds = Object.keys(OWN) as (keyof typeof OWN)[];
+
+  it.each(kinds)('%s: an employee and the host', (kind) => {
+    const said = { kind, error: null };
+    expect(queueWords(said, false)).toEqual({ key: `search.queue.state.${kind}`, raiseLimit: false });
+    expect(queueWords(said, true)).toEqual({
+      key: `search.queue.${OWN[kind] ? 'hostState' : 'state'}.${kind}`,
+      raiseLimit: kind === 'limit',
+    });
+  });
+
+  it.each([false, true])('denied: the words of the server, host or not (%s)', (isHost) => {
+    const said = { kind: 'denied', error: 'rooms.errors.switched' } as const;
+    expect(queueWords(said, isHost)).toEqual({ key: 'rooms.errors.switched', raiseLimit: false });
+  });
+
+  it('has words for the host in every language, and the link to raise the limit', async () => {
+    const text = expect.stringMatching(/\S/);
+    const own = Object.fromEntries(kinds.filter((kind) => OWN[kind]).map((kind) => [kind, text]));
+    for (const locale of LOCALES) {
+      const { search } = await loadMessages(locale);
+      expect(search.queue, locale).toMatchObject({ hostState: own, action: { raiseLimit: text } });
+    }
+  });
+
+  it('tells the host in Russian what to do', async () => {
+    const { search } = await loadMessages('ru');
+    expect(search.queue).toMatchObject({
+      hostState: {
+        noKey:
+          'Разбор не начат: к программе не подключён ключ ИИ. Добавьте ключ в переменные окружения сервера: ANTHROPIC_API_KEY',
+        auth: 'Разбор остановлен: сервис ИИ не принял ключ. Проверьте ключ: переменная окружения ANTHROPIC_API_KEY',
+        spendLimit:
+          'Разбор остановлен: на счёте сервиса ИИ кончились деньги или достигнут его предел. Пополните счёт или поднимите предел в личном кабинете Anthropic',
+        refused:
+          'Разбор остановлен: сервис ИИ отклонил обращение. Причина — в журнале сервера, строка «search: ai call failed». Возможно, на счёте Anthropic кончились деньги',
+        unknownModel: 'Разбор остановлен: программа не знает расценок модели ИИ. Сообщите разработчику',
+        limit: 'Разбор остановлен: остатка месячного предела не хватает на следующее обращение к ИИ.',
+      },
+      action: { raiseLimit: 'Поднять предел' },
+    });
   });
 });
 

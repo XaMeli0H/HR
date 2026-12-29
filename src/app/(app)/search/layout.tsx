@@ -6,6 +6,7 @@ import { cleanupIfDue } from '@/features/search/cleanup';
 import { searchRoom } from '@/features/search/guard';
 import { queueState } from '@/features/search/queue';
 import { QueueBar } from '@/features/search/QueueBar';
+import { TabsInView } from '@/features/search/TabsInView';
 
 export default async function SearchLayout({ children }: LayoutProps<'/search'>) {
   const session = await searchRoom();
@@ -17,17 +18,19 @@ export default async function SearchLayout({ children }: LayoutProps<'/search'>)
   return (
     <>
       <PageHeader title={t('title')} />
-      <Tabs
-        items={[
-          { href: '/search', label: t('tabs.findings') },
-          { href: '/search/rejected', label: t('tabs.rejected') },
-          { href: '/search/requests', label: t('tabs.requests'), nested: true },
-          { href: '/search/sources', label: t('tabs.sources') },
-          { href: '/search/stats', label: t('tabs.stats') },
-        ]}
-      />
+      <TabsInView>
+        <Tabs
+          items={[
+            { href: '/search', label: t('tabs.findings') },
+            { href: '/search/rejected', label: t('tabs.rejected') },
+            { href: '/search/requests', label: t('tabs.requests'), nested: true },
+            { href: '/search/sources', label: t('tabs.sources') },
+            { href: '/search/stats', label: t('tabs.stats') },
+          ]}
+        />
+      </TabsInView>
       {/* What the bar remembers is of one room: in another one it starts anew. */}
-      <QueueBar key={session.room.id} queue={queue} />
+      <QueueBar key={session.room.id} queue={queue} isHost={session.user.isHost} />
       {children}
     </>
   );

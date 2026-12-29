@@ -119,6 +119,14 @@
       "lost": "The connection was interrupted. The adverts are not lost, and the review will go on by itself in a minute",
       "offline": "The connection was interrupted several times in a row. The review has stopped, but the adverts are not lost"
     },
+    "hostState": {
+      "noKey": "The review has not started: no AI key is connected to the program. Add the key to the environment variables of the server: ANTHROPIC_API_KEY",
+      "auth": "The review has stopped: the AI service did not accept the key. Check the key: the environment variable ANTHROPIC_API_KEY",
+      "spendLimit": "The review has stopped: the AI service account is out of money or has reached its limit. Top up the account or raise the limit in your Anthropic account",
+      "refused": "The review has stopped: the AI service rejected the call. The cause is in the server log, the line “search: ai call failed”. The Anthropic account may be out of money",
+      "unknownModel": "The review has stopped: the program does not know the prices of the AI model. Tell the developer",
+      "limit": "The review has stopped: what is left of the monthly limit is not enough for the next AI call."
+    },
     "waiting": "Waiting for review: {count, number}",
     "waitingFirst": "Waiting for review: {count, number}.",
     "hint": {
@@ -132,7 +140,8 @@
       "checkAgain": "Check again",
       "tryAgain": "Try again",
       "createRequest": "Create a request",
-      "reload": "Reload the page"
+      "reload": "Reload the page",
+      "raiseLimit": "Raise the limit"
     },
     "showFindings": "Show findings",
     "failed": "Could not be reviewed: {count, number}",

@@ -137,10 +137,14 @@ async function addAdvert(room: Db, name: string, expiresAt: number, attempts = 0
 }
 
 /** What the open page sends: the room it was shown for. */
-function portionRequest(headers: Record<string, string> = {}, room: number = db.roomId): Request {
+function portionRequest(
+  headers: Record<string, string> = {},
+  room: number = db.roomId,
+  signal?: AbortSignal,
+): Request {
   const body = new FormData();
   body.set(ROOM_FIELD, String(room));
-  return new Request(ADDRESS, { method: 'POST', body, headers });
+  return new Request(ADDRESS, { method: 'POST', body, headers, signal });
 }
 
 describe('POST /api/search/portion: refusals', () => {
@@ -298,14 +302,17 @@ describe('POST /api/search/portion: a portion that takes long', () => {
   async function startPortion() {
     const portion = Promise.withResolvers<PortionReport>();
     const started = Promise.withResolvers<void>();
-    made.portion = () => {
+    // Each run is paid for, so the tests of the long way count them.
+    const run = vi.fn(() => {
       started.resolve();
       return portion.promise;
-    };
+    });
+    made.portion = run;
     const answer = { response: null as Response | null };
-    const pending = POST(portionRequest()).then((response) => (answer.response = response));
+    const page = new AbortController();
+    const pending = POST(portionRequest({}, db.roomId, page.signal)).then((response) => (answer.response = response));
     await started.promise;
-    return { portion, pending, answer };
+    return { portion, pending, answer, page, run };
   }
 
   const sweep = () => (made.later[0] as () => Promise<void>)();
@@ -325,8 +332,8 @@ describe('POST /api/search/portion: a portion that takes long', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('sends a space at the 10th second and every 10 s after, then the report', async () => {
-    const { portion, pending, answer } = await startPortion();
+  it('sends 1024 spaces at the 10th second and one every 10 s after, then the report', async () => {
+    const { portion, pending, answer, run } = await startPortion();
     await vi.advanceTimersByTimeAsync(9_999);
     expect(answer.response).toBeNull();
     await vi.advanceTimersByTimeAsync(1);
@@ -338,7 +345,8 @@ describe('POST /api/search/portion: a portion that takes long', () => {
     expect(response.headers.get('cache-control')).toBe('no-store, no-transform');
     const copy = response.clone();
     const reader = response.body!.getReader();
-    expect(text(await reader.read())).toBe(' ');
+    // Safari holds back the start of an answer until it has 1024 bytes of it.
+    expect(text(await reader.read())).toBe(' '.repeat(1024));
 
     let second: string | null = null;
     const next = reader.read().then((chunk) => (second = text(chunk)));
@@ -355,10 +363,11 @@ describe('POST /api/search/portion: a portion that takes long', () => {
     expect(body).toEqual({ ok: true, data: REPORT });
     expect(readAnswer(body)).toEqual({ type: 'report', report: REPORT });
     expect(vi.getTimerCount()).toBe(0);
+    expect(run).toHaveBeenCalledOnce();
   });
 
   it('tells a late failure in the body alone, logs it once and starts no cleanup', async () => {
-    const { portion, pending } = await startPortion();
+    const { portion, pending, run } = await startPortion();
     await vi.advanceTimersByTimeAsync(15_000);
     const response = await pending;
     const broken = new Error('broken portion');
@@ -374,6 +383,7 @@ describe('POST /api/search/portion: a portion that takes long', () => {
     expect(cleanupIfDue).not.toHaveBeenCalled();
     expect(logged).toHaveBeenCalledExactlyOnceWith(broken);
     expect(vi.getTimerCount()).toBe(0);
+    expect(run).toHaveBeenCalledOnce();
   });
 
   it('sweeps once, and only after the portion has ended', async () => {
@@ -392,8 +402,26 @@ describe('POST /api/search/portion: a portion that takes long', () => {
     await response.text();
   });
 
+  it('starts no timer for a page closed before the 10th second, and still finishes and sweeps', async () => {
+    const { portion, pending, page, run } = await startPortion();
+    await vi.advanceTimersByTimeAsync(5_000);
+    page.abort();
+    await vi.advanceTimersByTimeAsync(5_000);
+    const response = await pending;
+    expect(vi.getTimerCount()).toBe(0);
+    expect(response.body).toBeNull();
+    const swept = sweep();
+
+    portion.resolve(REPORT);
+    await swept;
+
+    expect(cleanupIfDue).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledOnce();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
   it('finishes and sweeps after the page is closed, writing to nobody', async () => {
-    const { portion, pending } = await startPortion();
+    const { portion, pending, run } = await startPortion();
     await vi.advanceTimersByTimeAsync(15_000);
     const reader = (await pending).body!.getReader();
     await reader.read();
@@ -408,6 +436,7 @@ describe('POST /api/search/portion: a portion that takes long', () => {
 
     expect(cleanupIfDue).toHaveBeenCalledOnce();
     expect(logged).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledOnce();
   });
 
   it('gives a late report even when the cleanup cannot be arranged', async () => {
