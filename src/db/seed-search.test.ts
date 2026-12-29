@@ -48,7 +48,7 @@ const RATED: [words: string, rating: 'good' | 'bad', verdict: 'fits' | 'maybe', 
   ['месяца через три', 'bad', 'fits', 100],
   ['Паспорта ЕС нет', 'bad', 'fits', 100],
 
-  ['fara agentii va rog', 'good', 'fits', 100],
+  ['semiautomat si argon', 'good', 'fits', 100],
   ['Сварщик 5 разряда', 'good', 'fits', 100],
   ['с женой и двумя детьми', 'bad', 'fits', 100],
   ['Муж сварщик', 'good', 'fits', 100],

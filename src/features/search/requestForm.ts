@@ -4,6 +4,7 @@ import { CONDITIONS_MAX, REQUEST_TEXT_MAX } from './const';
 import type { RequestDraft } from './draft';
 import { formatUsd } from './money';
 import { looksNegative, withoutNegation } from './negation';
+import { positive } from './params';
 import type { RecheckEstimate } from './recheck';
 import type { RequestWithConditions, VacancyPart } from './requests';
 import type { requestSchema } from './requestSchema';
@@ -344,5 +345,5 @@ export function priceRange(
 
 /** The request an address names; anything but a plainly written number names none. */
 export function parseRequestId(raw: string): number | null {
-  return /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : null;
+  return positive(raw) ?? null;
 }

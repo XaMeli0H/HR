@@ -57,7 +57,7 @@ describe.each(PROBE_SETS)('probe set $name', ({ name, request, adverts }) => {
 
   it('holds only the agreed invented phones and no site but example.com', () => {
     for (const { id, text } of adverts) {
-      for (const phone of text.match(/\+?\d[\d ()-]{7,}\d/g) ?? []) {
+      for (const phone of text.match(/\+?\d[\d ().\/-]{6,}\d/g) ?? []) {
         expect(phone, id).toMatch(/^(\+373 60 000 0\d\d|0600000\d\d|\+49 30 23125 0\d\d)$/);
       }
       for (const site of text.match(/[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b/gi) ?? []) expect(site, id).toBe('example.com');

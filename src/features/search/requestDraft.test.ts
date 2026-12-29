@@ -279,6 +279,12 @@ describe('resume and a vacancy that is gone', () => {
     expect(back?.unsaved.form).toEqual({ ...changed.form, vacancyId: 7 });
   });
 
+  it('leaves none where the person chose none, though the stored request has one', () => {
+    const changed = edited(original, { text: 'Нужны курьеры', vacancyId: null });
+    const back = resume(unsavedValue(changed, original), request, 'ru', offered);
+    expect(back?.unsaved.form.vacancyId).toBeNull();
+  });
+
   it('leaves none when the stored request has none or its own is gone too', () => {
     for (const theirs of [{ ...request, vacancyId: null }, { ...request, vacancyId: 6 }]) {
       const from = opened(theirs, 'ru');

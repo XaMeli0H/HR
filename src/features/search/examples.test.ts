@@ -359,6 +359,7 @@ describe('withoutContacts', () => {
     ['інста ivan_petrov', 'інста [contact]'],
     ['у скайпі ivan_petrov', 'у скайпі [contact]'],
     ['na instagramie ivan_petrov', 'na instagramie [contact]'],
+    ['в інсті ivan_petrov', 'в інсті [contact]'],
     // a label glued to the number reads as a name: the whole phone goes with it
     ['Пишите в тг.\nTel.069-123-456', 'Пишите в тг.\n[contact]'],
     ['Пишите в телегу\ntel:069 123 456', 'Пишите в телегу\n[contact]'],
@@ -366,6 +367,9 @@ describe('withoutContacts', () => {
     ['Есть тг. WhatsApp:069 123 456', 'Есть тг. [contact]'],
     ['Viber, WhatsApp, Telegram tel.069 123 456', 'Viber, WhatsApp, Telegram [contact]'],
     ['тг ivan69 5000 лей', 'тг [contact] 5000 лей'],
+    // the edges of that rule: a tail of just five digits, and a price after a name not ending in a digit
+    ['тг Tel.0691 23 456', 'тг [contact]'],
+    ['тг ivan_petrov 15 000 лей', 'тг [contact] 15 000 лей'],
   ])('makes %j into %j', (text, expected) => {
     expect(withoutContacts(text)).toBe(expected);
   });

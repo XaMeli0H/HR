@@ -266,7 +266,7 @@
     "new": "New request",
     "back": "All requests",
     "restored": "Unsaved changes restored",
-    "outdated": "This request has been changed meanwhile. Your unsaved edits are below. “Save” will replace the other changes with them, “Start over” will show those changes and remove yours",
+    "outdated": "This request has been changed meanwhile. Your unsaved edits are below. “Save” will write them over what is saved now, “Start over” will show what is saved and remove your edits",
     "restart": "Start over",
     "restartConfirm": "Everything unsaved in this form will be lost. It cannot be restored.",
     "create": "Create request",

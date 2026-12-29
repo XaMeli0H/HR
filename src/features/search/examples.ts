@@ -132,9 +132,10 @@ const CONTACTS: Replace[] = [
   // `(?![a-z])`: or "Instagram" alone would be read as "insta" and the name "gram".
   // A dot only after a short form: after a whole word it ends the sentence.
   // A name ending in a digit takes the digits after it: a label glued to a number ("Tel.069") reads as a name,
-  // and the tail of the phone would stay. The cost: a price of five digits or more right after such a name goes too.
+  // and the tail of the phone would stay. The cost: a price of five digits or more right after such a name goes too,
+  // and so do the digits of a range of small prices ("500-700"), a date or a time standing there.
   hide(
-    /(?<!\p{L})(telegramm?(?:-?ul|ie)?|телеграмм?(?:а|е|у|ом|і)?|телег(?:[ауеи]|ой)|тг|tg|insta(?:gramm?(?:-?ul|ie)?)?|[иі]нст(?:аграмм?(?:а|е|у|ом|і)?|[аеу])?|skype(?:-?ul)?|скайп(?:а|е|у|ом|і)?)(?![a-z])((?:(?<=тг|tg|[иі]нст)\.)?\s*(?:[:\-–—]\s*)?)(?=[a-z\d._:]*[a-z])[a-z\d._:]{4,}(?:(?<=\d)(?:[\p{Zs}()[\]./\p{Pd}\u2212\u20E3\p{Default_Ignorable_Code_Point}]*\p{Nd}){5,})?/giu,
+    /(?<!\p{L})(telegramm?(?:-?ul|ie)?|телеграмм?(?:а|е|у|ом|і)?|телег(?:[ауеи]|ой)|тг|tg|insta(?:gramm?(?:-?ul|ie)?)?|[иі]нст(?:аграмм?(?:а|е|у|ом|і)?|[аеуі])?|skype(?:-?ul)?|скайп(?:а|е|у|ом|і)?)(?![a-z])((?:(?<=тг|tg|[иі]нст)\.)?\s*(?:[:\-–—]\s*)?)(?=[a-z\d._:]*[a-z])[a-z\d._:]{4,}(?:(?<=\d)(?:[\p{Zs}()[\]./\p{Pd}\u2212\u20E3\p{Default_Ignorable_Code_Point}]*\p{Nd}){5,})?/giu,
     '$1$2[contact]',
   ),
   // Phones within a line come first: otherwise the price on the line above would go with them.

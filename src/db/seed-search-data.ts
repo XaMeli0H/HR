@@ -462,19 +462,19 @@ const RATED_WELDERS: DemoAdvert[] = [
     explanation: 'Опытный сварщик просится в Германию, но без паспорта ЕС и визы.',
     facts: { опыт: '8 лет стажа', паспорт: 'Паспорта ЕС нет' },
     rating: 'bad',
-    reason: 'Без паспорта ЕС не берём, визы мы не делаем',
+    reason: 'В Германию берём только с паспортом ЕС',
   }),
   welder({
     at: { week: 4, day: 0 },
     tail: '2119',
-    text: 'salut, caut de lucru sudor in germania, sudez de 6 ani semiautomat si argon, pasaport romanesc am. fara agentii va rog',
+    text: 'salut, caut de lucru sudor in germania, sudez de 6 ani semiautomat si argon, pasaport romanesc am',
     answers: {
       seeker: ['yes', 'caut de lucru sudor'],
       germany: ['yes', 'in germania'],
       experience: ['yes', 'sudez de 6 ani'],
       employer: ['no', 'caut de lucru'],
     },
-    explanation: 'Сам ищет работу сварщиком в Германии, варит 6 лет, с агентствами дела иметь не хочет.',
+    explanation: 'Сам ищет работу сварщиком в Германии, варит 6 лет, паспорт румынский.',
     facts: { опыт: '6 ani', паспорт: 'pasaport romanesc' },
     rating: 'good',
   }),
@@ -612,7 +612,7 @@ const RATED_WELDERS: DemoAdvert[] = [
   welder({
     at: { week: 3, day: 3 },
     tail: '2009',
-    text: 'Сварщик ищет работу. варю с 2015 года, электрод полуавтомат, чертежи читаю. Германия / Австрия. паспорт ес. Посредникам просьба не писать',
+    text: 'Сварщик ищет работу. варю с 2015 года, электрод полуавтомат, чертежи читаю. Германия / Австрия. паспорт ес',
     answers: {
       seeker: ['yes', 'Сварщик ищет работу'],
       germany: ['yes', 'Германия / Австрия'],
