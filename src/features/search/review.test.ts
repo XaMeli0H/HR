@@ -151,8 +151,10 @@ async function addUser(): Promise<number> {
 
 /** What a call showed. */
 function shown(call: AiCall<unknown>) {
-  const { request: asked, examples } = JSON.parse(call.system[1]) as {
+  const { request: asked } = JSON.parse(call.system[1]) as {
     request: { conditions: { c: number; kind: string; text: string }[] };
+  };
+  const { examples } = JSON.parse(call.context ?? '{}') as {
     examples?: { text: string; rated: string; reason?: string }[];
   };
   const adverts = JSON.parse(call.user) as { n: number; source: string; text: string }[];

@@ -25,8 +25,10 @@ export type AiCall<T> = {
   /** a model the price list knows (`ai/models.ts`); an unknown one is not run */
   model: string;
   effort: AiEffort;
-  /** the constant part of the prompt (rules, conditions, examples), first: the prompt cache keeps it */
+  /** the constant part of the prompt (rules, conditions), first: the prompt cache keeps it */
   system: string[];
+  /** other people's words that stay the same from call to call: data, so not in `system`, but cached like it */
+  context?: string;
   /** the changing part: the adverts themselves */
   user: string;
   /** the answer must have this shape */

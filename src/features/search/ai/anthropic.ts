@@ -117,6 +117,14 @@ function bodyOf<T>(input: AiCall<T>, format: Anthropic.JSONOutputFormat): Anthro
         ? { type: 'text', text, cache_control: { type: 'ephemeral' } }
         : { type: 'text', text },
   );
+  // The context has a mark of its own: when it changes, the rules before it are still read from the cache.
+  // An empty one is left out: the service turns down an empty text block.
+  const content: Anthropic.MessageContentParam = input.context
+    ? [
+        { type: 'text', text: input.context, cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: input.user },
+      ]
+    : input.user;
   return {
     model: input.model,
     max_tokens: input.maxTokens,
@@ -125,7 +133,7 @@ function bodyOf<T>(input: AiCall<T>, format: Anthropic.JSONOutputFormat): Anthro
     // the price list is the global one; a workspace set to `us` would be billed dearer than counted
     inference_geo: 'global',
     ...(system.length > 0 ? { system } : {}),
-    messages: [{ role: 'user', content: input.user }],
+    messages: [{ role: 'user', content }],
   };
 }
 

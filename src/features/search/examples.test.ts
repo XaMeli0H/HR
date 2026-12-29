@@ -275,6 +275,17 @@ describe('withoutContacts', () => {
     '10 000-15 000 лей',
     '1 500 000 – 2 000 000 lei',
     '900-1200 €',
+    // the line above a price ends in a zero of its own
+    'График: 08:00-17:00\n10000-15000 lei',
+    '01.02.2026\n10000-15000 lei',
+    'Звонить до 20:00\n800-1200 €',
+    // up to three spaces in a row are left in an advert
+    'Платим 1   800   -   2   400 евро',
+    'Платим 1  800 - 2  400   €',
+    'Платим 1 800 - 2 400 евро',
+    'Платим 10   000   -   15   000 лей',
+    'Платим 10  000-15  000 лей',
+    'Платим 1   500   000 – 2   000   000   lei',
   ])('leaves %j as it is', (text) => {
     expect(withoutContacts(text)).toBe(text);
   });
@@ -289,6 +300,14 @@ describe('withoutContacts', () => {
     ['069 123 456 500 евро', '[contact] евро'],
     ['069-123-456', '[contact]'],
     ['0691 23 456 / 078 123 456', '[contact]'],
+    // a phone with hyphens before a price is not a range of prices
+    ['Тел 69-123-456 500 €', 'Тел [contact] €'],
+    ['691-234-567 500 €', '[contact] €'],
+    ['8-916-123-45-67 / 30000 руб', '[contact] руб'],
+    ['1978 069-123-456 / 1200 €', '[contact] €'],
+    ['Sunați 69   123   456 seara', 'Sunați [contact] seara'],
+    ['Sunați 69  123  456 seara', 'Sunați [contact] seara'],
+    ['Sunați 69 123 456 seara', 'Sunați [contact] seara'],
   ])('makes %j into %j', (text, expected) => {
     expect(withoutContacts(text)).toBe(expected);
   });
@@ -309,6 +328,7 @@ describe('withoutContacts', () => {
       `${'1'.repeat(MAX_TEXT_LENGTH - 2)} €`,
       'a'.repeat(MAX_TEXT_LENGTH),
       `tg ${'a.'.repeat(2998)}`,
+      `tg${' '.repeat(5998)}`,
     ];
     for (const text of texts) {
       const start = performance.now();
@@ -335,6 +355,7 @@ describe('withoutContacts', () => {
     const worst = [
       ...parts.map((part) => part.repeat(length / part.length)),
       `12345678${' '.repeat(length)}x`,
+      `tg${' '.repeat(length)}`,
       `a@${'a'.repeat(length)}`,
       `a@${'a.'.repeat(length / 2)}`,
     ];

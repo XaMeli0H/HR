@@ -9,7 +9,7 @@ const schema = z.object({ answer: z.string() });
 const call: AiCall<{ answer: string }> = {
   model: 'claude-opus-5-6',
   effort: 'medium',
-  system: ['rules', 'examples'],
+  system: ['rules', 'request'],
   user: 'adverts',
   schema,
   maxTokens: 1234,
@@ -91,7 +91,7 @@ describe('the request', () => {
       },
       system: [
         { type: 'text', text: 'rules' },
-        { type: 'text', text: 'examples', cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: 'request', cache_control: { type: 'ephemeral' } },
       ],
       messages: [{ role: 'user', content: 'adverts' }],
       // the price list counts the global price; a workspace set to `us` is dearer
@@ -105,6 +105,35 @@ describe('the request', () => {
     const { ai, sent } = stub(() => message());
     await ai.call({ ...call, system: [] });
     expect(sent[0][0]).not.toHaveProperty('system');
+  });
+
+  it('opens the message with the context, which has a cache mark of its own', async () => {
+    const { ai, sent } = stub(() => message());
+    await ai.call({ ...call, context: 'examples' });
+    const [body] = sent[0];
+    expect(body.messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'examples', cache_control: { type: 'ephemeral' } },
+          { type: 'text', text: 'adverts' },
+        ],
+      },
+    ]);
+    expect(body.system).toEqual([
+      { type: 'text', text: 'rules' },
+      { type: 'text', text: 'request', cache_control: { type: 'ephemeral' } },
+    ]);
+    // nowhere else: the service takes four marks at most
+    expect(JSON.stringify(body).match(/"cache_control"/g)).toHaveLength(2);
+  });
+
+  // The service turns down an empty block.
+  it.each([undefined, ''])('is the same to the byte with the context %j as without one', async (context) => {
+    const { ai, sent } = stub(() => message());
+    await ai.call(call);
+    await ai.call({ ...call, context });
+    expect(JSON.stringify(sent[1][0])).toBe(JSON.stringify(sent[0][0]));
   });
 
   it('is not sent when the schema cannot be described to the service', async () => {

@@ -98,6 +98,13 @@ describe('reserveMicroUsd', () => {
     expect(reserveMicroUsd({ ...base, system: ['ы'.repeat(50), 'a'.repeat(100)] })).toBe(empty + 1000);
   });
 
+  it('grows with the context just as with the same words in the user part', () => {
+    const examples = 'ы'.repeat(3000);
+    const reserved = reserveMicroUsd({ ...call, context: examples });
+    expect(reserved).toBe(reserveMicroUsd({ ...call, user: call.user + examples }));
+    expect(reserved).toBe(RESERVE + 6000 * 5);
+  });
+
   it('counts the schema of the answer, which is sent too', () => {
     const long = z.object({ answer: z.string().describe('ы'.repeat(3000)) });
     const bytes = Buffer.byteLength(JSON.stringify(z.toJSONSchema(long)));

@@ -18,7 +18,7 @@ import { utcDay, utcMonth } from './time';
 /** Prices are per this many tokens. */
 const PER_TOKENS = 1_000_000;
 
-type Sized = Pick<AiCall<unknown>, 'model' | 'system' | 'user' | 'maxTokens' | 'schema'>;
+type Sized = Pick<AiCall<unknown>, 'model' | 'system' | 'context' | 'user' | 'maxTokens' | 'schema'>;
 
 function costAt(price: ModelPrice, usage: AiUsage): number {
   return Math.ceil(
@@ -41,7 +41,8 @@ function schemaText(schema: Sized['schema']): string {
 
 function reserveAt(price: ModelPrice, call: Sized): number {
   // A token is never shorter than a byte, so the bytes bound the number of tokens.
-  const bytes = [...call.system, call.user, schemaText(call.schema)].reduce((sum, part) => sum + Buffer.byteLength(part, 'utf8'), 0);
+  const parts = [...call.system, call.context ?? '', call.user, schemaText(call.schema)];
+  const bytes = parts.reduce((sum, part) => sum + Buffer.byteLength(part, 'utf8'), 0);
   return (
     Math.ceil(((bytes + RESERVE_MARGIN_TOKENS) * Math.max(price.cacheWrite, price.input)) / PER_TOKENS) +
     Math.ceil((call.maxTokens * price.output) / PER_TOKENS)
