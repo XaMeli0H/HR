@@ -1011,7 +1011,7 @@ export const searchMatches = sqliteTable(
     requestVersion: integer('requestVersion'),
     /** null until reviewed */
     verdict: text('verdict', { enum: SEARCH_VERDICTS }),
-    /** 0..100; only orders the findings, never decides the verdict */
+    /** 0..115: up to 100 for the conditions, up to 15 for likeness to good ones; only orders the findings, never the verdict */
     score: integer('score'),
     explanation: text('explanation'),
     toClarify: text('toClarify'),

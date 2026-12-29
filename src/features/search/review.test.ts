@@ -446,6 +446,24 @@ describe('reviewNext: how the answers are taken', () => {
     expect(await match(fits)).toMatchObject({ verdict: 'fits', score: expected.fits });
     expect(await match(maybe)).toMatchObject({ verdict: 'maybe', score: expected.maybe });
   });
+
+  it.each([
+    { likeness: 'accepted', score: 115 },
+    { likeness: 'neither', score: 100 },
+    { likeness: 'rejected', score: 70 },
+  ] as const)('moves an advert that meets everything by its likeness, with no upper limit: $likeness', async ({ likeness, score }) => {
+    const park = 'By the park';
+    request = await createRequest(db, input([condition('must', ROOMS), condition('plus', park)]), null, NOW);
+    const advert = 'Two rooms by the park';
+    const id = await addPair(advert);
+    const ai = reviewer({
+      [advert]: { answers: { [ROOMS]: ['yes', 'Two rooms'], [park]: ['yes', 'by the park'] }, likeness },
+    });
+
+    await reviewNext(db, ai, clock);
+
+    expect(await match(id)).toMatchObject({ verdict: 'fits', score });
+  });
 });
 
 describe('reviewNext: what happens during the call', () => {

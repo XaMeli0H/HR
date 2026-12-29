@@ -23,7 +23,10 @@ import { decideVerdict, keepPresentContacts } from './verdict';
 
 const IMMEDIATE = { behavior: 'immediate' } as const;
 
-/** Likeness to the rated adverts moves a finding up or down the list; the verdict never depends on it. */
+/**
+ * Likeness to the rated adverts moves a finding up or down the list; the verdict never depends on it.
+ * The score has no upper limit: one would take the lift away from adverts that meet everything.
+ */
 const LIKENESS: Record<Likeness, number> = { accepted: 15, rejected: -30, neither: 0 };
 
 /** Reviews the next batch of one request; null when none is waiting. */
@@ -65,7 +68,7 @@ function judge(request: RequestWithConditions, match: QueueMatch, said: Reviewed
   return {
     match,
     verdict,
-    score: Math.min(100, Math.max(0, score + LIKENESS[said.likeness])),
+    score: Math.max(0, score + LIKENESS[said.likeness]),
     explanation: said.explanation,
     toClarify: said.toClarify,
     answers,
