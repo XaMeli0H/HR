@@ -136,11 +136,10 @@ describe('spendShare', () => {
 
   it('gives whole percents of the limit', () => {
     expect(spendShare(0, 50)).toBe(0);
-    expect(spendShare(12_340_000, 50)).toBe(24);
+    expect(spendShare(12_340_000, 50)).toBe(25);
     expect(spendShare(50_000_000, 50)).toBe(100);
   });
 
-  // Dividing first would give 28.999… and lose a percent.
   it('keeps an exact percent exact', () => {
     expect(spendShare(29_000_000, 100)).toBe(29);
     expect(spendShare(57_000_000, 100)).toBe(57);
@@ -151,8 +150,20 @@ describe('spendShare', () => {
     expect(spendShare(75_000_000, 50)).toBe(100);
   });
 
+  it('rounds as the amount beside it is rounded', () => {
+    // 0.996 of 5 is shown as «$1.00 of $5.00».
+    expect(spendShare(996_000, 5)).toBe(20);
+  });
+
   it('does not round up to a full bar', () => {
     expect(spendShare(49_900_000, 50)).toBe(99);
+    expect(spendShare(4_999_000, 5)).toBe(99);
+    expect(spendShare(5_000_000, 5)).toBe(100);
+  });
+
+  it('does not round what is spent down to nothing', () => {
+    expect(spendShare(0, 5)).toBe(0);
+    expect(spendShare(1, 5)).toBe(1);
   });
 
   it('shows a zero limit as used up, never as NaN or Infinity', () => {

@@ -1,6 +1,7 @@
 /* What the screen of the rejected adverts decides before it draws: the address, the reason, the choice. Client-safe. */
 
 import type { Rejected } from './findings';
+import { one, positive, type Params } from './params';
 import { cutText } from './text';
 import type { SearchRequestState } from './types';
 
@@ -11,20 +12,11 @@ const REASONS_SHOWN = 3;
 /** The list goes on below the advert `after`; without it, from the start. */
 export type RejectedQuery = { query?: string; requestId?: number; after?: number };
 
-type Params = Record<string, string | string[] | undefined>;
-
-/** A positive whole number written plainly; anything else is no number. */
-const positive = (value: string | undefined) => (value && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : undefined);
-
 export function parseRejectedQuery(searchParams: Params, requestIds: readonly number[]): RejectedQuery {
   // A GET form writes empty values into the address too: they are no value.
-  const one = (name: string) => {
-    const value = searchParams[name];
-    return Array.isArray(value) ? value[0] : value;
-  };
-  const query = cutText(one('q')?.trim() ?? '', REJECTED_QUERY_MAX);
-  const requestId = positive(one('request'));
-  const after = positive(one('after'));
+  const query = cutText(one(searchParams, 'q')?.trim() ?? '', REJECTED_QUERY_MAX);
+  const requestId = positive(one(searchParams, 'request'));
+  const after = positive(one(searchParams, 'after'));
   return {
     ...(query ? { query } : {}),
     ...(requestId !== undefined && requestIds.includes(requestId) ? { requestId } : {}),

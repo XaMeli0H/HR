@@ -148,7 +148,7 @@
     "retryFailed": "Retry"
   },
   "findings": {
-    "intro": "Adverts the program found suitable. Mark them “Good” or “Not good”: the program learns from your marks.",
+    "intro": "Adverts the program found suitable. Rate them “Good” or “Not good”: the program learns from your ratings.",
     "paste": "Paste adverts",
     "showLabel": "Which findings to show",
     "show": {
@@ -159,7 +159,6 @@
     },
     "request": "Request",
     "allRequests": "All requests",
-    "requestOption": "{title} ({state})",
     "verdict": "Program’s conclusion",
     "allVerdicts": "All conclusions",
     "waiting": "Waiting for a detailed review",
@@ -171,10 +170,10 @@
     "excludeDoubt": "There seems to be something here that rules the advert out, but the program found no proof of it in the text. Check for yourself.",
     "checks": "How the program checked the conditions",
     "quote": "From the advert: “{quote}”",
-    "ratedBy": "Marked by {name}, {date}",
-    "ratedOn": "Marked on {date}",
-    "clear": "Remove mark",
-    "cleared": "Mark removed",
+    "ratedBy": "Rated by {name}, {date}",
+    "ratedOn": "Rated on {date}",
+    "clear": "Remove rating",
+    "cleared": "Rating removed",
     "hide": "Hide",
     "unhide": "Bring back",
     "hiddenLine": "Hidden",
@@ -196,7 +195,7 @@
         "title": "Search works in three steps",
         "step1": "Create a request: describe in your own words who or what you are looking for.",
         "step2": "Paste adverts from a group, a chat or a website.",
-        "step3": "Mark the findings: “Good” or “Not good”.",
+        "step3": "Rate the findings: “Good” or “Not good”.",
         "action": "Create a request"
       },
       "noAdverts": {
@@ -222,13 +221,13 @@
         "text": "Have a look at “Rejected”: the program may be too strict.",
         "action": "Open “Rejected”"
       },
-      "good": "Adverts you mark “Good” will appear here.",
-      "bad": "Adverts you mark “Not good” will appear here.",
+      "good": "Adverts you rate “Good” will appear here.",
+      "bad": "Adverts you rate “Not good” will appear here.",
       "hidden": "Findings you hide will appear here."
     }
   },
   "rejected": {
-    "intro": "Adverts the program did not find suitable. Found one you need? Add it to the findings: the program will bear it in mind next time",
+    "intro": "Adverts the program did not find suitable. Found one you need? Add it to the findings: the program will bear it in mind next time.",
     "words": "Search by words",
     "request": "Request",
     "allRequests": "All requests",
@@ -246,13 +245,11 @@
     },
     "more": "{count, number} more",
     "choose": "Good for the request…",
-    "pausedOption": "{title} (paused)",
-    "archivedOption": "{title} (archived)",
     "take": "Add to findings",
     "takeFor": "Add to the findings for “{title}”",
     "taking": "Adding…",
     "createRequest": "Create a request",
-    "added": "Added to the findings for “{title}”",
+    "added": "Added to the findings for “{title}”.",
     "openFindings": "Open the findings",
     "empty": {
       "title": "Nothing here",
@@ -484,7 +481,7 @@
       "rescued": "Found by you in “Rejected”",
       "share": "{share} ({good, number} of {total, number})",
       "few": "Grey means fewer than {count, number} ratings: such a share says nothing yet",
-      "empty": "Nothing to compare over the last {count, number} weeks: mark findings “Good” or “Not good”"
+      "empty": "Nothing to compare over the last {count, number} weeks: rate findings “Good” or “Not good”"
     },
     "requests": {
       "request": "Request",
@@ -498,7 +495,7 @@
     "sources": {
       "screenedOut": "Screened out at once",
       "expired": "Not reviewed in time",
-      "note": "There can be more findings than adverts: one advert may fit several requests. Those you took from “Rejected” with the verdict “Doesn't fit” are not counted here",
+      "note": "There can be more findings than adverts: one advert may fit several requests. Those you took from “Rejected” with the conclusion “Doesn't fit” are not counted here",
       "noteDropped": "“Skipped” means empty, too short or older than {days, plural, one {# day} other {# days}}",
       "noteExpired": "“Not reviewed in time” means deleted after {days, plural, one {# day} other {# days}} without ever being reviewed",
       "empty": "No sources yet"
@@ -522,8 +519,10 @@
     "author": "author: {name}",
     "open": "Open advert",
     "otherSources": "also in {count, plural, one {# other source} other {# other sources}}",
-    "similar": "another author posted the same text",
+    "similar": "the same text also came with another author or phone",
     "delete": "Delete advert",
-    "deleteConfirm": "The advert will disappear from the findings and the rejected adverts, together with its ratings, and “Totals” will show fewer ratings. It cannot be restored."
+    "deleteConfirm": "The advert will disappear from the findings and the rejected adverts, together with its ratings, and “Totals” will show fewer ratings. It cannot be restored.",
+    "pausedOption": "{title} (paused)",
+    "archivedOption": "{title} (archived)"
   }
 }

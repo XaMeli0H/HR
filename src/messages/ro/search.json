@@ -14,7 +14,7 @@
       "no": "Nu se potrivește"
     },
     "ratings": {
-      "none": "Fără notă",
+      "none": "Fără evaluare",
       "good": "E bun",
       "bad": "Nu e bun"
     },
@@ -148,7 +148,7 @@
     "retryFailed": "Repetă"
   },
   "findings": {
-    "intro": "Anunțurile pe care programul le-a considerat potrivite. Marcați „E bun” sau „Nu e bun”: programul învață din notele dumneavoastră.",
+    "intro": "Anunțurile pe care programul le-a considerat potrivite. Marcați „E bun” sau „Nu e bun”: programul învață din evaluările dumneavoastră.",
     "paste": "Adaugă anunțuri",
     "showLabel": "Ce rezultate se afișează",
     "show": {
@@ -159,7 +159,6 @@
     },
     "request": "Cerere",
     "allRequests": "Toate cererile",
-    "requestOption": "{title} ({state})",
     "verdict": "Concluzia programului",
     "allVerdicts": "Toate concluziile",
     "waiting": "Așteaptă analiza detaliată",
@@ -171,10 +170,10 @@
     "excludeDoubt": "Se pare că aici există ceva ce exclude anunțul, dar programul nu a găsit o confirmare în text. Verificați singur.",
     "checks": "Cum a verificat programul condițiile",
     "quote": "Din anunț: „{quote}”",
-    "ratedBy": "Notă: {name}, {date}",
-    "ratedOn": "Notă din {date}",
-    "clear": "Anulează nota",
-    "cleared": "Nota a fost anulată",
+    "ratedBy": "Evaluare: {name}, {date}",
+    "ratedOn": "Evaluare din {date}",
+    "clear": "Anulează evaluarea",
+    "cleared": "Evaluarea a fost anulată",
     "hide": "Ascunde",
     "unhide": "Readu",
     "hiddenLine": "Ascuns",
@@ -188,8 +187,8 @@
     "reasonSaved": "Motivul a fost salvat",
     "reasonRemoved": "Motivul a fost șters",
     "next": "Arată următoarele",
-    "total": "Total fără notă: {count, number}",
-    "end": "Acesta este sfârșitul listei. Au rămas fără notă: {count, number}",
+    "total": "Total fără evaluare: {count, number}",
+    "end": "Acesta este sfârșitul listei. Au rămas fără evaluare: {count, number}",
     "toStart": "Înapoi la începutul listei",
     "empty": {
       "noRequests": {
@@ -228,7 +227,7 @@
     }
   },
   "rejected": {
-    "intro": "Anunțuri pe care programul nu le-a considerat potrivite. Dacă găsiți ceva util, adăugați-l la rezultate: programul va ține cont de asta data viitoare",
+    "intro": "Anunțuri pe care programul nu le-a considerat potrivite. Dacă găsiți ceva util, adăugați-l la rezultate: programul va ține cont de asta data viitoare.",
     "words": "Căutare după cuvinte",
     "request": "Cerere",
     "allRequests": "Toate cererile",
@@ -246,13 +245,11 @@
     },
     "more": "Încă {count, number}",
     "choose": "Bun pentru cererea…",
-    "pausedOption": "{title} (în pauză)",
-    "archivedOption": "{title} (în arhivă)",
     "take": "Adaugă la rezultate",
     "takeFor": "Adaugă la rezultate pentru „{title}”",
     "taking": "Se adaugă…",
     "createRequest": "Creează o cerere",
-    "added": "Adăugat la rezultate pentru „{title}”",
+    "added": "Adăugat la rezultate pentru „{title}”.",
     "openFindings": "Deschide rezultatele",
     "empty": {
       "title": "Aici nu e nimic",
@@ -477,13 +474,13 @@
     "allTime": "Cifrele sunt pentru toată perioada",
     "weeks": {
       "title": "Devine trierea mai bună?",
-      "hint": "Cu cât ponderea la „Se potrivește” e mai mare și găsiți mai puține la „Respinse”, cu atât trierea e mai exactă. Se numără doar anunțurile pe care le-ați notat; săptămâna este cea în care ați pus nota",
+      "hint": "Cu cât ponderea la „Se potrivește” e mai mare și găsiți mai puține la „Respinse”, cu atât trierea e mai exactă. Se numără doar anunțurile pe care le-ați evaluat; săptămâna este cea în care ați pus evaluarea",
       "week": "Săptămâna",
       "fits": "Bune din „Se potrivește”",
       "maybe": "Bune din „De clarificat”",
       "rescued": "Găsite de dvs. la „Respinse”",
       "share": "{share} ({good, number} din {total, number})",
-      "few": "Cu gri — mai puțin de {count, number} note: o asemenea pondere încă nu spune nimic",
+      "few": "Cu gri — mai puțin de {count, number} evaluări: o asemenea pondere încă nu spune nimic",
       "empty": "În ultimele {count, number} săptămâni nu e ce compara: marcați rezultatele „E bun” sau „Nu e bun”"
     },
     "requests": {
@@ -491,14 +488,14 @@
       "reviewed": "Analizate",
       "cost": "Cost",
       "rescued": "din care găsite de dvs.: {count, number}",
-      "note": "„E bun” și „Nu e bun” sunt toate notele dvs., inclusiv la rezultatele ascunse și la cele luate din „Respinse”. Costul unei cereri înseamnă doar analiza detaliată; trierea și analiza textului cererilor se văd în cheltuielile lunii",
+      "note": "„E bun” și „Nu e bun” sunt toate evaluările dvs., inclusiv la rezultatele ascunse și la cele luate din „Respinse”. Costul unei cereri înseamnă doar analiza detaliată; trierea și analiza textului cererilor se văd în cheltuielile lunii",
       "empty": "Încă nu există cereri",
       "create": "Creează o cerere"
     },
     "sources": {
       "screenedOut": "Respinse imediat",
       "expired": "Neanalizate la timp",
-      "note": "Rezultatele pot fi mai multe decât anunțurile: un anunț se poate potrivi mai multor cereri. Cele luate de dvs. din „Respinse” cu verdictul „Nu se potrivește” nu intră aici",
+      "note": "Rezultatele pot fi mai multe decât anunțurile: un anunț se poate potrivi mai multor cereri. Cele luate de dvs. din „Respinse” cu concluzia „Nu se potrivește” nu intră aici",
       "noteDropped": "„Omise” sunt cele goale, prea scurte și mai vechi de {days, plural, one {# zi} few {# zile} other {# de zile}}",
       "noteExpired": "„Neanalizate la timp” au fost șterse după {days, plural, one {# zi} few {# zile} other {# de zile}}, fără să mai ajungă la analiză",
       "empty": "Încă nu există surse"
@@ -522,8 +519,10 @@
     "author": "autor: {name}",
     "open": "Deschide anunțul",
     "otherSources": "apare și în {count, plural, one {# altă sursă} few {# alte surse} other {# de alte surse}}",
-    "similar": "același text a venit și de la alt autor",
+    "similar": "același text a mai venit cu alt autor sau alt telefon",
     "delete": "Șterge anunțul",
-    "deleteConfirm": "Anunțul va dispărea din rezultate și din cele respinse, împreună cu evaluările, iar în „Statistici” vor rămâne mai puține evaluări. Nu poate fi recuperat."
+    "deleteConfirm": "Anunțul va dispărea din rezultate și din cele respinse, împreună cu evaluările, iar în „Statistici” vor rămâne mai puține evaluări. Nu poate fi recuperat.",
+    "pausedOption": "{title} (în pauză)",
+    "archivedOption": "{title} (în arhivă)"
   }
 }

@@ -98,6 +98,13 @@ describe('promoteItemAction', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it('says when the finding was written', async () => {
+    const answer = await promoteItemAction({ itemId: item, requestId: request });
+    const [match] = await matches(a);
+    expect(answer).toEqual({ ok: true, data: { at: expect.any(Number) } });
+    expect(answer.ok && answer.data.at).toBeGreaterThanOrEqual(match.ratedAt!);
+  });
+
   it('refuses an archived request and writes nothing', async () => {
     const archived = await addRequest(a, 'archived');
     expect(await promoteItemAction({ itemId: item, requestId: archived })).toEqual({

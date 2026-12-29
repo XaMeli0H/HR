@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { unstable_isUnrecognizedActionError, unstable_rethrow } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition, type ReactNode } from 'react';
 import { useRoomId } from '@/components/shell/RoomContext';
@@ -8,6 +9,8 @@ import { Button, buttonClass, FormError, Select } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { ROOM_FIELD } from '@/lib/room-field';
 import { findingsHref } from './findingsView';
+import { markStale } from './FreshList';
+import { nudgeQueue } from './queueSignal';
 import { promoteItemAction } from './rejectedActions';
 import type { PromoteChoice } from './rejectedView';
 
@@ -39,13 +42,26 @@ export function PromoteForm({ itemId, options, initial, remove }: PromoteFormPro
     }
     setError(undefined);
     startTransition(async () => {
+      let at: number | undefined;
       try {
         const result = await promoteItemAction({ itemId, requestId: request.id, [ROOM_FIELD]: roomId });
-        if (result.ok) setAdded(request);
-        else setError(t(result.error));
-      } catch {
+        if (result.ok) {
+          at = result.data.at;
+          setAdded(request);
+          // The queue may have grown, and the page is not read anew.
+          nudgeQueue();
+        } else {
+          setError(t(result.error));
+        }
+      } catch (failure) {
+        // Redirects are Next's own signals, not failures.
+        unstable_rethrow(failure);
         // The request did not get through; the choice stays.
-        setError(t('common.errors.unknown'));
+        console.error(failure);
+        setError(t(unstable_isUnrecognizedActionError(failure) ? 'common.errors.outdated' : 'common.errors.unknown'));
+      } finally {
+        // After a failure too: it may be only the answer that got lost.
+        markStale(at);
       }
     });
   }
@@ -74,7 +90,7 @@ export function PromoteForm({ itemId, options, initial, remove }: PromoteFormPro
                   <option value="">{t('search.rejected.choose')}</option>
                   {options.map((option) => (
                     <option key={option.id} value={option.id}>
-                      {option.paused ? t('search.rejected.pausedOption', { title: option.title }) : option.title}
+                      {option.paused ? t('search.item.pausedOption', { title: option.title }) : option.title}
                     </option>
                   ))}
                 </Select>

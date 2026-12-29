@@ -2,6 +2,7 @@
 
 import { webUrl } from './advert';
 import type { FindingCounts, FindingsNarrow, FindingsShow } from './findings';
+import { one, positive, type Params } from './params';
 import type {
   SearchAnswer,
   SearchAnswerValue,
@@ -18,25 +19,16 @@ export const FINDINGS_VERDICTS = ['fits', 'maybe'] as const;
 /** The new ones go on below the card `after` and have no page numbers; `page` is for the other tabs. */
 export type FindingsQuery = FindingsNarrow & { show: FindingsShow; page: number; after?: number };
 
-type Params = Record<string, string | string[] | undefined>;
-
-/** A positive whole number written plainly; anything else is no number. */
-const positive = (value: string | undefined) => (value && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : undefined);
-
 export function parseFindingsQuery(params: Params, requestIds: readonly number[]): FindingsQuery {
-  const one = (name: string) => {
-    const value = params[name];
-    return Array.isArray(value) ? value[0] : value;
-  };
-  const show = FINDINGS_SHOWS.find((s) => s === one('show')) ?? 'new';
-  const requestId = positive(one('request'));
-  const verdict = FINDINGS_VERDICTS.find((v) => v === one('verdict'));
-  const after = show === 'new' ? positive(one('after')) : undefined;
+  const show = FINDINGS_SHOWS.find((s) => s === one(params, 'show')) ?? 'new';
+  const requestId = positive(one(params, 'request'));
+  const verdict = FINDINGS_VERDICTS.find((v) => v === one(params, 'verdict'));
+  const after = show === 'new' ? positive(one(params, 'after')) : undefined;
   return {
     show,
     ...(requestId !== undefined && requestIds.includes(requestId) ? { requestId } : {}),
     ...(verdict ? { verdict } : {}),
-    page: (show !== 'new' && positive(one('page'))) || 1,
+    page: (show !== 'new' && positive(one(params, 'page'))) || 1,
     ...(after !== undefined ? { after } : {}),
   };
 }
@@ -96,8 +88,8 @@ export function isUnreviewedByHand({ reason, state }: { reason: SearchMatchReaso
 const PHONE_MIN = 6;
 /** The longest international number; more digits are two numbers or not a number. */
 const PHONE_MAX = 15;
-/** From the first digit to the next word: the hours after a number are not its digits. */
-const NUMBER = /[\s(+]*\d[^\p{L}]*/u;
+/** From the first digit to a word, a comma or a semicolon: neither hours nor a second number are its digits. */
+const NUMBER = /[\s(+]*\d[^\p{L},;]*/u;
 /** How a number with its country code begins. */
 const INTERNATIONAL = /^[\s(]*(\+|00)/;
 const TELEGRAM = /^(?:(?:https?:\/\/)?(?:www\.)?t\.me\/@?|@)?([A-Za-z][A-Za-z0-9_]{4,31})\/?$/i;

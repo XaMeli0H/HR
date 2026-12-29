@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { getNow, getTranslations } from 'next-intl/server';
 import { Button, buttonClass, Card, EmptyState, Field, Input, Select } from '@/components/ui';
 import { hasAdverts, listRejected } from '@/features/search/findings';
+import { FreshList } from '@/features/search/FreshList';
 import { searchRoom } from '@/features/search/guard';
 import { ListFoot } from '@/features/search/ListFoot';
 import { RejectedCard } from '@/features/search/RejectedCard';
@@ -46,6 +47,7 @@ export default async function SearchRejectedPage({ searchParams }: PageProps<'/s
 
   return (
     <>
+      <FreshList stamp={now} />
       <p className="text-muted mb-4 max-w-prose text-sm">{t('rejected.intro')}</p>
 
       {(adverts || filtered) && (
@@ -67,7 +69,7 @@ export default async function SearchRejectedPage({ searchParams }: PageProps<'/s
                   <option key={r.id} value={r.id}>
                     {r.state === 'active'
                       ? r.title
-                      : t(r.state === 'paused' ? 'rejected.pausedOption' : 'rejected.archivedOption', { title: r.title })}
+                      : t(r.state === 'paused' ? 'item.pausedOption' : 'item.archivedOption', { title: r.title })}
                   </option>
                 ))}
               </Select>

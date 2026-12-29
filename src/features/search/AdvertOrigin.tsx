@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl';
 import { formatDay } from '@/lib/dates';
 import { webUrl } from './advert';
 import type { AdvertSource } from './findings';
+import { SourceName } from './SourceName';
 
 type AdvertOriginProps = {
   source: AdvertSource;
@@ -22,23 +23,12 @@ const OUTSIDE = { target: '_blank', rel: 'noopener noreferrer nofollow' } as con
  */
 export function AdvertOrigin({ source, url, authorName, postedAt, receivedAt, otherSources, similar }: AdvertOriginProps) {
   const t = useTranslations('search.item');
-  const words = useTranslations('search.words');
-  const sourceUrl = webUrl(source.url);
   const advertUrl = webUrl(url);
 
   return (
     <div className="text-muted text-sm wrap-anywhere">
       <p className="flex flex-wrap gap-x-3 gap-y-1">
-        {!source.title ? (
-          // Unnamed pastes share one source: a link stays with each advert, the source gets none.
-          <span>{words(`sourceKinds.${source.kind}`)}</span>
-        ) : sourceUrl ? (
-          <a href={sourceUrl} className={LINK} {...OUTSIDE}>
-            {source.title}
-          </a>
-        ) : (
-          <span>{source.title}</span>
-        )}
+        <SourceName source={source} />
         {authorName && <span>{t('author', { name: authorName })}</span>}
         <span>
           {postedAt === null

@@ -1,13 +1,12 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Card, EmptyState, Table, Td, Th } from '@/components/ui';
-import { webUrl } from './advert';
+import { SourceName } from './SourceName';
 import type { SourceStats } from './stats';
 
 /** Where the adverts come from, and what each place gave. */
 export function SourcesTable({ sources }: { sources: SourceStats[] }) {
   const t = useTranslations('search.sources');
-  const words = useTranslations('search.words');
   const numbers = ['received', 'repeats', 'dropped', 'findings'] as const;
 
   return (
@@ -26,29 +25,18 @@ export function SourcesTable({ sources }: { sources: SourceStats[] }) {
               </tr>
             </thead>
             <tbody>
-              {sources.map((source) => {
-                const url = webUrl(source.url);
-                return (
-                  <tr key={source.id} className="hover:bg-surface-hover">
-                    <Td className="font-medium wrap-anywhere">
-                      {!source.title ? (
-                        words(`sourceKinds.${source.kind}`)
-                      ) : url ? (
-                        <a href={url} className="text-accent hover:underline" target="_blank" rel="noopener noreferrer nofollow">
-                          {source.title}
-                        </a>
-                      ) : (
-                        source.title
-                      )}
+              {sources.map((source) => (
+                <tr key={source.id} className="hover:bg-surface-hover">
+                  <Td className="font-medium wrap-anywhere">
+                    <SourceName source={source} />
+                  </Td>
+                  {numbers.map((column) => (
+                    <Td key={column} label={t(`columns.${column}`)}>
+                      {source[column]}
                     </Td>
-                    {numbers.map((column) => (
-                      <Td key={column} label={t(`columns.${column}`)}>
-                        {source[column]}
-                      </Td>
-                    ))}
-                  </tr>
-                );
-              })}
+                  ))}
+                </tr>
+              ))}
             </tbody>
           </Table>
           <p className="mt-3 text-sm">

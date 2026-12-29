@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { buttonClass, Card, EmptyState, Table, Td, Th } from '@/components/ui';
-import { webUrl } from './advert';
 import { ITEM_TTL_DAYS } from './const';
+import { SourceName } from './SourceName';
 import type { SourceStats } from './stats';
 
 const COLUMNS = ['received', 'repeats', 'dropped', 'screenedOut', 'findings', 'expired'] as const;
@@ -14,7 +14,6 @@ export function StatsSources({ sources }: { sources: SourceStats[] }) {
   const tabs = useTranslations('search.tabs');
   const columns = useTranslations('search.sources.columns');
   const findings = useTranslations('search.findings');
-  const words = useTranslations('search.words');
   const number = new Intl.NumberFormat(useLocale());
   const labels = {
     received: columns('received'),
@@ -49,29 +48,18 @@ export function StatsSources({ sources }: { sources: SourceStats[] }) {
               </tr>
             </thead>
             <tbody>
-              {sources.map((source) => {
-                const url = webUrl(source.url);
-                return (
-                  <tr key={source.id} className="hover:bg-surface-hover">
-                    <Td className="font-medium wrap-anywhere sm:min-w-40">
-                      {!source.title ? (
-                        words(`sourceKinds.${source.kind}`)
-                      ) : url ? (
-                        <a href={url} className="text-accent hover:underline" target="_blank" rel="noopener noreferrer nofollow">
-                          {source.title}
-                        </a>
-                      ) : (
-                        source.title
-                      )}
+              {sources.map((source) => (
+                <tr key={source.id} className="hover:bg-surface-hover">
+                  <Td className="font-medium wrap-anywhere sm:min-w-40">
+                    <SourceName source={source} />
+                  </Td>
+                  {COLUMNS.map((column) => (
+                    <Td key={column} label={labels[column]} className="tabular-nums">
+                      {number.format(source[column])}
                     </Td>
-                    {COLUMNS.map((column) => (
-                      <Td key={column} label={labels[column]} className="tabular-nums">
-                        {number.format(source[column])}
-                      </Td>
-                    ))}
-                  </tr>
-                );
-              })}
+                  ))}
+                </tr>
+              ))}
             </tbody>
           </Table>
           <div className="text-muted mt-3 flex max-w-prose flex-col gap-1 text-sm">

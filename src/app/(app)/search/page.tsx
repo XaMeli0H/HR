@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { getNow, getTranslations } from 'next-intl/server';
 import { buttonClass, Card, EmptyState, Pagination } from '@/components/ui';
 import { FindingCard } from '@/features/search/FindingCard';
-import { FreshFindings } from '@/features/search/FindingButtons';
 import { findingCounts, hasAdverts, listFindings, listNewFindings } from '@/features/search/findings';
 import { FindingsFilterBar } from '@/features/search/FindingsFilterBar';
 import {
@@ -14,6 +13,7 @@ import {
   sumFindingCounts,
   type FindingsEmpty,
 } from '@/features/search/findingsView';
+import { FreshList } from '@/features/search/FreshList';
 import { searchRoom } from '@/features/search/guard';
 import { ListFoot } from '@/features/search/ListFoot';
 import { queueState } from '@/features/search/queue';
@@ -68,7 +68,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
 
   return (
     <>
-      <FreshFindings key={address} />
+      <FreshList stamp={now} />
       <div className="mb-4 flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
         <p className="text-muted max-w-prose text-sm">{t('findings.intro')}</p>
         {/* Without a request the first step is to create one: that button is the main one then. */}
@@ -100,7 +100,10 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
           query={query}
           requests={requests.map((r) => ({
             id: r.id,
-            name: r.state === 'active' ? r.title : t('findings.requestOption', { title: r.title, state: t(`words.requestStates.${r.state}`) }),
+            name:
+              r.state === 'active'
+                ? r.title
+                : t(r.state === 'paused' ? 'item.pausedOption' : 'item.archivedOption', { title: r.title }),
           }))}
         />
       )}

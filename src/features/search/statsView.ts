@@ -55,9 +55,11 @@ export function spendShare(total: number, limitUsd: number | null): number | nul
   if (limitUsd === null) return null;
   // Nothing is left of a zero limit.
   if (limitUsd <= 0) return 100;
-  // Rounded down: the bar is full only when the limit is.
-  // Multiplied first: 29 of 100 divided first gives 28.999….
-  return Math.min(100, Math.floor((total * 100) / (limitUsd * MICRO_PER_USD)));
+  const limit = limitUsd * MICRO_PER_USD;
+  if (total >= limit) return 100;
+  if (total <= 0) return 0;
+  // Rounded as the amount beside it is, but full only when the limit is and empty only when nothing is spent.
+  return Math.min(99, Math.max(1, Math.round((total * 100) / limit)));
 }
 
 /** More than the limit is spent, e.g. the host has lowered it since: the full bar alone would not say so. */

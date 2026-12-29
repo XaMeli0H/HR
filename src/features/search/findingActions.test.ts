@@ -71,6 +71,10 @@ const read = async (db: Db, id: number) =>
       .where(and(eq(searchMatches.id, id), eq(searchMatches.roomId, db.roomId)))
   )[0];
 
+/** The moment the action says its write was over. */
+const writtenAt = (answer: Awaited<ReturnType<typeof rateFindingAction | typeof hideFindingAction>>) =>
+  answer.ok ? answer.data.at : NaN;
+
 beforeEach(async () => {
   const base = await createBaseTestDb();
   appDb.hrDb = base;
@@ -98,9 +102,18 @@ describe('rateFindingAction', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it('says when the mark was written', async () => {
+    const answer = await rateFindingAction({ id: mine, rating: 'good' });
+    const { ratedAt } = await read(a, mine);
+    expect(writtenAt(answer)).toBeGreaterThanOrEqual(ratedAt!);
+  });
+
   it('withdraws a mark', async () => {
     await rateFindingAction({ id: mine, rating: 'good' });
-    expect(await rateFindingAction({ id: mine, rating: 'none' })).toEqual({ ok: true, data: { removed: false } });
+    expect(await rateFindingAction({ id: mine, rating: 'none' })).toEqual({
+      ok: true,
+      data: { removed: false, at: expect.any(Number) },
+    });
     expect(await read(a, mine)).toMatchObject({ rating: 'none', ratingReason: null, ratedByUserId: null });
   });
 
@@ -141,6 +154,12 @@ describe('hideFindingAction', () => {
     expect(await hideFindingAction({ id: mine, hidden: false })).toMatchObject({ ok: true });
     expect(await read(a, mine)).toMatchObject({ hidden: false });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('says when the finding was written', async () => {
+    const before = Date.now();
+    const answer = await hideFindingAction({ id: mine, hidden: true });
+    expect(writtenAt(answer)).toBeGreaterThanOrEqual(before);
   });
 
   it('refuses while the search is off, from another room and for another firm', async () => {

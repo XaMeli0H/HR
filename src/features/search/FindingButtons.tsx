@@ -2,8 +2,8 @@
 
 import { Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { unstable_isUnrecognizedActionError, unstable_rethrow, useRouter } from 'next/navigation';
-import { useEffect, useState, useTransition, type ReactNode } from 'react';
+import { unstable_isUnrecognizedActionError, unstable_rethrow } from 'next/navigation';
+import { useState, useTransition, type ReactNode } from 'react';
 import { useRoomId } from '@/components/shell/RoomContext';
 import { Button, FormError, Textarea } from '@/components/ui';
 import type { ActionResult } from '@/lib/action';
@@ -11,32 +11,8 @@ import { cn } from '@/lib/cn';
 import { ROOM_FIELD } from '@/lib/room-field';
 import { RATING_REASON_MAX } from './const';
 import { hideFindingAction, rateFindingAction } from './findingActions';
+import { markStale } from './FreshList';
 import type { SearchRating } from './types';
-
-/** Whether the lists kept for the «back» button are behind what was pressed on the findings since. */
-let stale = false;
-
-function markStale() {
-  stale = true;
-}
-
-function takeStale(): boolean {
-  const was = stale;
-  stale = false;
-  return was;
-}
-
-/**
- * The «back» button brings a list as it was read before the marks were made. This reads it again
- * once, when it appears; after that nothing moves under the hand.
- */
-export function FreshFindings() {
-  const router = useRouter();
-  useEffect(() => {
-    if (takeStale()) router.refresh();
-  }, [router]);
-  return null;
-}
 
 type FindingButtonsProps = {
   id: number;
@@ -76,14 +52,19 @@ export function FindingButtons(props: FindingButtonsProps) {
   const collapsed = hidden && !props.inHidden;
   const byHand = props.byHand && !reviewed;
 
-  function send<T>(call: () => Promise<ActionResult<T>>, done: (data: T) => void) {
+  function send<T extends { at: number }>(call: () => Promise<ActionResult<T>>, done: (data: T) => void) {
     setError(undefined);
     setNote(undefined);
     startTransition(async () => {
+      let at: number | undefined;
       try {
         const result = await call();
-        if (result.ok) done(result.data);
-        else setError(t(result.error));
+        if (result.ok) {
+          at = result.data.at;
+          done(result.data);
+        } else {
+          setError(t(result.error));
+        }
       } catch (failure) {
         // Redirects are Next's own signals, not failures.
         unstable_rethrow(failure);
@@ -92,7 +73,7 @@ export function FindingButtons(props: FindingButtonsProps) {
         setError(t(unstable_isUnrecognizedActionError(failure) ? 'common.errors.outdated' : 'common.errors.unknown'));
       } finally {
         // After a failure too: it may be only the answer that got lost.
-        markStale();
+        markStale(at);
       }
     });
   }

@@ -356,6 +356,31 @@ describe('listNewFindings', () => {
     });
   });
 
+  it('keeps the order of verdict, score and review time when they are mixed over the pages', async () => {
+    const mixed = [];
+    for (let i = 0; i < 2 * FINDINGS_PAGE + 5; i++) {
+      // None of the three grows with the id.
+      const verdict = i % 3 === 0 ? ('maybe' as const) : ('fits' as const);
+      const score = [50, null, 80, 10][i % 4];
+      const reviewedAt = NOW + ((i * 7) % 5);
+      const { matchId } = await addFinding({ verdict, score, reviewedAt });
+      mixed.push({ id: matchId, fits: verdict === 'fits' ? 1 : 0, score: score ?? -1, reviewedAt });
+    }
+    const whole = mixed
+      .sort((x, y) => y.fits - x.fits || y.score - x.score || y.reviewedAt - x.reviewedAt || y.id - x.id)
+      .map((row) => row.id);
+
+    const paged: number[] = [];
+    let after: number | null = null;
+    do {
+      const list = await listNewFindings(a, {}, after, NOW);
+      paged.push(...list.rows.map((row) => row.id));
+      after = list.next;
+    } while (after !== null && paged.length <= whole.length);
+
+    expect(paged).toEqual(whole);
+  });
+
   it('keeps to the request and the verdict on every page', async () => {
     const other = await addRequest(a, 'Room');
     const wanted: number[] = [];
@@ -591,6 +616,19 @@ describe('listRejected', () => {
       expect(await page(ids[69])).toEqual({ ids: ids.slice(70), total: 120, next: null, fromStart: false });
       expect(await page(ids[119])).toEqual({ ids: [], total: 120, next: null, fromStart: false });
     });
+  });
+
+  it('keeps in its place an advert that has a larger id and an earlier time', async () => {
+    const came = NOW - DAY_MS;
+    const ids: number[] = [];
+    for (let i = 0; i < REJECTED_PAGE + 10; i++) ids.unshift(await addItem(a, sourceA, { receivedAt: came + 10 * i }));
+    // The last to be written, yet it came between the sixth and the seventh: its place is on the second page.
+    const late = await addItem(a, sourceA, { receivedAt: came + 55 });
+    const whole = [...ids.slice(0, -6), late, ...ids.slice(-6)];
+
+    const first = await listRejected(a, {}, null, NOW);
+    const second = await listRejected(a, {}, first.next, NOW);
+    expect([...first.rows, ...second.rows].map((row) => row.itemId)).toEqual(whole);
   });
 
   it('keeps to the words and the request on every page', async () => {

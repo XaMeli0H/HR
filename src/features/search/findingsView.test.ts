@@ -125,7 +125,13 @@ describe('contactHref', () => {
     expect(href('phone', '069 123 456')).toBe('tel:069123456');
     expect(href('viber', '069123456')).toBe('tel:069123456');
     expect(href('phone', '12345')).toBeNull();
-    expect(href('phone', '069123456, 079123456')).toBeNull();
+  });
+
+  it('ends a number at a comma or a semicolon and dials the first', () => {
+    expect(href('phone', '22-12-34, 22-12-35')).toBe('tel:221234');
+    expect(href('viber', '069123456; 079123456')).toBe('tel:069123456');
+    expect(href('whatsapp', '+373 69 123 456, +373 79 123 456')).toBe('https://wa.me/37369123456');
+    expect(href('phone', '+373 (69) 12-34-56')).toBe('tel:+37369123456');
   });
 
   it('knows a number with its country code in brackets or after two zeros', () => {

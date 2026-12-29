@@ -105,8 +105,8 @@ export function FindingCard({ finding, query, canDelete }: FindingCardProps) {
             })}
             {facts.map((fact, i) => (
               <li key={`fact-${i}`}>
-                <span className="text-muted">{fact.key}: </span>
-                {fact.value}
+                {/* Typed as the request has it: capitalised like the labels of the contacts, the words stay. */}
+                <span className="text-muted inline-block first-letter:uppercase">{fact.key}:</span> {fact.value}
               </li>
             ))}
           </ul>
