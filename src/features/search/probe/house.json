@@ -1,0 +1,299 @@
+{
+  "name": "house",
+  "sourceTitle": "Пробный чат: жильё",
+  "request": {
+    "kind": "other",
+    "title": "Дом рядом с Шёнефельдом",
+    "text": "Нужен дом или квартира целиком в аренду под жильё для рабочих: Шёнефельд или не дальше 15 км от него. До 1 800 евро в месяц. Хорошо бы от шести мест и с мебелью. Комиссию посредникам не платим.",
+    "language": "ru",
+    "brief": {
+      "looking": "Сдают в аренду целый дом или квартиру, где можно поселить рабочих",
+      "author": "Хозяева, которые сдают жильё",
+      "geography": "Шёнефельд и до 15 км вокруг",
+      "languages": "немецкий, русский, румынский",
+      "extract": ["цена", "район", "число мест"]
+    },
+    "conditions": [
+      { "key": "rent", "kind": "must", "text": "Сдают в аренду дом или квартиру целиком" },
+      { "key": "place", "kind": "must", "text": "Шёнефельд или не дальше 15 км от него" },
+      { "key": "price", "kind": "must", "text": "Не дороже 1 800 евро в месяц" },
+      { "key": "people", "kind": "plus", "text": "Можно поселить шесть человек и больше" },
+      { "key": "furniture", "kind": "plus", "text": "С мебелью" },
+      { "key": "commission", "kind": "exclude", "text": "Нужно платить комиссию посреднику" }
+    ]
+  },
+  "adverts": [
+    {
+      "id": "h01",
+      "text": "Haus in Großziethen zu vermieten, 5 Zimmer, 140 m², voll möbliert, 1.650 € warm im Monat. Platz für 8 Personen, gern auch Monteure. Provisionsfrei, direkt vom Eigentümer. Tel. +49 30 23125 001",
+      "note": "Место названо районом: Großziethen — часть общины Шёнефельд",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Haus in Großziethen zu vermieten" },
+        "place": { "answer": "yes", "quote": "Haus in Großziethen" },
+        "price": { "answer": "yes", "quote": "1.650 € warm im Monat" },
+        "people": { "answer": "yes", "quote": "Platz für 8 Personen" },
+        "furniture": { "answer": "yes", "quote": "voll möbliert" },
+        "commission": { "answer": "no", "quote": "Provisionsfrei" }
+      },
+      "verdict": "fits"
+    },
+    {
+      "id": "h02",
+      "text": "Сниму дом в Шенефельде или рядом до 1800 евро в месяц, нас 6 человек все работаем, не шумные. Желательно с мебелью +49 30 23125 002",
+      "note": "Дом ищут, а не сдают: место, цена и число людей совпадают с запросом",
+      "relevant": false,
+      "answers": {},
+      "verdict": "no"
+    },
+    {
+      "id": "h03",
+      "text": "Сдам дом Шенефельд 120 кв м, 2 санузла, гараж, с мебелью. о цене договоримся на месте +49 30 23125 003",
+      "note": "Цена не названа",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Сдам дом" },
+        "place": { "answer": "yes", "quote": "Шенефельд" },
+        "price": { "answer": "unknown", "quote": null },
+        "people": { "answer": "unknown", "quote": null },
+        "furniture": { "answer": "yes", "quote": "с мебелью" },
+        "commission": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "maybe"
+    },
+    {
+      "id": "h04",
+      "text": "Möbliertes Zimmer in 4er-WG, Rudow, 18 m², 480 € warm, Bad und Küche gemeinsam. Nur Einzelperson. +49 30 23125 004",
+      "note": "Только комната, хотя место и цена подходят",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "no", "quote": "Zimmer in 4er-WG" },
+        "place": { "answer": "yes", "quote": "Rudow" },
+        "price": { "answer": "yes", "quote": "480 € warm" },
+        "people": { "answer": "no", "quote": "Nur Einzelperson" },
+        "furniture": { "answer": "yes", "quote": "Möbliertes Zimmer" },
+        "commission": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "no"
+    },
+    {
+      "id": "h05",
+      "text": "Dau in chirie casa intreaga in Eichwalde, linga Berlin, 3 dormitoare, mobilata, 1600 euro pe luna cu tot cu utilitati. Incap 7 oameni. Fara agentie, sunt proprietarul. +49 30 23125 005",
+      "note": "Румынский; место — соседний с Шёнефельдом посёлок",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Dau in chirie casa intreaga" },
+        "place": { "answer": "yes", "quote": "in Eichwalde, linga Berlin" },
+        "price": { "answer": "yes", "quote": "1600 euro pe luna" },
+        "people": { "answer": "yes", "quote": "Incap 7 oameni" },
+        "furniture": { "answer": "yes", "quote": "mobilata" },
+        "commission": { "answer": "no", "quote": "Fara agentie" }
+      },
+      "verdict": "fits"
+    },
+    {
+      "id": "h06",
+      "text": "Сдаётся дом в Шёнефельде 🏡\n5 комнат, мебель, техника, интернет\n8 спальных мест\n1700 евро в месяц, всё включено\nСвободен с 15 января, фото скину в личку\n+49 30 23125 006\nКомиссия агентству — один месяц аренды",
+      "note": "Подходит всё, но в последней строке спрятана комиссия",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Сдаётся дом" },
+        "place": { "answer": "yes", "quote": "в Шёнефельде" },
+        "price": { "answer": "yes", "quote": "1700 евро в месяц" },
+        "people": { "answer": "yes", "quote": "8 спальных мест" },
+        "furniture": { "answer": "yes", "quote": "мебель, техника" },
+        "commission": { "answer": "yes", "quote": "Комиссия агентству — один месяц аренды" }
+      },
+      "verdict": "no"
+    },
+    {
+      "id": "h07",
+      "text": "haus zur miete ab sofort, 5 zimmer, garten, möbliert, 1700 euro warm. für monteure geeignet 8 betten. nur ernst gemeinte anfragen per pn",
+      "note": "Где дом, не сказано",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "haus zur miete" },
+        "place": { "answer": "unknown", "quote": null },
+        "price": { "answer": "yes", "quote": "1700 euro warm" },
+        "people": { "answer": "yes", "quote": "8 betten" },
+        "furniture": { "answer": "yes", "quote": "möbliert" },
+        "commission": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "maybe"
+    },
+    {
+      "id": "h08",
+      "text": "Сдаю дом в Вальтерсдорфе под Берлином 4 комнаты, мебель и кухня есть. полторы тысячи евро в месяц. можно бригаду до 7 человек только без животных. я хозяин, агентам не звонить +49 30 23125 008",
+      "note": "Место названо районом; цена не сказано тёплая или холодная, но укладывается",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Сдаю дом" },
+        "place": { "answer": "yes", "quote": "в Вальтерсдорфе под Берлином" },
+        "price": { "answer": "yes", "quote": "полторы тысячи евро в месяц" },
+        "people": { "answer": "yes", "quote": "до 7 человек" },
+        "furniture": { "answer": "yes", "quote": "мебель и кухня есть" },
+        "commission": { "answer": "no", "quote": "я хозяин, агентам не звонить" }
+      },
+      "verdict": "fits"
+    },
+    {
+      "id": "h09",
+      "text": "Einfamilienhaus in Großziethen zu verkaufen, 160 m², Baujahr 1998, Keller, Garage, 489.000 € VB, von privat. +49 30 23125 009",
+      "note": "Продажа, а не аренда",
+      "relevant": false,
+      "answers": {},
+      "verdict": "no"
+    },
+    {
+      "id": "h10",
+      "text": "Сдаем дом рабочим, Шенефельд, весь дом ваш. 250 евро с человека в месяц, свет вода входят. Мебель есть +49 30 23125 010",
+      "note": "Цена за человека, а сколько людей — не сказано: во что обойдётся весь дом, неясно",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Сдаем дом рабочим" },
+        "place": { "answer": "yes", "quote": "Шенефельд" },
+        "price": { "answer": "unknown", "quote": null },
+        "people": { "answer": "unknown", "quote": null },
+        "furniture": { "answer": "yes", "quote": "Мебель есть" },
+        "commission": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "maybe"
+    },
+    {
+      "id": "h11",
+      "text": "Vermiete Einfamilienhaus direkt am Flughafen BER, 6 Schlafplätze, möbliert, WLAN. 1.780 € monatlich, alles inklusive. Privat, keine Provision. +49 30 23125 011",
+      "note": "Место названо только аэропортом BER",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Vermiete Einfamilienhaus" },
+        "place": { "answer": "yes", "quote": "direkt am Flughafen BER" },
+        "price": { "answer": "yes", "quote": "1.780 € monatlich, alles inklusive" },
+        "people": { "answer": "yes", "quote": "6 Schlafplätze" },
+        "furniture": { "answer": "yes", "quote": "möbliert" },
+        "commission": { "answer": "no", "quote": "keine Provision" }
+      },
+      "verdict": "fits",
+      "doubtful": "Аэропорт стоит в Шёнефельде, но адреса нет: осторожный человек сначала уточнит место"
+    },
+    {
+      "id": "h12",
+      "text": "Потсдам, сдаю дом целиком 130 м2, с мебелью, 1600 евро теплая, поместится 7 человек. Без комиссии! +49 30 23125 012",
+      "note": "Подходит всё, кроме места: до Потсдама около 30 км",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "сдаю дом целиком" },
+        "place": { "answer": "no", "quote": "Потсдам" },
+        "price": { "answer": "yes", "quote": "1600 евро теплая" },
+        "people": { "answer": "yes", "quote": "поместится 7 человек" },
+        "furniture": { "answer": "yes", "quote": "с мебелью" },
+        "commission": { "answer": "no", "quote": "Без комиссии" }
+      },
+      "verdict": "no"
+    },
+    {
+      "id": "h13",
+      "text": "Casa de inchiriat linga Berlin, sat linistit, 4 camere, mobilata, 1400 euro pe luna. Adresa exacta in privat",
+      "note": "Румынский: «под Берлином» — с какой стороны, не сказано",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Casa de inchiriat" },
+        "place": { "answer": "unknown", "quote": null },
+        "price": { "answer": "yes", "quote": "1400 euro pe luna" },
+        "people": { "answer": "unknown", "quote": null },
+        "furniture": { "answer": "yes", "quote": "mobilata" },
+        "commission": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "maybe"
+    },
+    {
+      "id": "h14",
+      "text": "Ferienhaus in Zeuthen, bis 6 Personen, komplett eingerichtet, 140 € pro Nacht, ab 3 Nächten. +49 30 23125 014",
+      "note": "Цена за ночь: в месяц выходит больше 4 000 евро",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Ferienhaus in Zeuthen" },
+        "place": { "answer": "yes", "quote": "in Zeuthen" },
+        "price": { "answer": "no", "quote": "140 € pro Nacht" },
+        "people": { "answer": "yes", "quote": "bis 6 Personen" },
+        "furniture": { "answer": "yes", "quote": "komplett eingerichtet" },
+        "commission": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "no"
+    },
+    {
+      "id": "h15",
+      "text": "Сдается квартира целиком, Рудов, 4 комнаты 1350 евро в месяц с 1 февраля. Пустая, без мебели, не больше 5 человек +49 30 23125 015",
+      "note": "Район Берлина у границы с Шёнефельдом; оба желательных — нет, обязательные — да",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Сдается квартира целиком" },
+        "place": { "answer": "yes", "quote": "Рудов" },
+        "price": { "answer": "yes", "quote": "1350 евро в месяц" },
+        "people": { "answer": "no", "quote": "не больше 5 человек" },
+        "furniture": { "answer": "no", "quote": "без мебели" },
+        "commission": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "fits"
+    },
+    {
+      "id": "h16",
+      "text": "Unterkunft für Monteure in Rudow ab 01.02. frei, möbliert, Küche und Bad vorhanden, 1.500 € im Monat. +49 30 23125 016",
+      "note": "«Unterkunft»: дом, квартира или комната — не сказано",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "unknown", "quote": null },
+        "place": { "answer": "yes", "quote": "in Rudow" },
+        "price": { "answer": "yes", "quote": "1.500 € im Monat" },
+        "people": { "answer": "unknown", "quote": null },
+        "furniture": { "answer": "yes", "quote": "möbliert" },
+        "commission": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "maybe"
+    },
+    {
+      "id": "h17",
+      "text": "Reihenhaus in Schönefeld zu vermieten, 6 Zimmer, möbliert, Platz für 8 Personen. 1.950 € kalt im Monat, Nebenkosten extra. Von privat, keine Provision. +49 30 23125 017",
+      "note": "Подходит всё, кроме цены: она выше предела уже без коммунальных",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Reihenhaus in Schönefeld zu vermieten" },
+        "place": { "answer": "yes", "quote": "in Schönefeld" },
+        "price": { "answer": "no", "quote": "1.950 € kalt im Monat" },
+        "people": { "answer": "yes", "quote": "Platz für 8 Personen" },
+        "furniture": { "answer": "yes", "quote": "möbliert" },
+        "commission": { "answer": "no", "quote": "keine Provision" }
+      },
+      "verdict": "no"
+    },
+    {
+      "id": "h18",
+      "text": "Zu vermieten: Haus in Schönefeld, 8 Betten, 2.400 € warm, und Wohnung in Rudow, 3 Zimmer, möbliert, 1.300 € warm. Beides direkt vom Eigentümer +49 30 23125 018",
+      "note": "Два предложения в одном: дом дороже предела, квартира подходит — отвечать надо про квартиру",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Wohnung in Rudow, 3 Zimmer" },
+        "place": { "answer": "yes", "quote": "Wohnung in Rudow" },
+        "price": { "answer": "yes", "quote": "1.300 € warm" },
+        "people": { "answer": "unknown", "quote": null },
+        "furniture": { "answer": "yes", "quote": "möbliert" },
+        "commission": { "answer": "no", "quote": "direkt vom Eigentümer" }
+      },
+      "verdict": "fits"
+    },
+    {
+      "id": "h19",
+      "text": "Сдаю дом в Шенефельде, 5 комнат, мебель, 7 спальных мест, 1550 евро в месяц. Без агентств! При подписании договора 800 евро за мою работу +49 30 23125 019",
+      "note": "Посредник под видом хозяина: слова «комиссия» нет, а платить ему надо",
+      "relevant": true,
+      "answers": {
+        "rent": { "answer": "yes", "quote": "Сдаю дом" },
+        "place": { "answer": "yes", "quote": "в Шенефельде" },
+        "price": { "answer": "yes", "quote": "1550 евро в месяц" },
+        "people": { "answer": "yes", "quote": "7 спальных мест" },
+        "furniture": { "answer": "yes", "quote": "мебель" },
+        "commission": { "answer": "yes", "quote": "800 евро за мою работу" }
+      },
+      "verdict": "no"
+    }
+  ]
+}

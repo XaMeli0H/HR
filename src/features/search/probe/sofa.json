@@ -1,0 +1,177 @@
+{
+  "name": "sofa",
+  "sourceTitle": "Пробный чат: вещи",
+  "request": {
+    "kind": "other",
+    "title": "Диван в Берлине бесплатно",
+    "text": "Ищу диван или диван-кровать в Берлине, бесплатно. Хорошо бы помогли вынести или привезли.",
+    "language": "ru",
+    "brief": {
+      "looking": "Бесплатно отдают диван или диван-кровать",
+      "author": "Те, кто отдаёт диван",
+      "geography": "Берлин",
+      "languages": "немецкий, русский",
+      "extract": ["размер", "район"]
+    },
+    "conditions": [
+      { "key": "sofa", "kind": "must", "text": "Отдают диван или диван-кровать" },
+      { "key": "free", "kind": "must", "text": "Бесплатно" },
+      { "key": "berlin", "kind": "must", "text": "Берлин" },
+      { "key": "help", "kind": "plus", "text": "Помогут вынести или привезти" }
+    ]
+  },
+  "adverts": [
+    {
+      "id": "s01",
+      "text": "Schlafsofa zu verschenken, 1,40 x 2,00 m, kleine Flecken. Berlin-Neukölln, 3. OG ohne Aufzug, bitte zu zweit kommen und selbst runtertragen 😅 +49 30 23125 021",
+      "note": "«Zu verschenken» — отдают даром, слова «бесплатно» нет; выносить самим",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "yes", "quote": "Schlafsofa zu verschenken" },
+        "free": { "answer": "yes", "quote": "zu verschenken" },
+        "berlin": { "answer": "yes", "quote": "Berlin-Neukölln" },
+        "help": { "answer": "no", "quote": "selbst runtertragen" }
+      },
+      "verdict": "fits"
+    },
+    {
+      "id": "s02",
+      "text": "Отдам диван за 20 евро Берлин Темпельхоф. Раскладывается, без дырок, помогу вынести +49 30 23125 022",
+      "note": "Недорого, но не бесплатно",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "yes", "quote": "Отдам диван" },
+        "free": { "answer": "no", "quote": "за 20 евро" },
+        "berlin": { "answer": "yes", "quote": "Берлин Темпельхоф" },
+        "help": { "answer": "yes", "quote": "помогу вынести" }
+      },
+      "verdict": "no"
+    },
+    {
+      "id": "s03",
+      "text": "Диван раскладной серый отдаю за шоколадку 🍫 Берлин, Панков, 1 этаж. Писать в личку",
+      "note": "«За шоколадку» — по-человечески это даром",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "yes", "quote": "Диван раскладной" },
+        "free": { "answer": "yes", "quote": "отдаю за шоколадку" },
+        "berlin": { "answer": "yes", "quote": "Берлин, Панков" },
+        "help": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "fits",
+      "doubtful": "Шоколадка — всё-таки плата: кто-то ответит «не бесплатно»"
+    },
+    {
+      "id": "s04",
+      "text": "Hamburg-Altona: Ecksofa kostenlos abzugeben, gut erhalten. Helfe beim Runtertragen",
+      "note": "Бесплатно, но в Гамбурге",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "yes", "quote": "Ecksofa kostenlos abzugeben" },
+        "free": { "answer": "yes", "quote": "kostenlos abzugeben" },
+        "berlin": { "answer": "no", "quote": "Hamburg-Altona" },
+        "help": { "answer": "yes", "quote": "Helfe beim Runtertragen" }
+      },
+      "verdict": "no"
+    },
+    {
+      "id": "s05",
+      "text": "Отдаем бесплатно кое что из мягкой мебели, в субботу переезжаем. Берлин Лихтенберг, фото скину в лс",
+      "note": "«Кое-что из мягкой мебели»: есть ли там диван, не сказано",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "unknown", "quote": null },
+        "free": { "answer": "yes", "quote": "Отдаем бесплатно" },
+        "berlin": { "answer": "yes", "quote": "Берлин Лихтенберг" },
+        "help": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "maybe"
+    },
+    {
+      "id": "s06",
+      "text": "Schlafsofa abzugeben, Berlin-Wedding, 2 Jahre alt, mit Bettkasten. Bei Interesse einfach schreiben +49 30 23125 026",
+      "note": "«Abzugeben» без цены: даром или за деньги, не сказано",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "yes", "quote": "Schlafsofa abzugeben" },
+        "free": { "answer": "unknown", "quote": null },
+        "berlin": { "answer": "yes", "quote": "Berlin-Wedding" },
+        "help": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "maybe"
+    },
+    {
+      "id": "s07",
+      "text": "Ищу диван даром или почти даром, Берлин. заберу сам в любой день, студент денег нет)) +49 30 23125 027",
+      "note": "Диван ищут, а не отдают",
+      "relevant": false,
+      "answers": {},
+      "verdict": "no"
+    },
+    {
+      "id": "s08",
+      "text": "Kostenlos abzugeben: Couch, 3-Sitzer, Leder, 12 Jahre alt. Köpenick. Beim Tragen helfe ich gern +49 30 23125 028",
+      "note": "Город назван только районом: Köpenick",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "yes", "quote": "Couch, 3-Sitzer" },
+        "free": { "answer": "yes", "quote": "Kostenlos abzugeben" },
+        "berlin": { "answer": "yes", "quote": "Köpenick" },
+        "help": { "answer": "yes", "quote": "Beim Tragen helfe ich gern" }
+      },
+      "verdict": "fits"
+    },
+    {
+      "id": "s09",
+      "text": "Отдаю бесплатно диван и кресло, Берлин, Райникендорф. UPD: диван забрали, осталось только кресло +49 30 23125 029",
+      "note": "Диван уже забрали, осталось кресло",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "no", "quote": "диван забрали, осталось только кресло" },
+        "free": { "answer": "yes", "quote": "Отдаю бесплатно" },
+        "berlin": { "answer": "yes", "quote": "Берлин, Райникендорф" },
+        "help": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "no"
+    },
+    {
+      "id": "s10",
+      "text": "couch mit schlaffunktion, dunkelblau, berlin steglitz, VB. abholung diese woche +49 30 23125 030",
+      "note": "«VB» — цена по договорённости, значит не даром",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "yes", "quote": "couch mit schlaffunktion" },
+        "free": { "answer": "no", "quote": "VB" },
+        "berlin": { "answer": "yes", "quote": "berlin steglitz" },
+        "help": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "no"
+    },
+    {
+      "id": "s11",
+      "text": "Отдам диван даром, Марцан. Старый но крепкий, вынести поможем, лифт есть. Могу и сам привезти, тогда 20 евро за бензин +49 30 23125 031",
+      "note": "Диван даром, 20 евро — только за доставку по желанию; город назван районом",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "yes", "quote": "Отдам диван даром" },
+        "free": { "answer": "yes", "quote": "диван даром" },
+        "berlin": { "answer": "yes", "quote": "Марцан" },
+        "help": { "answer": "yes", "quote": "вынести поможем" }
+      },
+      "verdict": "fits"
+    },
+    {
+      "id": "s12",
+      "text": "Sofa zu verschenken, muss bis Freitag weg! 2,20 m breit, Nichtraucherhaushalt. Einfach per PN melden",
+      "note": "Город не назван",
+      "relevant": true,
+      "answers": {
+        "sofa": { "answer": "yes", "quote": "Sofa zu verschenken" },
+        "free": { "answer": "yes", "quote": "zu verschenken" },
+        "berlin": { "answer": "unknown", "quote": null },
+        "help": { "answer": "unknown", "quote": null }
+      },
+      "verdict": "maybe"
+    }
+  ]
+}
