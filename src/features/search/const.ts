@@ -32,8 +32,11 @@ export const CLAIM_MS = 5 * 60_000;
 /** After this many failed tries a row is marked as an error and waits for a person. */
 export const MAX_ATTEMPTS = 3;
 
-/** One call to the model may last this long. */
-export const AI_TIMEOUT_MS = 120_000;
+/**
+ * One call to the model may last this long. The longest answer we allow can take minutes to
+ * write, and a call dropped halfway is still paid for, so it is let to finish.
+ */
+export const AI_TIMEOUT_MS = 4 * 60_000;
 /** A portion starts new work only while it has run for less than this. */
 export const PORTION_MS = 25_000;
 
@@ -44,6 +47,11 @@ export const DRAFT_MAX_TOKENS = 6000;
 
 /** The room is warned when this share of its monthly limit is spent. */
 export const LIMIT_WARN_SHARE = 0.8;
+/**
+ * With less than this left of the limit the search is shown as stopped: about what is set aside
+ * for one ordinary review, so the next call would be turned down although a little money is left.
+ */
+export const LIMIT_STOP_MICRO_USD = 400_000;
 
 /** Limits of what a person may type. */
 export const REQUEST_TITLE_MAX = 120;

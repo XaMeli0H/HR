@@ -55,4 +55,15 @@ describe('foldText', () => {
     const once = foldText('  Ёж   ＡＢＣ\nﬁ  «Țară» — мой ');
     expect(foldText(once)).toBe(once);
   });
+
+  it('drops invisible characters, so that a word split by one is still that word', () => {
+    // zero-width space, soft hyphen, word joiner, byte order mark, direction mark
+    expect(foldText('Живот\u00adных\u200b нель\u2060зя\ufeff\u200e')).toBe('животных нельзя');
+    expect(foldText('a \u200b b')).toBe('a b');
+  });
+
+  it('drops the emoji variation selector and the frame of a keycap digit', () => {
+    expect(foldText('❗\ufe0fБез животных')).toBe('❗без животных');
+    expect(foldText('1\ufe0f\u20e3 комната')).toBe('1 комната');
+  });
 });
