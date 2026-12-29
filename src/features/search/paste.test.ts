@@ -33,12 +33,13 @@ describe('splitPasted', () => {
     }
   });
 
-  it('splits the largest paste fast, whatever is in it', () => {
-    for (const part of ['\r', '\n', '\u2028', ' ', '\t\r', '-', '—', '- ', '- x', '---\n']) {
+  it.each(['\r', '\n', '\u2028', ' ', '\t\r', '-', '—', '- ', '- x', '---\n'])(
+    'splits the largest paste fast, whatever is in it: %j',
+    (part) => {
       const pasted = part.repeat(PASTE_TEXT_MAX / part.length);
-      expect(bestTime(() => splitPasted(pasted)), JSON.stringify(part)).toBeLessThan(2000);
-    }
-  });
+      expect(bestTime(() => splitPasted(pasted))).toBeLessThan(2000);
+    },
+  );
 
   it('drops empty pieces', () => {
     expect(texts('---\n  один  \n---\n\n---\n')).toEqual(['один']);
@@ -304,59 +305,57 @@ describe('splitPasted: a copied chat', () => {
     }
   });
 
-  it('does not slow down on long lines and on many of them', () => {
-    for (const part of [
-      '[',
-      '>',
-      '\n',
-      '[\n',
-      ']\n',
-      '> [\n',
-      ', [',
-      'a, [1]\n',
-      '[29.12.2026 06:35] ',
-      '[29.12.2026 06:35] a: x\n',
-      '[29.12.2026 06:35] a: \n',
-      '[29.12.2026 06:35] a в ответ ',
-      'a, [29.12.2026 06:35]\n',
-      '[1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1]\n',
-      '[---',
-      '[ ',
-      ' ',
-    ]) {
-      const pasted = part.repeat(Math.ceil(300_000 / part.length)).slice(0, 300_000);
-      const time = bestTime(() => {
-        splitPasted(pasted);
-        splitPasted(`x${pasted}]`);
-      });
-      expect(time, JSON.stringify(part)).toBeLessThan(2000);
-    }
+  it.each([
+    '[',
+    '>',
+    '\n',
+    '[\n',
+    ']\n',
+    '> [\n',
+    ', [',
+    'a, [1]\n',
+    '[29.12.2026 06:35] ',
+    '[29.12.2026 06:35] a: x\n',
+    '[29.12.2026 06:35] a: \n',
+    '[29.12.2026 06:35] a в ответ ',
+    'a, [29.12.2026 06:35]\n',
+    '[1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1]\n',
+    '[---',
+    '[ ',
+    ' ',
+  ])('does not slow down on long lines and on many of them: %j', (part) => {
+    const pasted = part.repeat(Math.ceil(300_000 / part.length)).slice(0, 300_000);
+    const time = bestTime(() => {
+      splitPasted(pasted);
+      splitPasted(`x${pasted}]`);
+    });
+    expect(time).toBeLessThan(2000);
   });
 
-  it('does not slow down on lines of dashes among the messages', () => {
-    for (const part of [
-      '————————\n',
-      'a\n-----\n',
-      'a, [29.12.2026 06:35]\n————\n',
-      'a, [29.12.2026 06:35]\na\n---\n',
-      '[29.12.2026 06:35] a: x\n————\n',
-      '[29.12.2026 06:35] a: x\n---\n',
-      '[29.12.2026 06:35] a: 069123456\n---\n',
-      'x\n————\n069123456\n————\n',
-      '[29.12.2026 06:35] a: x\n————\n069123456\n————\ny\n————\n079123456\n',
-      '[29.12.2026 06:35] a: 069123456\n————\nx\n————\n079123456\n————\ny\n',
-      '[--- a ---]\n',
-    ]) {
-      const pasted = part.repeat(Math.ceil(300_000 / part.length)).slice(0, 300_000);
-      const time = bestTime(() => {
-        splitPasted(pasted);
-        // Thousands of shares in one message, and below a chat.
-        splitPasted(`[29.12.2026 06:35] a: ${COOK}\n${pasted}`);
-        splitPasted(`[29.12.2026 06:35] a: ${COOK}\n---\n${pasted}`);
-      });
-      expect(time, JSON.stringify(part)).toBeLessThan(2000);
-    }
-    // Thousands of shares in one message which stays whole.
+  it.each([
+    '————————\n',
+    'a\n-----\n',
+    'a, [29.12.2026 06:35]\n————\n',
+    'a, [29.12.2026 06:35]\na\n---\n',
+    '[29.12.2026 06:35] a: x\n————\n',
+    '[29.12.2026 06:35] a: x\n---\n',
+    '[29.12.2026 06:35] a: 069123456\n---\n',
+    'x\n————\n069123456\n————\n',
+    '[29.12.2026 06:35] a: x\n————\n069123456\n————\ny\n————\n079123456\n',
+    '[29.12.2026 06:35] a: 069123456\n————\nx\n————\n079123456\n————\ny\n',
+    '[--- a ---]\n',
+  ])('does not slow down on lines of dashes among the messages: %j', (part) => {
+    const pasted = part.repeat(Math.ceil(300_000 / part.length)).slice(0, 300_000);
+    const time = bestTime(() => {
+      splitPasted(pasted);
+      // Thousands of shares in one message, and below a chat.
+      splitPasted(`[29.12.2026 06:35] a: ${COOK}\n${pasted}`);
+      splitPasted(`[29.12.2026 06:35] a: ${COOK}\n---\n${pasted}`);
+    });
+    expect(time).toBeLessThan(2000);
+  });
+
+  it('does not slow down on thousands of shares in one message which stays whole', () => {
     const whole = `[29.12.2026 06:35] a: ${'069123456\n————\nx\n————\n'.repeat(13_000)}y`;
     expect(splitPasted(whole)).toHaveLength(1);
     expect(bestTime(() => splitPasted(whole))).toBeLessThan(2000);
@@ -1303,22 +1302,20 @@ describe('splitPasted: a contact on its own, as long as an advert', () => {
     expect(texts(`${COOK}\n---\n${longer}`)).toEqual([COOK, longer]);
   });
 
-  it('does not slow down a paste of nothing else', () => {
-    const contact = 'Звоните: 069 111 111';
-    for (const part of [
-      `${contact}\n---\n`,
-      `${contact}\n————\n`,
-      `[29.12.2026 06:35] a: ${contact}\n`,
-      `[29.12.2026 06:35] a: Переслано от Ион\n${contact}\n`,
-      `[29.12.2026 06:35] a: ${contact}\n[29.12.2026 06:35] a: ${COOK}\n[29.12.2026 06:35] b: ${contact}\n`,
-    ]) {
-      const pasted = part.repeat(Math.floor(300_000 / part.length));
-      const time = bestTime(() => {
-        splitPasted(pasted);
-        splitPasted(`${COOK}\n---\n${pasted}`);
-      });
-      expect(time, JSON.stringify(part)).toBeLessThan(2000);
-    }
+  const contact = 'Звоните: 069 111 111';
+  it.each([
+    `${contact}\n---\n`,
+    `${contact}\n————\n`,
+    `[29.12.2026 06:35] a: ${contact}\n`,
+    `[29.12.2026 06:35] a: Переслано от Ион\n${contact}\n`,
+    `[29.12.2026 06:35] a: ${contact}\n[29.12.2026 06:35] a: ${COOK}\n[29.12.2026 06:35] b: ${contact}\n`,
+  ])('does not slow down a paste of nothing else: %j', (part) => {
+    const pasted = part.repeat(Math.floor(300_000 / part.length));
+    const time = bestTime(() => {
+      splitPasted(pasted);
+      splitPasted(`${COOK}\n---\n${pasted}`);
+    });
+    expect(time).toBeLessThan(2000);
   });
 });
 

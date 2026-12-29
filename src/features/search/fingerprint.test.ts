@@ -224,22 +224,22 @@ describe('phones among other numbers', () => {
     expect(textHash(text)).toBe(sha256(words || foldText(text)));
   });
 
-  it('reads a long text fast, whatever is in it', () => {
-    // Far longer than any advert: there a pattern that rescans the text takes many seconds.
-    const length = 30 * MAX_TEXT_LENGTH;
-    const parts = '1|1 |1 234|123 |0 |069 |100-|1 000 |1:1|+1|1---|12/05/2026 |12/05/20'.split('|');
-    const worst = [
-      ...parts.map((part) => part.repeat(length / part.length)),
-      `${'1 000'.repeat(length / 5)}x`,
-      `${'1 '.repeat(length / 2)}:1`,
-      `069${'.123'.repeat(length / 4)}`,
-      `069${'.123'.repeat(length / 4)}.1`,
-      // one such character folds to four apostrophes
-      `http://${'⁗'.repeat(length)}x`,
-    ];
-    for (const text of worst) {
-      expect(bestTime(() => textHash(text)), text.slice(0, 20)).toBeLessThan(2000);
-    }
+  // Far longer than any advert: there a pattern that rescans the text takes many seconds.
+  const length = 30 * MAX_TEXT_LENGTH;
+  const parts = '1|1 |1 234|123 |0 |069 |100-|1 000 |1:1|+1|1---|12/05/2026 |12/05/20'.split('|');
+  const worst: [string, () => string][] = [
+    ...parts.map((part): [string, () => string] => [JSON.stringify(part), () => part.repeat(length / part.length)]),
+    ["'1 000' and x", () => `${'1 000'.repeat(length / 5)}x`],
+    ["'1 ' and :1", () => `${'1 '.repeat(length / 2)}:1`],
+    ["069 and '.123'", () => `069${'.123'.repeat(length / 4)}`],
+    ["069, '.123' and .1", () => `069${'.123'.repeat(length / 4)}.1`],
+    // one such character folds to four apostrophes
+    ['a link of ⁗', () => `http://${'⁗'.repeat(length)}x`],
+  ];
+
+  it.each(worst)('reads a long text fast, whatever is in it: %s', (_, build) => {
+    const text = build();
+    expect(bestTime(() => textHash(text))).toBeLessThan(2000);
   });
 });
 

@@ -339,37 +339,38 @@ describe('countAdverts', () => {
     }
   });
 
-  it('counts the largest paste fast, whatever is in it', () => {
-    const filled = (line: (i: number) => string) => {
-      const lines: string[] = [];
-      for (let length = 0; length < PASTE_TEXT_MAX; length += lines[lines.length - 1].length + 1) {
-        lines.push(line(lines.length));
-      }
-      return lines.join('\n').slice(0, PASTE_TEXT_MAX);
-    };
-    // Where two messages of one person may be one advert, contacts are looked for in both.
-    const sent = (text: (i: number) => string) =>
-      filled((i) => `[29.12.2026 06:35] ${i % 50 === 0 ? 'Пётр' : 'Мария'}: ${text(i)}`);
-    const samples: Record<string, string> = {
-      'without contacts': sent((i) => `Сдаю комнату у вокзала, этаж ${i % 9}, тихо, светло`),
-      'with a phone in every message': sent((i) => `Сдаю комнату у вокзала, тел. 0691${10_000 + i}`),
-      'with a phone in half of them': sent((i) => `Сдаю комнату у вокзала${i % 2 ? '' : `, тел. 0691${10_000 + i}`}`),
-      'numbers which are no phones': sent((i) => `Смены 5/2 1500-2000, 12 000 - 15 000, 8.00-17.00, ${i}`),
-      'long messages': sent((i) => `Сдаю комнату у вокзала, ${'тихо, светло, '.repeat(200)}этаж ${i}`),
-      'two short lines at a time': sent((i) => (i % 2 ? 'этаж 2' : '1 2 3 4 5 6 7 8')),
-      'one advert': filled((i) => `Сдаю комнату у вокзала, тел. 0691${10_000 + i}`),
-      'a line drawn in every message': sent((i) => `Сдаю комнату у вокзала\n————————\nТел. 0691${10_000 + i}`),
-      'phones above the adverts of a message': sent((i) =>
-        [`Тел. 0691${10_000 + i}`, 'Сдаю комнату', `Тел. 0791${10_000 + i}`, 'Ищу повара'].join('\n————————\n'),
-      ),
-      'a separator behind every message': sent((i) => `Сдаю комнату у вокзала, тел. 0691${10_000 + i}\n---`),
-      'a channel': filled((i) => `[29.12.2026 06:35] Канал: Сдаю комнату у вокзала, тел. 0691${10_000 + i}`),
-      'one message with a line under every word': `[29.12.2026 06:35] Мария: ${filled(() => 'комната\n-----')}`,
-      'names and drawn lines alone': filled((i) => (i % 2 ? '————————' : 'Мария, [29.12.2026 06:35]')),
-    };
-    for (const [name, text] of Object.entries(samples)) {
-      expect(bestTime(() => countAdverts(text)), name).toBeLessThan(500);
+  const filled = (line: (i: number) => string) => {
+    const lines: string[] = [];
+    for (let length = 0; length < PASTE_TEXT_MAX; length += lines[lines.length - 1].length + 1) {
+      lines.push(line(lines.length));
     }
+    return lines.join('\n').slice(0, PASTE_TEXT_MAX);
+  };
+  // Where two messages of one person may be one advert, contacts are looked for in both.
+  const sent = (text: (i: number) => string) =>
+    filled((i) => `[29.12.2026 06:35] ${i % 50 === 0 ? 'Пётр' : 'Мария'}: ${text(i)}`);
+  const samples: Record<string, () => string> = {
+    'without contacts': () => sent((i) => `Сдаю комнату у вокзала, этаж ${i % 9}, тихо, светло`),
+    'with a phone in every message': () => sent((i) => `Сдаю комнату у вокзала, тел. 0691${10_000 + i}`),
+    'with a phone in half of them': () =>
+      sent((i) => `Сдаю комнату у вокзала${i % 2 ? '' : `, тел. 0691${10_000 + i}`}`),
+    'numbers which are no phones': () => sent((i) => `Смены 5/2 1500-2000, 12 000 - 15 000, 8.00-17.00, ${i}`),
+    'long messages': () => sent((i) => `Сдаю комнату у вокзала, ${'тихо, светло, '.repeat(200)}этаж ${i}`),
+    'two short lines at a time': () => sent((i) => (i % 2 ? 'этаж 2' : '1 2 3 4 5 6 7 8')),
+    'one advert': () => filled((i) => `Сдаю комнату у вокзала, тел. 0691${10_000 + i}`),
+    'a line drawn in every message': () => sent((i) => `Сдаю комнату у вокзала\n————————\nТел. 0691${10_000 + i}`),
+    'phones above the adverts of a message': () => sent((i) =>
+      [`Тел. 0691${10_000 + i}`, 'Сдаю комнату', `Тел. 0791${10_000 + i}`, 'Ищу повара'].join('\n————————\n'),
+    ),
+    'a separator behind every message': () => sent((i) => `Сдаю комнату у вокзала, тел. 0691${10_000 + i}\n---`),
+    'a channel': () => filled((i) => `[29.12.2026 06:35] Канал: Сдаю комнату у вокзала, тел. 0691${10_000 + i}`),
+    'one message with a line under every word': () => `[29.12.2026 06:35] Мария: ${filled(() => 'комната\n-----')}`,
+    'names and drawn lines alone': () => filled((i) => (i % 2 ? '————————' : 'Мария, [29.12.2026 06:35]')),
+  };
+
+  it.each(Object.entries(samples))('counts the largest paste fast, whatever is in it: %s', (_, build) => {
+    const text = build();
+    expect(bestTime(() => countAdverts(text))).toBeLessThan(500);
   });
 
   it('counts an advert with its phone under a drawn line once', () => {
