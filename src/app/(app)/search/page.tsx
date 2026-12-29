@@ -7,10 +7,12 @@ import { findingCounts, hasAdverts, listFindings, listNewFindings } from '@/feat
 import { FindingsFilterBar } from '@/features/search/FindingsFilterBar';
 import {
   FINDINGS_SHOWS,
+  filterHides,
   findingsEmpty,
   findingsHref,
   parseFindingsQuery,
   sumFindingCounts,
+  unreviewed,
   type FindingsEmpty,
 } from '@/features/search/findingsView';
 import { FreshList } from '@/features/search/FreshList';
@@ -55,15 +57,17 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
   const start = { show: query.show, requestId, verdict, page: 1 };
   // The counts know nothing of the verdict filter, so none are shown with it.
   const sums = verdict ? null : sumFindingCounts(counts, requestId);
+  const unfiltered = sumFindingCounts(counts);
   const empty = list.total
     ? null
     : findingsEmpty({
         query,
         requests: requests.length,
         activeRequests: queue.activeRequests,
+        requestState: requests.find((r) => r.id === requestId)?.state,
         hasAdverts: adverts,
-        pending: queue.waitingItems + queue.waitingMatches + queue.taken,
-        unfiltered: sumFindingCounts(counts),
+        pending: unreviewed(queue),
+        unfiltered,
       });
 
   return (
@@ -110,7 +114,11 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
 
       {empty ? (
         <Card>
-          <Empty kind={empty} showAllHref={findingsHref({ show: query.show, page: 1 })} />
+          <Empty
+            kind={empty}
+            filterHides={filterHides(query, unfiltered)}
+            showAllHref={findingsHref({ show: query.show, page: 1 })}
+          />
         </Card>
       ) : (
         <div className="max-w-3xl">
@@ -143,7 +151,9 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
   );
 }
 
-async function Empty({ kind, showAllHref }: { kind: FindingsEmpty; showAllHref: string }) {
+type EmptyProps = { kind: FindingsEmpty; filterHides: boolean; showAllHref: string };
+
+async function Empty({ kind, filterHides, showAllHref }: EmptyProps) {
   const t = await getTranslations('search.findings.empty');
   const step = (href: string, label: string, variant: 'primary' | 'secondary' = 'secondary') => (
     <Link href={href} className={buttonClass(variant)}>
@@ -151,6 +161,7 @@ async function Empty({ kind, showAllHref }: { kind: FindingsEmpty; showAllHref: 
     </Link>
   );
   const icon = <SearchX className="size-8" aria-hidden />;
+  const showAll = step(showAllHref, t('filtered.action'));
 
   switch (kind) {
     case 'noRequests':
@@ -180,9 +191,16 @@ async function Empty({ kind, showAllHref }: { kind: FindingsEmpty; showAllHref: 
         />
       );
     case 'filtered':
-      return <EmptyState icon={icon} title={t('filtered.title')} action={step(showAllHref, t('filtered.action'))} />;
+      return <EmptyState icon={icon} title={t('filtered.title')} action={showAll} />;
     case 'analyzing':
-      return <EmptyState icon={icon} title={t('analyzing.title')} description={t('analyzing.text')} />;
+      return (
+        <EmptyState
+          icon={icon}
+          title={t('analyzing.title')}
+          description={t('analyzing.text')}
+          action={filterHides ? showAll : undefined}
+        />
+      );
     case 'paused':
       return (
         <EmptyState

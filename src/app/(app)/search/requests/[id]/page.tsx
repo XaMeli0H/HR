@@ -5,7 +5,9 @@ import { getNow, getTranslations } from 'next-intl/server';
 import { cache } from 'react';
 import { searchAi } from '@/features/search/ai';
 import { findingCounts } from '@/features/search/findings';
+import { unreviewed } from '@/features/search/findingsView';
 import { searchRoom } from '@/features/search/guard';
+import { queueState } from '@/features/search/queue';
 import { countRecheck } from '@/features/search/recheck';
 import { RecheckBlock } from '@/features/search/RecheckBlock';
 import { RequestEditor } from '@/features/search/RequestEditor';
@@ -37,12 +39,14 @@ export async function generateMetadata({ params }: PageProps<'/search/requests/[
 export default async function SearchRequestPage({ params, searchParams }: PageProps<'/search/requests/[id]'>) {
   const { db, user } = await searchRoom();
   const request = await loadRequest((await params).id);
-  const [{ created }, clock] = await Promise.all([searchParams, getNow()]);
+  const [query, clock] = await Promise.all([searchParams, getNow()]);
+  const created = query.created === '1';
   const now = clock.getTime();
-  const [t, counts, estimate, vacancies, linked, canDelete] = await Promise.all([
+  const [t, counts, estimate, queue, vacancies, linked, canDelete] = await Promise.all([
     getTranslations('search.requests'),
     findingCounts(db, now),
     request.state === 'active' ? countRecheck(db, request.id, now) : null,
+    created ? queueState(db, now) : null,
     listVacancyOptions(db),
     request.vacancyId === null ? null : getVacancy(db, request.vacancyId),
     canManageStaff(db, user),
@@ -66,7 +70,14 @@ export default async function SearchRequestPage({ params, searchParams }: PagePr
         <RequestNumbers id={request.id} counts={counts.get(request.id)} />
         <RequestStateButtons id={request.id} title={request.title} state={request.state} canDelete={canDelete} />
       </div>
-      {estimate && <RecheckBlock id={request.id} estimate={estimate} created={created === '1'} />}
+      {estimate && (
+        <RecheckBlock
+          id={request.id}
+          estimate={estimate}
+          created={created}
+          waiting={queue !== null && unreviewed(queue) > 0}
+        />
+      )}
       <RequestEditor
         request={request}
         vacancies={options}

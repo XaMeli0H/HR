@@ -33,6 +33,7 @@ export function PromoteForm({ itemId, options, initial, remove }: PromoteFormPro
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const only = options.length === 1 ? options[0] : undefined;
+  const nameOf = ({ title, paused }: PromoteChoice) => (paused ? t('search.item.pausedOption', { title }) : title);
 
   function take() {
     const request = only ?? options.find((option) => option.id === chosen);
@@ -90,7 +91,7 @@ export function PromoteForm({ itemId, options, initial, remove }: PromoteFormPro
                   <option value="">{t('search.rejected.choose')}</option>
                   {options.map((option) => (
                     <option key={option.id} value={option.id}>
-                      {option.paused ? t('search.item.pausedOption', { title: option.title }) : option.title}
+                      {nameOf(option)}
                     </option>
                   ))}
                 </Select>
@@ -104,7 +105,7 @@ export function PromoteForm({ itemId, options, initial, remove }: PromoteFormPro
                 {pending
                   ? t('search.rejected.taking')
                   : only
-                    ? t('search.rejected.takeFor', { title: only.title })
+                    ? t('search.rejected.takeFor', { title: nameOf(only) })
                     : t('search.rejected.take')}
               </Button>
             </>

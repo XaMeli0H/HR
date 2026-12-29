@@ -1,7 +1,7 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
-import { unstable_isUnrecognizedActionError, unstable_rethrow } from 'next/navigation';
+import { unstable_isUnrecognizedActionError, unstable_rethrow, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import { useRoomId } from '@/components/shell/RoomContext';
@@ -33,15 +33,17 @@ export function RequestStateButtons({ id, title, state, canDelete, inTable = fal
   const t = useTranslations('search.requests');
   const tAll = useTranslations();
   const roomId = useRoomId();
+  const router = useRouter();
   const [target, setTarget] = useState<SearchRequestState>();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
-  async function send(call: () => Promise<ActionResult<unknown>>) {
+  async function send(call: () => Promise<ActionResult<unknown>>, done?: () => void) {
     setError(undefined);
     try {
       const result = await call();
-      if (!result.ok) setError(tAll(result.error));
+      if (result.ok) done?.();
+      else setError(tAll(result.error));
     } catch (failure) {
       // After a removal the server leads to the list: a redirect is Next's own signal, not a failure.
       unstable_rethrow(failure);
@@ -52,7 +54,10 @@ export function RequestStateButtons({ id, title, state, canDelete, inTable = fal
 
   function turn(to: SearchRequestState) {
     setTarget(to);
-    startTransition(() => send(() => setRequestStateAction({ id, state: to, [ROOM_FIELD]: roomId })));
+    // A request set to work again has not seen the adverts that came without it. Its own page offers
+    // to check them and the table does not, so the table leads there; the buttons wait for that page.
+    const open = inTable && to === 'active' ? () => router.push(`/search/requests/${id}`) : undefined;
+    startTransition(() => send(() => setRequestStateAction({ id, state: to, [ROOM_FIELD]: roomId }), open));
   }
 
   const step = (to: SearchRequestState, label: string, variant: 'secondary' | 'ghost') => (

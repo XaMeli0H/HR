@@ -96,7 +96,7 @@
     "limit": "Monthly AI spending limit, $",
     "limitHint": "A whole number from 1 to 10000. The review stops when what is left is not enough for the next AI call — until the new month or until you raise the limit.",
     "wipe": "Erase collected data",
-    "wipeConfirm": "Erase everything the search of the room “{name}” has collected: requests, adverts, findings, ratings and totals? This cannot be undone. The record of AI spending stays."
+    "wipeConfirm": "Erase everything the search of the room “{name}” has collected: requests, sources, adverts, findings, ratings and totals? This cannot be undone. The record of AI spending stays."
   },
   "queue": {
     "state": {
@@ -112,7 +112,7 @@
       "unknownModel": "The review has stopped: the program does not know the prices of the AI model. Contact the host",
       "limit": "The review has stopped: what is left of the monthly limit is not enough for the next AI call. The host can raise the limit",
       "busy": "The AI service is overloaded right now. The review will go on by itself in a minute",
-      "disabled": "The “Search” section is turned off for your company",
+      "disabled": "Search is not turned on for this room",
       "failed": "The AI could not be reached. The adverts are not lost",
       "unreadable": "The AI gave unclear answers several times in a row. The review has stopped so as not to waste money — the adverts are not lost",
       "silent": "The AI service did not answer several times in a row. The review has stopped so as not to waste money — the adverts are not lost",
@@ -148,7 +148,7 @@
     "retryFailed": "Retry"
   },
   "findings": {
-    "intro": "Adverts the program found suitable. Rate them “Good” or “Not good”: the program learns from your ratings.",
+    "intro": "Adverts the program found suitable. Rate them “Good” or “Not good”: adverts like the good ones will be higher in the list, adverts like the others lower. Whether an advert fits is decided by the conditions of the request.",
     "paste": "Paste adverts",
     "showLabel": "Which findings to show",
     "show": {
@@ -162,8 +162,12 @@
     "verdict": "Program’s conclusion",
     "allVerdicts": "All conclusions",
     "waiting": "Waiting for a detailed review",
+    "waitingPaused": "Waiting for a detailed review: the request is paused",
+    "waitingArchived": "Waiting for a detailed review: the request is archived",
     "failed": "Could not be reviewed",
     "again": "waiting to be reviewed again",
+    "againPaused": "waiting to be reviewed again: the request is paused",
+    "againArchived": "waiting to be reviewed again: the request is archived",
     "againFailed": "could not be reviewed again",
     "outdated": "Reviewed under the request’s earlier conditions: they have changed since.",
     "clarify": "Ask the author:",
@@ -181,7 +185,11 @@
     "remove": "Remove from findings",
     "removed": "Removed from findings",
     "notChecked": "The conditions have not been checked yet.",
-    "reason": "Why? The program will take it into account in later reviews",
+    "reason": "Why?",
+    "reasonHint": {
+      "good": "The program will place similar adverts higher.",
+      "bad": "The program will place similar adverts lower. To stop getting them at all, <link>add an “Excludes” condition to the request</link>."
+    },
     "saveReason": "Save reason",
     "saving": "Saving…",
     "reasonSaved": "Reason saved",
@@ -208,8 +216,8 @@
         "action": "Show all"
       },
       "analyzing": {
-        "title": "The program is still reviewing adverts",
-        "text": "Findings will appear here as they are reviewed."
+        "title": "Some adverts have not been reviewed yet",
+        "text": "Suitable ones will appear here as they are reviewed. The bar above shows whether the review is running."
       },
       "paused": {
         "title": "Reviewing has stopped",
@@ -227,7 +235,7 @@
     }
   },
   "rejected": {
-    "intro": "Adverts the program did not find suitable. Found one you need? Add it to the findings: the program will bear it in mind next time.",
+    "intro": "Adverts the program did not find suitable. Found one you need? Add it to the findings: the program will take it into account in detailed reviews. If adverts you need are often rejected, relax the conditions of the request.",
     "words": "Search by words",
     "request": "Request",
     "allRequests": "All requests",
@@ -237,10 +245,10 @@
     "total": "Rejected: {count, number}",
     "found": "Found: {count, number}",
     "end": "This is the end of the list",
-    "failed": "The program could not analyse this advert",
-    "screen": "Rejected at first glance, without a detailed analysis",
+    "failed": "The program could not review this advert",
+    "screen": "Rejected at first glance, without a detailed review",
     "review": {
-      "error": "could not be analysed",
+      "error": "could not be reviewed",
       "silent": "no explanation"
     },
     "more": "{count, number} more",
@@ -409,7 +417,7 @@
     },
     "creating": "Creating the request…",
     "saving": "Saving…",
-    "saved": "Saved. The new conditions apply to adverts that come in from now on.",
+    "saved": "Saved. The new conditions apply to new adverts and to those still waiting for review. What has already been reviewed is not checked again.",
     "savedPaused": "Saved. The new conditions will apply once you resume the request.",
     "savedSame": "Saved.",
     "recheck": {
@@ -419,9 +427,10 @@
       "others": "{count, plural, =1 {Your other requests that have not seen it yet will check it too.} other {Your other requests that have not seen them yet will check them too.}}",
       "start": "Check what was collected",
       "starting": "Sending…",
-      "sent": "{count, plural, =0 {There is nothing left to check: the request has seen everything collected.} other {Sent for review: #. Suitable ones will appear in the findings of the request.}}",
+      "sent": "{count, plural, =0 {There is nothing to send: everything collected has already been reviewed or is waiting for review.} other {Sent for review: #. Suitable ones will appear in the findings of the request.}}",
       "toFindings": "Open the findings",
       "created": "The request is active. Now paste adverts.",
+      "createdWaiting": "The request is active. The adverts already collected are waiting for review: suitable ones will appear in the findings.",
       "paste": "Paste adverts"
     }
   },
@@ -519,7 +528,7 @@
     "author": "author: {name}",
     "open": "Open advert",
     "otherSources": "also in {count, plural, one {# other source} other {# other sources}}",
-    "similar": "the same text also came with another author or phone",
+    "similar": "the same text also came with another author or contact details",
     "delete": "Delete advert",
     "deleteConfirm": "The advert will disappear from the findings and the rejected adverts, together with its ratings, and “Totals” will show fewer ratings. It cannot be restored.",
     "pausedOption": "{title} (paused)",

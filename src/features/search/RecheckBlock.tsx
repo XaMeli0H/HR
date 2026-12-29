@@ -18,6 +18,8 @@ type RecheckBlockProps = {
   estimate: RecheckEstimate;
   /** the request has just been made: the next step is named even when there is nothing to check */
   created: boolean;
+  /** adverts pasted before it wait for the review: it will see them, so the next step is not to paste */
+  waiting: boolean;
 };
 
 /**
@@ -25,13 +27,14 @@ type RecheckBlockProps = {
  * The page draws it even when there is nothing to offer: once the adverts are sent their count
  * is zero, and the word that they were sent must not go with it.
  */
-export function RecheckBlock({ id, estimate, created }: RecheckBlockProps) {
+export function RecheckBlock({ id, estimate, created, waiting }: RecheckBlockProps) {
   const t = useTranslations('search.requests.recheck');
   const tAll = useTranslations();
   const locale = useLocale();
   const roomId = useRoomId();
   /** Said until the person leaves the page, though the address forgets it at once. */
   const [justCreated] = useState(created);
+  const [advertsWait] = useState(waiting);
   const [sent, setSent] = useState<number>();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
@@ -60,15 +63,16 @@ export function RecheckBlock({ id, estimate, created }: RecheckBlockProps) {
     });
   }
 
+  const toFindings = (
+    <Link href={findingsHref({ show: 'new', requestId: id, page: 1 })} className={buttonClass('secondary')}>
+      {t('toFindings')}
+    </Link>
+  );
   let said: ReactNode;
   let step: ReactNode;
   if (sent !== undefined) {
     said = <p>{t('sent', { count: sent })}</p>;
-    step = sent > 0 && (
-      <Link href={findingsHref({ show: 'new', requestId: id, page: 1 })} className={buttonClass('secondary')}>
-        {t('toFindings')}
-      </Link>
-    );
+    step = sent > 0 && toFindings;
   } else if (count > 0) {
     const { from, to } = priceRange(estimate, locale);
     said = (
@@ -84,6 +88,9 @@ export function RecheckBlock({ id, estimate, created }: RecheckBlockProps) {
         {t(pending ? 'starting' : 'start')}
       </Button>
     );
+  } else if (justCreated && advertsWait) {
+    said = <p>{t('createdWaiting')}</p>;
+    step = toFindings;
   } else if (justCreated) {
     said = <p>{t('created')}</p>;
     step = (

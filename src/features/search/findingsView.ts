@@ -3,6 +3,7 @@
 import { webUrl } from './advert';
 import type { FindingCounts, FindingsNarrow, FindingsShow } from './findings';
 import { one, positive, type Params } from './params';
+import type { QueueState } from './queue';
 import type {
   SearchAnswer,
   SearchAnswerValue,
@@ -10,6 +11,7 @@ import type {
   SearchContact,
   SearchMatchReason,
   SearchQueueState,
+  SearchRequestState,
   SearchVerdict,
 } from './types';
 
@@ -85,6 +87,25 @@ export function isUnreviewedByHand({ reason, state }: { reason: SearchMatchReaso
   return reason === 'manual' && state !== 'done';
 }
 
+/**
+ * Nobody reviews for a request that is not at work, so the word that a finding waits must name that
+ * too, or the person waits for nothing. This is the ending of such a word.
+ */
+function notAtWork(request: SearchRequestState): '' | 'Paused' | 'Archived' {
+  if (request === 'active') return '';
+  return request === 'paused' ? 'Paused' : 'Archived';
+}
+
+/** What a finding without a conclusion waits for. */
+export function waitingWord(state: SearchQueueState, request: SearchRequestState) {
+  return state === 'error' ? 'failed' : (`waiting${notAtWork(request)}` as const);
+}
+
+/** The same beside an earlier conclusion, for a finding that is to be reviewed again. */
+export function againWord(state: SearchQueueState, request: SearchRequestState) {
+  return state === 'error' ? 'againFailed' : (`again${notAtWork(request)}` as const);
+}
+
 const PHONE_MIN = 6;
 /** The longest international number; more digits are two numbers or not a number. */
 const PHONE_MAX = 15;
@@ -148,6 +169,11 @@ export function contactHref({ type, value }: SearchContact): string | null {
   }
 }
 
+/** Adverts and matches the program has not finished with; new findings may still come of them. */
+export function unreviewed({ waitingItems, waitingMatches, taken }: QueueState): number {
+  return waitingItems + waitingMatches + taken;
+}
+
 export type FindingsEmpty =
   | 'noRequests'
   | 'noAdverts'
@@ -159,11 +185,20 @@ export type FindingsEmpty =
   | 'bad'
   | 'hidden';
 
-/** Which empty screen to show: the next step for a newcomer, else why this list is empty. */
+/** A filter is set, and without it this tab is not empty. */
+export function filterHides({ show, requestId, verdict }: FindingsQuery, unfiltered: FindingCounts): boolean {
+  return (requestId !== undefined || verdict !== undefined) && unfiltered[show] > 0;
+}
+
+/**
+ * Which empty screen to show: the next step for a newcomer, else why this list is empty. The review
+ * comes before the filter: what the filter asks for may be among the adverts not reviewed yet.
+ */
 export function findingsEmpty({
   query,
   requests,
   activeRequests,
+  requestState,
   hasAdverts,
   pending,
   unfiltered,
@@ -171,16 +206,20 @@ export function findingsEmpty({
   query: FindingsQuery;
   requests: number;
   activeRequests: number;
+  /** of the request in the filter, when there is one */
+  requestState?: SearchRequestState;
   hasAdverts: boolean;
-  /** adverts and matches the program has not finished with */
+  /** see `unreviewed` */
   pending: number;
   /** findings of all requests, whatever the filter */
   unfiltered: FindingCounts;
 }): FindingsEmpty {
   if (!requests) return 'noRequests';
   if (!hasAdverts) return 'noAdverts';
-  if ((query.requestId !== undefined || query.verdict) && unfiltered[query.show] > 0) return 'filtered';
+  // Whether anybody reviews for this list: the request of the filter, or any request without one.
+  const reviewed = requestState === undefined ? activeRequests > 0 : requestState === 'active';
+  if (query.show === 'new' && pending && reviewed) return 'analyzing';
+  if (filterHides(query, unfiltered)) return 'filtered';
   if (query.show !== 'new') return query.show;
-  if (!pending) return 'noNew';
-  return activeRequests ? 'analyzing' : 'paused';
+  return pending && !activeRequests ? 'paused' : 'noNew';
 }

@@ -79,7 +79,7 @@
     "aiFailed": "Serviciul de IA nu a răspuns. Încercați din nou",
     "aiBusy": "Serviciul de IA este supraîncărcat. Încercați peste câteva minute",
     "aiAccount": "Serviciul de IA nu acceptă solicitări: cheia nu este valabilă sau s-au terminat banii din cont. Adresați-vă gazdei",
-    "aiRefused": "Serviciul de IA a respins solicitarea. Adresați-vă gazdei: cauza este notată în jurnalul serverului, posibil s-au terminat banii din cont",
+    "aiRefused": "Serviciul de IA a respins solicitarea. Adresați-vă gazdei: cauza este notată în jurnalul serverului, este posibil ca fondurile din cont să se fi epuizat",
     "draftFailed": "IA nu a putut analiza textul cererii. Completați condițiile manual",
     "limitRequired": "Indicați limita lunară de cheltuieli",
     "limitInvalid": "Limita este un număr întreg de dolari, de la 1 la 10 000"
@@ -96,7 +96,7 @@
     "limit": "Limita lunară de cheltuieli pentru IA, $",
     "limitHint": "Număr întreg de la 1 la 10 000. Analiza se oprește când suma rămasă nu mai ajunge pentru următoarea solicitare către IA — până luna următoare sau până când măriți limita.",
     "wipe": "Șterge datele colectate",
-    "wipeConfirm": "Ștergeți tot ce a colectat căutarea camerei „{name}”: cereri, anunțuri, rezultate, evaluări și statistici? Acțiunea nu poate fi anulată. Evidența cheltuielilor pentru IA rămâne."
+    "wipeConfirm": "Ștergeți tot ce a colectat căutarea camerei „{name}”: cereri, surse, anunțuri, rezultate, evaluări și statistici? Acțiunea nu poate fi anulată. Evidența cheltuielilor pentru IA rămâne."
   },
   "queue": {
     "state": {
@@ -112,7 +112,7 @@
       "unknownModel": "Analiza s-a oprit: programul nu cunoaște tarifele modelului de IA. Adresați-vă gazdei",
       "limit": "Analiza s-a oprit: ce a rămas din limita lunară nu ajunge pentru următoarea solicitare către IA. Limita o poate mări gazda",
       "busy": "Serviciul de IA este supraîncărcat acum. Continuăm automat peste un minut",
-      "disabled": "Secțiunea „Căutare” este dezactivată pentru firma dvs.",
+      "disabled": "Secțiunea „Căutare” nu este activată pentru această cameră",
       "failed": "Programul nu a putut contacta IA. Anunțurile nu s-au pierdut",
       "unreadable": "IA a răspuns neclar de mai multe ori la rând. Analiza s-a oprit ca să nu se cheltuiască banii degeaba — anunțurile nu s-au pierdut",
       "silent": "Serviciul de IA nu a răspuns de mai multe ori la rând. Analiza s-a oprit ca să nu se cheltuiască banii degeaba — anunțurile nu s-au pierdut",
@@ -148,7 +148,7 @@
     "retryFailed": "Repetă"
   },
   "findings": {
-    "intro": "Anunțurile pe care programul le-a considerat potrivite. Marcați „E bun” sau „Nu e bun”: programul învață din evaluările dumneavoastră.",
+    "intro": "Anunțurile pe care programul le-a considerat potrivite. Marcați „E bun” sau „Nu e bun”: ce seamănă cu cele bune va apărea mai sus în listă, iar ce seamănă cu cele care nu sunt bune — mai jos. Condițiile cererii sunt cele care decid dacă un anunț se potrivește sau nu.",
     "paste": "Adaugă anunțuri",
     "showLabel": "Ce rezultate se afișează",
     "show": {
@@ -162,8 +162,12 @@
     "verdict": "Concluzia programului",
     "allVerdicts": "Toate concluziile",
     "waiting": "Așteaptă analiza detaliată",
+    "waitingPaused": "Așteaptă analiza detaliată: cererea este în pauză",
+    "waitingArchived": "Așteaptă analiza detaliată: cererea este în arhivă",
     "failed": "Analiza nu a reușit",
     "again": "așteaptă o nouă analiză",
+    "againPaused": "așteaptă o nouă analiză: cererea este în pauză",
+    "againArchived": "așteaptă o nouă analiză: cererea este în arhivă",
     "againFailed": "noua analiză nu a reușit",
     "outdated": "Analizat după condițiile vechi ale cererii: între timp au fost schimbate.",
     "clarify": "Întrebați autorul:",
@@ -181,7 +185,11 @@
     "remove": "Scoate din rezultate",
     "removed": "Scos din rezultate",
     "notChecked": "Condițiile nu au fost încă verificate.",
-    "reason": "De ce? Programul va ține cont la analizele următoare",
+    "reason": "De ce?",
+    "reasonHint": {
+      "good": "Programul va pune mai sus anunțurile asemănătoare.",
+      "bad": "Programul va pune mai jos anunțurile asemănătoare. Ca să nu mai apară deloc, <link>adăugați în cerere o condiție „Exclude”</link>."
+    },
     "saveReason": "Salvează motivul",
     "saving": "Se salvează…",
     "reasonSaved": "Motivul a fost salvat",
@@ -208,8 +216,8 @@
         "action": "Arată tot"
       },
       "analyzing": {
-        "title": "Programul încă analizează anunțurile",
-        "text": "Rezultatele vor apărea aici pe măsură ce sunt analizate."
+        "title": "Există anunțuri neanalizate",
+        "text": "Cele potrivite vor apărea aici pe măsură ce sunt analizate. Bara de mai sus arată dacă analiza este în curs."
       },
       "paused": {
         "title": "Analiza este oprită",
@@ -227,7 +235,7 @@
     }
   },
   "rejected": {
-    "intro": "Anunțuri pe care programul nu le-a considerat potrivite. Dacă găsiți ceva util, adăugați-l la rezultate: programul va ține cont de asta data viitoare.",
+    "intro": "Anunțuri pe care programul nu le-a considerat potrivite. Dacă găsiți ceva util, adăugați-l la rezultate: programul va ține cont de asta la analiza detaliată. Dacă sunt respinse des anunțuri utile, relaxați condițiile cererii.",
     "words": "Căutare după cuvinte",
     "request": "Cerere",
     "allRequests": "Toate cererile",
@@ -409,7 +417,7 @@
     },
     "creating": "Se creează cererea…",
     "saving": "Se salvează…",
-    "saved": "Salvat. Condițiile noi se aplică anunțurilor care sosesc de acum înainte.",
+    "saved": "Salvat. Condițiile noi se aplică anunțurilor noi și celor care încă așteaptă analiza. Ce a fost deja analizat nu se verifică din nou.",
     "savedPaused": "Salvat. Condițiile noi se vor aplica după ce reluați cererea.",
     "savedSame": "Salvat.",
     "recheck": {
@@ -419,9 +427,10 @@
       "others": "{count, plural, =1 {Îl vor verifica și celelalte cereri ale dumneavoastră care nu l-au văzut încă.} other {Le vor verifica și celelalte cereri ale dumneavoastră care nu le-au văzut încă.}}",
       "start": "Verifică ce s-a adunat",
       "starting": "Se trimite…",
-      "sent": "{count, plural, =0 {Nu mai este nimic de verificat: cererea a văzut tot ce s-a adunat.} other {Trimise la analiză: #. Cele potrivite vor apărea în rezultatele cererii.}}",
+      "sent": "{count, plural, =0 {Nu este nimic de trimis: tot ce s-a adunat a fost deja analizat sau așteaptă analiza.} other {Trimise la analiză: #. Cele potrivite vor apărea în rezultatele cererii.}}",
       "toFindings": "Deschide rezultatele",
       "created": "Cererea este activă. Acum adăugați anunțuri.",
+      "createdWaiting": "Cererea este activă. Anunțurile adunate așteaptă analiza: cele potrivite vor apărea în rezultate.",
       "paste": "Adaugă anunțuri"
     }
   },
@@ -474,7 +483,7 @@
     "allTime": "Cifrele sunt pentru toată perioada",
     "weeks": {
       "title": "Devine trierea mai bună?",
-      "hint": "Cu cât ponderea la „Se potrivește” e mai mare și găsiți mai puține la „Respinse”, cu atât trierea e mai exactă. Se numără doar anunțurile pe care le-ați evaluat; săptămâna este cea în care ați pus evaluarea",
+      "hint": "Cu cât ponderea la „Se potrivește” e mai mare și găsiți mai puține la „Respinse”, cu atât trierea e mai exactă. Se numără doar anunțurile pe care le-ați evaluat; săptămâna este cea în care ați făcut evaluarea",
       "week": "Săptămâna",
       "fits": "Bune din „Se potrivește”",
       "maybe": "Bune din „De clarificat”",
@@ -488,7 +497,7 @@
       "reviewed": "Analizate",
       "cost": "Cost",
       "rescued": "din care găsite de dvs.: {count, number}",
-      "note": "„E bun” și „Nu e bun” sunt toate evaluările dvs., inclusiv la rezultatele ascunse și la cele luate din „Respinse”. Costul unei cereri înseamnă doar analiza detaliată; trierea și analiza textului cererilor se văd în cheltuielile lunii",
+      "note": "„E bun” și „Nu e bun” sunt toate evaluările dvs., inclusiv ale rezultatelor ascunse și ale celor luate din „Respinse”. Costul unei cereri înseamnă doar analiza detaliată; trierea și analiza textului cererilor se văd în cheltuielile lunii",
       "empty": "Încă nu există cereri",
       "create": "Creează o cerere"
     },
@@ -519,7 +528,7 @@
     "author": "autor: {name}",
     "open": "Deschide anunțul",
     "otherSources": "apare și în {count, plural, one {# altă sursă} few {# alte surse} other {# de alte surse}}",
-    "similar": "același text a mai venit cu alt autor sau alt telefon",
+    "similar": "același text a mai venit cu alt autor sau cu alte date de contact",
     "delete": "Șterge anunțul",
     "deleteConfirm": "Anunțul va dispărea din rezultate și din cele respinse, împreună cu evaluările, iar în „Statistici” vor rămâne mai puține evaluări. Nu poate fi recuperat.",
     "pausedOption": "{title} (în pauză)",

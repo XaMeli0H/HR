@@ -23,6 +23,14 @@ describe('listAge', () => {
     expect(lists.isBehind(30)).toBe(false);
   });
 
+  it('still finds an older reading behind after a fresh one was shown', () => {
+    const lists = listAge();
+    lists.isBehind(10);
+    lists.mark(20);
+    expect(lists.isBehind(30)).toBe(false);
+    expect(lists.isBehind(10)).toBe(true);
+  });
+
   it('finds a reading made in the same instant as a mark behind', () => {
     const lists = listAge();
     lists.mark(20);
@@ -60,6 +68,14 @@ describe('listAge', () => {
     lists.isBehind(20);
     lists.mark();
     expect(lists.isBehind(30)).toBe(false);
+  });
+
+  it('finds the latest reading behind when an answer got lost on an older one', () => {
+    const lists = listAge();
+    lists.isBehind(20);
+    lists.isBehind(10);
+    lists.mark();
+    expect(lists.isBehind(20)).toBe(true);
   });
 
   it('does not refresh over and over when the clock of the server is set back', () => {

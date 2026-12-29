@@ -7,7 +7,16 @@ import { AdvertText } from './AdvertText';
 import { DeleteItemButton } from './DeleteItemButton';
 import { FindingButtons } from './FindingButtons';
 import type { Finding } from './findings';
-import { answerTone, contactHref, excludeDoubt, findingsHref, isUnreviewedByHand, type FindingsQuery } from './findingsView';
+import {
+  againWord,
+  answerTone,
+  contactHref,
+  excludeDoubt,
+  findingsHref,
+  isUnreviewedByHand,
+  waitingWord,
+  type FindingsQuery,
+} from './findingsView';
 
 type FindingCardProps = {
   finding: Finding;
@@ -39,6 +48,7 @@ export function FindingCard({ finding, query, canDelete }: FindingCardProps) {
       <FindingButtons
         key={marks}
         id={finding.id}
+        requestId={request.id}
         rating={finding.rating}
         reason={finding.ratingReason}
         hidden={finding.hidden}
@@ -49,7 +59,7 @@ export function FindingCard({ finding, query, canDelete }: FindingCardProps) {
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             {verdict === null ? (
-              <Badge>{t(state === 'error' ? 'failed' : 'waiting')}</Badge>
+              <Badge>{t(waitingWord(state, request.state))}</Badge>
             ) : (
               <Badge tone={VERDICT_TONES[verdict]}>{words(`verdicts.${verdict}`)}</Badge>
             )}
@@ -62,7 +72,7 @@ export function FindingCard({ finding, query, canDelete }: FindingCardProps) {
               </Link>
             </h2>
             {verdict !== null && state !== 'done' && (
-              <span className="text-muted text-sm">{t(state === 'error' ? 'againFailed' : 'again')}</span>
+              <span className="text-muted text-sm">{t(againWord(state, request.state))}</span>
             )}
           </div>
           {finding.outdated && <p className="text-muted text-sm">{t('outdated')}</p>}

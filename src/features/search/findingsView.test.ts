@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  againWord,
   answerTone,
   contactHref,
   excludeDoubt,
   filteredHref,
+  filterHides,
   findingsEmpty,
   findingsHref,
   isUnreviewedByHand,
   parseFindingsQuery,
   sumFindingCounts,
+  unreviewed,
+  waitingWord,
 } from './findingsView';
 import type { SearchAnswer, SearchContactType } from './types';
 
@@ -195,6 +199,58 @@ describe('isUnreviewedByHand', () => {
   });
 });
 
+describe('waitingWord', () => {
+  it('says that the review is to come', () => {
+    expect(waitingWord('waiting', 'active')).toBe('waiting');
+    expect(waitingWord('taken', 'active')).toBe('waiting');
+  });
+
+  it('says that nobody reviews for a request that is not at work', () => {
+    expect(waitingWord('waiting', 'paused')).toBe('waitingPaused');
+    expect(waitingWord('waiting', 'archived')).toBe('waitingArchived');
+    // Held by a portion that ended halfway: it goes back to the queue and waits like the others.
+    expect(waitingWord('taken', 'paused')).toBe('waitingPaused');
+  });
+
+  it('says that the review failed whatever the request does', () => {
+    for (const request of ['active', 'paused', 'archived'] as const) expect(waitingWord('error', request)).toBe('failed');
+  });
+});
+
+describe('againWord', () => {
+  it('says what a finding with an earlier conclusion waits for', () => {
+    for (const state of ['waiting', 'taken', 'done'] as const) {
+      expect(againWord(state, 'active')).toBe('again');
+      expect(againWord(state, 'paused')).toBe('againPaused');
+      expect(againWord(state, 'archived')).toBe('againArchived');
+    }
+  });
+
+  it('says that the review failed whatever the request does', () => {
+    for (const request of ['active', 'paused', 'archived'] as const) expect(againWord('error', request)).toBe('againFailed');
+  });
+});
+
+describe('filterHides', () => {
+  const unfiltered = { new: 3, good: 0, bad: 0, hidden: 0 };
+
+  it('is true when a filter is set and the tab has findings without it', () => {
+    expect(filterHides({ show: 'new', requestId: 1, page: 1 }, unfiltered)).toBe(true);
+    expect(filterHides({ show: 'new', verdict: 'fits', page: 1 }, unfiltered)).toBe(true);
+  });
+
+  it('is false without a filter, and when the tab is empty without it too', () => {
+    expect(filterHides({ show: 'new', page: 1 }, unfiltered)).toBe(false);
+    expect(filterHides({ show: 'good', requestId: 1, page: 1 }, unfiltered)).toBe(false);
+  });
+});
+
+describe('unreviewed', () => {
+  it('counts what waits and what is being reviewed, not what was given up', () => {
+    expect(unreviewed({ waitingItems: 100, waitingMatches: 20, taken: 3, failed: 5000, activeRequests: 1 })).toBe(123);
+  });
+});
+
 describe('findingsEmpty', () => {
   const none = { new: 0, good: 0, bad: 0, hidden: 0 };
   const room = {
@@ -222,6 +278,25 @@ describe('findingsEmpty', () => {
     expect(findingsEmpty({ ...room, query: { show: 'new', verdict: 'fits', page: 1 } })).toBe('noNew');
   });
 
+  it('goes from the missing step to the review, then to the filter, then to the tab', () => {
+    // Every reason at once; each line takes the first one away.
+    const query = { show: 'new', requestId: 1, page: 1 } as const;
+    const all = { query, requests: 0, activeRequests: 1, hasAdverts: false, pending: 2, unfiltered: { ...none, new: 3 } };
+    expect(findingsEmpty(all)).toBe('noRequests');
+    expect(findingsEmpty({ ...all, requests: 1 })).toBe('noAdverts');
+    expect(findingsEmpty({ ...all, requests: 1, hasAdverts: true })).toBe('analyzing');
+    expect(findingsEmpty({ ...all, requests: 1, hasAdverts: true, pending: 0 })).toBe('filtered');
+    expect(findingsEmpty({ ...all, requests: 1, hasAdverts: true, pending: 0, unfiltered: none })).toBe('noNew');
+  });
+
+  it('does not blame the filter for what the review has not got to yet', () => {
+    const waiting = { ...room, pending: 2, unfiltered: { ...none, new: 3, good: 1 } };
+    expect(findingsEmpty({ ...waiting, query: { show: 'new', verdict: 'fits', page: 1 } })).toBe('analyzing');
+    // The review puts nothing in the other tabs, and there is none while no request works.
+    expect(findingsEmpty({ ...waiting, query: { show: 'good', requestId: 1, page: 1 } })).toBe('filtered');
+    expect(findingsEmpty({ ...waiting, activeRequests: 0, query: { show: 'new', requestId: 1, page: 1 } })).toBe('filtered');
+  });
+
   it('says whether new ones may still come', () => {
     expect(findingsEmpty({ ...room, pending: 2 })).toBe('analyzing');
     expect(findingsEmpty(room)).toBe('noNew');
@@ -230,6 +305,27 @@ describe('findingsEmpty', () => {
   it('promises no review while no request works', () => {
     expect(findingsEmpty({ ...room, activeRequests: 0, pending: 2 })).toBe('paused');
     expect(findingsEmpty({ ...room, activeRequests: 0 })).toBe('noNew');
+  });
+
+  it('promises no review for a filtered request that is not at work', () => {
+    const query = { show: 'new', requestId: 1, page: 1 } as const;
+    for (const requestState of ['paused', 'archived'] as const) {
+      const idle = { ...room, query, requestState, pending: 2 };
+      expect(findingsEmpty({ ...idle, unfiltered: { ...none, new: 3 } })).toBe('filtered');
+      // Another request works: not all of them are on pause.
+      expect(findingsEmpty(idle)).toBe('noNew');
+    }
+  });
+
+  it('promises the review for a filtered request at work, and under a filter by conclusion', () => {
+    const waiting = { ...room, pending: 2, unfiltered: { ...none, new: 3 } };
+    expect(findingsEmpty({ ...waiting, requestState: 'active', query: { show: 'new', requestId: 1, page: 1 } })).toBe('analyzing');
+    expect(findingsEmpty({ ...waiting, query: { show: 'new', verdict: 'fits', page: 1 } })).toBe('analyzing');
+  });
+
+  it('says that all requests are on pause under a filter with nothing behind it', () => {
+    const query = { show: 'new', requestId: 1, page: 1 } as const;
+    expect(findingsEmpty({ ...room, query, requestState: 'paused', activeRequests: 0, pending: 2 })).toBe('paused');
   });
 
   it('names the other lists whatever the queue holds', () => {
