@@ -97,7 +97,45 @@
     "wipe": "Erase collected data",
     "wipeConfirm": "Erase everything the search of the room “{name}” has collected: requests, adverts, findings, ratings and totals? This cannot be undone. The record of AI spending stays."
   },
-  "queue": {},
+  "queue": {
+    "state": {
+      "running": "The program is reviewing adverts.",
+      "done": "Done: everything has been reviewed",
+      "doneRest": "Done: the rest has been reviewed",
+      "stopped": "Stopped.",
+      "noRequests": "For the program to start sorting them, create a request or resume a paused one",
+      "noKey": "The review has not started: no AI key is connected to the program. Contact the host",
+      "auth": "The review has stopped: the AI service did not accept the key. Contact the host",
+      "spendLimit": "The review has stopped: the AI service account is out of money or has reached its limit. Contact the host",
+      "unknownModel": "The review has stopped: the program does not know the prices of the AI model. Contact the host",
+      "limit": "The review has stopped: what is left of the monthly limit is not enough for the next AI call. The host can raise the limit",
+      "busy": "The AI service is overloaded right now. The review will go on by itself in a minute",
+      "disabled": "The “Search” section is turned off for your company",
+      "failed": "The AI could not be reached. The adverts are not lost",
+      "unreadable": "The AI gave unclear answers several times in a row. The review has stopped so as not to waste money — the adverts are not lost",
+      "silent": "The AI service did not answer several times in a row. The review has stopped so as not to waste money — the adverts are not lost",
+      "lost": "The connection was interrupted. The adverts are not lost, and the review will go on by itself in a minute",
+      "offline": "The connection was interrupted several times in a row. The review has stopped, but the adverts are not lost"
+    },
+    "waiting": "Waiting for review: {count, number}",
+    "waitingFirst": "Waiting for review: {count, number}.",
+    "hint": {
+      "whileOpen": "Works while the “Search” section is open: you can move between its tabs",
+      "finishing": "The program will finish what it has already started"
+    },
+    "action": {
+      "stop": "Stop",
+      "resume": "Continue",
+      "tryNow": "Try now",
+      "checkAgain": "Check again",
+      "tryAgain": "Try again",
+      "createRequest": "Create a request",
+      "reload": "Reload the page"
+    },
+    "showFindings": "Show findings",
+    "failed": "Could not be reviewed: {count, number}",
+    "retryFailed": "Retry"
+  },
   "findings": {
     "intro": "Adverts the program found suitable. Mark them “Good” or “Not good”: the program learns from your marks.",
     "paste": "Paste adverts",

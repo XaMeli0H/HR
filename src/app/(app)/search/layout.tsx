@@ -4,10 +4,13 @@ import { PageHeader, Tabs } from '@/components/ui';
 import { db } from '@/db';
 import { cleanupIfDue } from '@/features/search/cleanup';
 import { searchRoom } from '@/features/search/guard';
+import { queueState } from '@/features/search/queue';
+import { QueueBar } from '@/features/search/QueueBar';
 
 export default async function SearchLayout({ children }: LayoutProps<'/search'>) {
-  await searchRoom();
+  const session = await searchRoom();
   const [t, now] = await Promise.all([getTranslations('search'), getNow()]);
+  const queue = await queueState(session.db, now.getTime());
   // Sweeps out what is past its time in all rooms, after the page is sent; it decides itself whether it is due.
   after(() => cleanupIfDue(db, now.getTime()));
 
@@ -23,6 +26,8 @@ export default async function SearchLayout({ children }: LayoutProps<'/search'>)
           { href: '/search/stats', label: t('tabs.stats') },
         ]}
       />
+      {/* What the bar remembers is of one room: in another one it starts anew. */}
+      <QueueBar key={session.room.id} queue={queue} />
       {children}
     </>
   );

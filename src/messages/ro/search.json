@@ -97,7 +97,45 @@
     "wipe": "Șterge datele colectate",
     "wipeConfirm": "Ștergeți tot ce a colectat căutarea camerei „{name}”: cereri, anunțuri, rezultate, evaluări și statistici? Acțiunea nu poate fi anulată. Evidența cheltuielilor pentru IA rămâne."
   },
-  "queue": {},
+  "queue": {
+    "state": {
+      "running": "Programul analizează anunțurile.",
+      "done": "Gata: totul a fost analizat",
+      "doneRest": "Gata: restul a fost analizat",
+      "stopped": "Analiza este oprită.",
+      "noRequests": "Pentru ca programul să înceapă selecția, creați o cerere sau reluați una aflată în pauză",
+      "noKey": "Analiza nu a început: programul nu are conectată cheia serviciului de IA. Adresați-vă gazdei",
+      "auth": "Analiza s-a oprit: serviciul de IA nu a acceptat cheia. Adresați-vă gazdei",
+      "spendLimit": "Analiza s-a oprit: contul serviciului de IA a rămas fără bani sau și-a atins limita. Adresați-vă gazdei",
+      "unknownModel": "Analiza s-a oprit: programul nu cunoaște tarifele modelului de IA. Adresați-vă gazdei",
+      "limit": "Analiza s-a oprit: ce a rămas din limita lunară nu ajunge pentru următoarea solicitare către IA. Limita o poate mări gazda",
+      "busy": "Serviciul de IA este supraîncărcat acum. Continuăm automat peste un minut",
+      "disabled": "Secțiunea „Căutare” este dezactivată pentru firma dvs.",
+      "failed": "Programul nu a putut contacta IA. Anunțurile nu s-au pierdut",
+      "unreadable": "IA a răspuns neclar de mai multe ori la rând. Analiza s-a oprit ca să nu se cheltuiască banii degeaba — anunțurile nu s-au pierdut",
+      "silent": "Serviciul de IA nu a răspuns de mai multe ori la rând. Analiza s-a oprit ca să nu se cheltuiască banii degeaba — anunțurile nu s-au pierdut",
+      "lost": "Conexiunea s-a întrerupt. Anunțurile nu s-au pierdut, continuăm automat peste un minut",
+      "offline": "Conexiunea s-a întrerupt de mai multe ori la rând. Analiza s-a oprit, anunțurile nu s-au pierdut"
+    },
+    "waiting": "În așteptare: {count, number}",
+    "waitingFirst": "În așteptare: {count, number}.",
+    "hint": {
+      "whileOpen": "Funcționează cât timp secțiunea „Căutare” este deschisă: puteți trece liber între filele ei",
+      "finishing": "Programul va termina ce a început deja"
+    },
+    "action": {
+      "stop": "Oprește",
+      "resume": "Continuă",
+      "tryNow": "Încearcă acum",
+      "checkAgain": "Verifică din nou",
+      "tryAgain": "Încearcă din nou",
+      "createRequest": "Creează o cerere",
+      "reload": "Reîncarcă pagina"
+    },
+    "showFindings": "Arată rezultatele",
+    "failed": "Nu s-au putut analiza: {count, number}",
+    "retryFailed": "Repetă"
+  },
   "findings": {
     "intro": "Anunțurile pe care programul le-a considerat potrivite. Marcați „E bun” sau „Nu e bun”: programul învață din notele dumneavoastră.",
     "paste": "Adaugă anunțuri",
