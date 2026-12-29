@@ -245,6 +245,21 @@ describe('runPortion: what stops it', () => {
     expect(ai.calls).toHaveLength(PORTION_WORKERS);
   });
 
+  it('stops when the service refuses the request, with a try of the adverts counted', async () => {
+    await addRequest('flat');
+    await addAdverts(4 * SCREEN_BATCH);
+    const ai = createFakeAi(() => ({ fail: 'refused' }));
+
+    expect(await runPortion(db, ai, clock)).toMatchObject({ screened: 0, stopped: 'refused' });
+
+    expect(ai.calls).toHaveLength(PORTION_WORKERS);
+    const tried = await db
+      .select({ attempts: searchItems.attempts })
+      .from(searchItems)
+      .where(and(eq(searchItems.roomId, db.roomId), eq(searchItems.attempts, 1)));
+    expect(tried).toHaveLength(PORTION_WORKERS * SCREEN_BATCH);
+  });
+
   it('names the reason of the first step, whichever came sooner', async () => {
     await addRequest('flat');
     await addAdverts(3 * SCREEN_BATCH);

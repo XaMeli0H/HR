@@ -102,6 +102,7 @@ const CASES: { result: Unanswered; counted: boolean; stop: PortionStop | null; u
   { result: { ok: false, reason: 'network', spent: 'unknown' }, counted: true, stop: 'busy' },
   { result: { ok: false, reason: 'failed', spent: 'nothing' }, counted: true, stop: 'failed' },
   { result: { ok: false, reason: 'failed', spent: 'unknown' }, counted: true, stop: 'failed' },
+  { result: { ok: false, reason: 'refused', spent: 'nothing' }, counted: true, stop: 'refused' },
   { result: { ok: false, reason: 'refusal', spent: USAGE }, counted: true, stop: null, unread: true },
   { result: { ok: false, reason: 'cutOff', spent: USAGE }, counted: true, stop: null, unread: true },
   { result: { ok: false, reason: 'badOutput', spent: USAGE }, counted: true, stop: null, unread: true },

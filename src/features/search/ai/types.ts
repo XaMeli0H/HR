@@ -41,10 +41,12 @@ export type AiCall<T> = {
  * Why a call gave nothing:
  * `refusal` the model refused; `cutOff` the answer did not fit in `maxTokens`; `badOutput`
  * the answer is not of the asked shape; `overloaded`, `rateLimited` the service is busy;
- * `spendLimit` the account's own monthly cap; `auth` the key is wrong or may not do this;
- * `network` no answer came; `failed` anything else.
+ * `spendLimit` no money can be spent: the account is empty, or the limit its owner has set or
+ * the cap of its tier is reached; `auth` the key is wrong or may not do this;
+ * `network` no answer came; `refused` the service turned the request itself down; `failed`
+ * anything else.
  */
-export type AiFailure = 'refusal' | 'cutOff' | 'badOutput' | 'overloaded' | 'rateLimited' | 'spendLimit' | 'auth' | 'network' | 'failed';
+export type AiFailure = 'refusal' | 'cutOff' | 'badOutput' | 'overloaded' | 'rateLimited' | 'spendLimit' | 'auth' | 'network' | 'refused' | 'failed';
 
 export type AiResult<T> =
   | { ok: true; data: T; usage: AiUsage; model: string }

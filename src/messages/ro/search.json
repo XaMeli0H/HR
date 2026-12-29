@@ -79,6 +79,7 @@
     "aiFailed": "Serviciul de IA nu a răspuns. Încercați din nou",
     "aiBusy": "Serviciul de IA este supraîncărcat. Încercați peste câteva minute",
     "aiAccount": "Serviciul de IA nu acceptă solicitări: cheia nu este valabilă sau s-au terminat banii din cont. Adresați-vă gazdei",
+    "aiRefused": "Serviciul de IA a respins solicitarea. Adresați-vă gazdei: cauza este notată în jurnalul serverului, posibil s-au terminat banii din cont",
     "draftFailed": "IA nu a putut analiza textul cererii. Completați condițiile manual",
     "limitRequired": "Indicați limita lunară de cheltuieli",
     "limitInvalid": "Limita este un număr întreg de dolari, de la 1 la 10 000"
@@ -107,6 +108,7 @@
       "noKey": "Analiza nu a început: programul nu are conectată cheia serviciului de IA. Adresați-vă gazdei",
       "auth": "Analiza s-a oprit: serviciul de IA nu a acceptat cheia. Adresați-vă gazdei",
       "spendLimit": "Analiza s-a oprit: contul serviciului de IA a rămas fără bani sau și-a atins limita. Adresați-vă gazdei",
+      "refused": "Analiza s-a oprit: serviciul de IA a respins solicitarea. Adresați-vă gazdei: cauza este notată în jurnalul serverului, posibil s-au terminat banii din cont",
       "unknownModel": "Analiza s-a oprit: programul nu cunoaște tarifele modelului de IA. Adresați-vă gazdei",
       "limit": "Analiza s-a oprit: ce a rămas din limita lunară nu ajunge pentru următoarea solicitare către IA. Limita o poate mări gazda",
       "busy": "Serviciul de IA este supraîncărcat acum. Continuăm automat peste un minut",

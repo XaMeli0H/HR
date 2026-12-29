@@ -369,7 +369,7 @@ describe('POST /api/search/portion: a portion that takes long', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store, no-transform');
     expect(body).toEqual({ ok: false, error: 'common.errors.unknown' });
-    expect(readAnswer(body)).toEqual({ type: 'refused', error: 'common.errors.unknown' });
+    expect(readAnswer(body)).toEqual({ type: 'denied', error: 'common.errors.unknown' });
     await sweep();
     expect(cleanupIfDue).not.toHaveBeenCalled();
     expect(logged).toHaveBeenCalledExactlyOnceWith(broken);

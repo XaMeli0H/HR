@@ -79,6 +79,7 @@
     "aiFailed": "The AI service did not answer. Try again",
     "aiBusy": "The AI service is overloaded. Try again in a few minutes",
     "aiAccount": "The AI service does not accept requests: the key is not valid or the account is out of money. Contact the host",
+    "aiRefused": "The AI service rejected the call. Contact the host: the cause is written in the server log, the account may be out of money",
     "draftFailed": "The AI could not parse the request text. Fill in the conditions by hand",
     "limitRequired": "Enter the monthly spending limit",
     "limitInvalid": "The limit is a whole number of dollars from 1 to 10000"
@@ -107,6 +108,7 @@
       "noKey": "The review has not started: no AI key is connected to the program. Contact the host",
       "auth": "The review has stopped: the AI service did not accept the key. Contact the host",
       "spendLimit": "The review has stopped: the AI service account is out of money or has reached its limit. Contact the host",
+      "refused": "The review has stopped: the AI service rejected the call. Contact the host: the cause is written in the server log, the account may be out of money",
       "unknownModel": "The review has stopped: the program does not know the prices of the AI model. Contact the host",
       "limit": "The review has stopped: what is left of the monthly limit is not enough for the next AI call. The host can raise the limit",
       "busy": "The AI service is overloaded right now. The review will go on by itself in a minute",

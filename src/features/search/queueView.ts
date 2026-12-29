@@ -40,8 +40,8 @@ export type QueueMotor = {
   /** by the person, for as long as the section is open */
   stopped: boolean;
   halt: Halt | null;
-  /** the key of the error the server has refused with */
-  refused: string | null;
+  /** the key of the error the server has denied the call with */
+  denied: string | null;
   /** since the queue was last empty, something has been sorted */
   sorted: boolean;
   /** … and something has been reviewed in full since the findings were last shown */
@@ -57,7 +57,7 @@ export type QueueEvent =
   | { type: 'sent' }
   | { type: 'slow' }
   | { type: 'report'; report: PortionReport }
-  | { type: 'refused'; error: string }
+  | { type: 'denied'; error: string }
   /** the call has not got through or has taken too long, or there is no reading its answer */
   | { type: 'lost' }
   /** the buttons; after these three the count of portions without a result goes on … */
@@ -72,8 +72,8 @@ export type QueueEvent =
 
 export type QueueRow = {
   /** `doneRest`: all but what has failed */
-  kind: 'running' | 'done' | 'doneRest' | 'stopped' | 'refused' | Halt;
-  /** the key of the words of `refused`; the others have their own */
+  kind: 'running' | 'done' | 'doneRest' | 'stopped' | 'denied' | Halt;
+  /** the key of the words of `denied`; the others have their own */
   error: string | null;
   warning: boolean;
   /** how many wait; null when it is not to be said */
@@ -92,6 +92,7 @@ const HALT_ACTION: Record<Halt, QueueAction | null> = {
   noKey: 'checkAgain',
   auth: 'checkAgain',
   spendLimit: 'checkAgain',
+  refused: 'checkAgain',
   unknownModel: 'checkAgain',
   limit: 'checkAgain',
   busy: 'tryNow',
@@ -117,7 +118,7 @@ export function startQueue(queue: QueueState): QueueMotor {
     again: false,
     vain: 0,
     stopped: false,
-    refused: null,
+    denied: null,
     sorted: false,
     found: false,
     ...begin(queue),
@@ -134,16 +135,16 @@ export function nextQueue(state: QueueMotor, event: QueueEvent): QueueMotor {
     case 'sent':
       // The timer may go off just after the plan has been dropped.
       if (!state.next) return state;
-      return { ...state, calling: true, slow: state.again, next: null, again: false, halt: null, refused: null };
+      return { ...state, calling: true, slow: state.again, next: null, again: false, halt: null, denied: null };
     case 'slow':
       return { ...state, slow: state.calling };
     case 'report':
       return answered(state, event.report);
-    case 'refused':
+    case 'denied':
       if (event.error === 'search.errors.disabled') return { ...ended(state), halt: 'disabled' };
       // The server has failed: reading the page anew would only wipe what is typed on it.
       if (event.error === 'common.errors.unknown') return { ...ended(state), again: true, halt: 'failed' };
-      return { ...ended(state), refused: event.error };
+      return { ...ended(state), denied: event.error };
     case 'lost':
       return cutOff(state);
     case 'resume':
@@ -172,7 +173,7 @@ export function queueView(state: QueueMotor): QueueView | null {
 export function readAnswer(body: unknown): QueueEvent {
   if (isRecord(body)) {
     if (body.ok === true && isReport(body.data)) return { type: 'report', report: body.data };
-    if (body.ok === false && typeof body.error === 'string') return { type: 'refused', error: body.error };
+    if (body.ok === false && typeof body.error === 'string') return { type: 'denied', error: body.error };
   }
   return { type: 'lost' };
 }
@@ -186,7 +187,7 @@ function begin(queue: QueueState): Pick<QueueMotor, 'halt' | 'next'> {
 }
 
 function goOn(state: QueueMotor): QueueMotor {
-  return { ...state, stopped: false, halt: null, refused: null, next: state.calling ? null : { after: 0 } };
+  return { ...state, stopped: false, halt: null, denied: null, next: state.calling ? null : { after: 0 } };
 }
 
 const ended = (state: QueueMotor): QueueMotor => ({ ...state, calling: false, slow: false });
@@ -215,7 +216,7 @@ function renumbered(state: QueueMotor, queue: QueueState): QueueMotor {
     // These numbers know of all that was remembered; the portion under way may not know of them.
     again: state.calling && waiting(queue) > 0,
     halt: over ? null : state.halt,
-    refused: null,
+    denied: null,
     sorted: state.sorted && !anew,
     found: state.found && !anew,
   };
@@ -258,12 +259,12 @@ function answered(state: QueueMotor, report: PortionReport): QueueMotor {
 }
 
 function queueRow(state: QueueMotor): QueueRow | null {
-  const { calling, halt, refused, again, found: show } = state;
+  const { calling, halt, denied, again, found: show } = state;
   const count = left(state.queue) || null;
   // With nothing known to wait the call may be for nothing, and a quick one is not worth a flash of the bar.
   const underWay = calling && (count !== null || state.slow);
 
-  if (refused) return { ...TROUBLE, kind: 'refused', error: refused, action: 'reload' };
+  if (denied) return { ...TROUBLE, kind: 'denied', error: denied, action: 'reload' };
   if (halt === 'disabled') return { ...TROUBLE, kind: halt, action: HALT_ACTION[halt] };
   if (state.stopped && (count !== null || underWay || again)) {
     return { ...CALM, kind: 'stopped', count, hint: calling ? 'finishing' : null, action: 'resume', show };

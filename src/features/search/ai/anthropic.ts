@@ -1,6 +1,7 @@
-import Anthropic, { APIConnectionError, APIError, APIUserAbortError } from '@anthropic-ai/sdk';
+import Anthropic, { AnthropicError, APIConnectionError, APIError, APIUserAbortError } from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { AI_TIMEOUT_MS } from '../const';
+import { cutText } from '../text';
 import type { AiCall, AiFailure, AiResult, AiUsage, SearchAi } from './types';
 
 /*
@@ -22,6 +23,8 @@ export type AnthropicLike = {
 const REFUSED_REQUEST: readonly number[] = [400, 404, 409, 412, 413, 422, 431];
 /** Codes of a 429 that mean the account's own cap, which waiting a minute does not lift. */
 const SPEND_LIMIT_CODES: readonly string[] = ['enforced_spend_limit_reached', 'contract_spend_limit_reached'];
+/** Words of a 400 that mean no money can be spent: an empty account, or a limit its owner has set. */
+const NO_MONEY = /credit balance|reached your specified (workspace )?API usage limits/i;
 
 type Failure = { ok: false; reason: AiFailure; spent: AiUsage | 'nothing' | 'unknown' };
 
@@ -50,7 +53,12 @@ function failureOf(error: unknown): Failure {
   if (error instanceof APIConnectionError) return failure('network', neverConnected(error) ? 'nothing' : 'unknown');
   if (!(error instanceof APIError) || error.status === undefined) return failure('failed', 'unknown');
   const { status, errorCode } = error;
-  if (REFUSED_REQUEST.includes(status)) return failure('failed', 'nothing');
+  // Neither has a code of its own, only the words, which the service may change. Then it reads
+  // as `refused`, whose text for a person speaks of money too. The cap of the tier is a 429 below.
+  if (status === 400 && error.type === 'invalid_request_error' && NO_MONEY.test(error.message)) {
+    return failure('spendLimit', 'nothing');
+  }
+  if (REFUSED_REQUEST.includes(status)) return failure('refused', 'nothing');
   switch (status) {
     case 401:
     case 403:
@@ -68,6 +76,52 @@ function failureOf(error: unknown): Failure {
   }
 }
 
+/** The code of the first cause that has one. */
+function causeCode(error: unknown, depth = 0): string | undefined {
+  if (!(error instanceof Error) || depth > MAX_CAUSES) return undefined;
+  if ('code' in error && typeof error.code === 'string') return error.code;
+  const inner: unknown = error instanceof AggregateError ? error.errors[0] : undefined;
+  return causeCode(inner ?? error.cause, depth + 1);
+}
+
+/** Longer words are cut in the log. */
+const LOG_TEXT_MAX = 300;
+
+/** The library does not check what the body of an error holds: only a string is taken from it. */
+const logText = (value: unknown) => (typeof value === 'string' ? cutText(value, LOG_TEXT_MAX) : undefined);
+
+/*
+ * The log of the server is where the host looks for the cause. Nothing of the request goes there:
+ * no adverts, conditions or key, and no words of the model.
+ */
+const logFailure = (fields: Record<string, unknown>) => console.error('search: ai call failed', fields);
+
+function logError(error: unknown, reason: AiFailure): void {
+  const api = error instanceof APIError ? error : null;
+  // With a status only the words of the service are taken: any other body may repeat the request.
+  // An error that is not of the library may quote the answer, so only its name is written.
+  const words = api?.status !== undefined ? api.apiMessage : error instanceof AnthropicError ? error.message : null;
+  logFailure({
+    reason,
+    status: api?.status,
+    type: api?.type != null ? logText(api.type) : error instanceof Error ? error.name : typeof error,
+    code: api?.errorCode ?? causeCode(error),
+    requestId: api?.requestID ?? undefined,
+    message: logText(words),
+  });
+}
+
+/** An answer of the service that gave nothing. It may be no message at all (see `resultOf`). */
+function logAnswer(message: Anthropic.Message, model: string, { reason, spent }: Failure): void {
+  const id = typeof message === 'object' && message !== null && '_request_id' in message ? message._request_id : undefined;
+  logFailure({
+    reason,
+    model: message?.model ?? model,
+    requestId: id ?? undefined,
+    ...(typeof spent === 'object' ? spent : {}),
+  });
+}
+
 function usageOf(usage: Anthropic.Usage): AiUsage {
   return {
     inputTokens: usage.input_tokens,
@@ -81,7 +135,7 @@ function usageOf(usage: Anthropic.Usage): AiUsage {
  * Reads the answer. Never throws: the service has answered, so what it cost must reach the caller.
  * A 200 need not be a message (a proxy's page, an empty body): then the cost is not known.
  */
-function resultOf<T>(message: Anthropic.Message, schema: AiCall<T>['schema']): AiResult<T> {
+function resultOf<T>(message: Anthropic.Message, schema: AiCall<T>['schema']): Extract<AiResult<T>, { ok: true }> | Failure {
   if (!Number.isFinite(message?.usage?.input_tokens) || !Number.isFinite(message.usage.output_tokens)) {
     return failure('badOutput', 'unknown');
   }
@@ -145,8 +199,11 @@ async function connectingFetch(url: string | URL | Request, init?: RequestInit):
   try {
     return await fetch(url, init);
   } catch (error) {
-    // neither the message nor the code may read as "timed out" to the library
-    if (neverConnected(error)) throw Object.assign(new Error('no connection'), { code: 'ECONNREFUSED' });
+    // The library looks for "timed out" in the words only, so the code may stay: it names the cause
+    // in the words the library makes and in the log. `syscall` keeps the proof for `neverConnected`.
+    if (neverConnected(error)) {
+      throw Object.assign(new Error('no connection'), { code: causeCode(error), syscall: 'connect' });
+    }
     throw error;
   }
 }
@@ -174,7 +231,8 @@ export function createAnthropicAi(options: { client?: AnthropicLike } = {}): Sea
       try {
         // Only these two fields go out: the library's object also carries its own parser.
         format = { type: 'json_schema', schema: zodOutputFormat(input.schema).schema };
-      } catch {
+      } catch (error) {
+        logError(error, 'failed');
         return failure('failed', 'nothing');
       }
 
@@ -185,9 +243,13 @@ export function createAnthropicAi(options: { client?: AnthropicLike } = {}): Sea
         // No retries here: a repeated request could be paid twice under one reservation.
         message = await client.messages.create(bodyOf(input, format), { timeout: AI_TIMEOUT_MS, maxRetries: 0 });
       } catch (error) {
-        return failureOf(error);
+        const failed = failureOf(error);
+        logError(error, failed.reason);
+        return failed;
       }
-      return resultOf(message, input.schema);
+      const result = resultOf(message, input.schema);
+      if (!result.ok) logAnswer(message, input.model, result);
+      return result;
     },
   };
 }

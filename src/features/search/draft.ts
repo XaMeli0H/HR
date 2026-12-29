@@ -95,6 +95,7 @@ const FAILURES: Record<BudgetRefusal['reason'] | AiFailure, string> = {
   cutOff: 'search.errors.draftFailed',
   badOutput: 'search.errors.draftFailed',
   network: 'search.errors.aiFailed',
+  refused: 'search.errors.aiRefused',
   failed: 'search.errors.aiFailed',
   unknownModel: 'search.errors.aiFailed',
 };

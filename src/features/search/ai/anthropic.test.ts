@@ -1,5 +1,6 @@
+import { inspect } from 'node:util';
 import Anthropic, { APIConnectionError, APIConnectionTimeoutError, APIError, APIUserAbortError } from '@anthropic-ai/sdk';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { z } from 'zod';
 import { AI_TIMEOUT_MS } from '../const';
 import { createAnthropicAi, type AnthropicLike } from './anthropic';
@@ -70,7 +71,14 @@ const failing = (error: unknown) =>
     throw error;
   }).ai.call(call);
 
+// The failures are written to the log of the server: kept out of the output of the tests.
+let log: MockInstance<typeof console.error>;
+beforeEach(() => {
+  log = vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -227,13 +235,13 @@ const httpError = (status: number, errorCode?: string) =>
 
 describe('errors', () => {
   it.each([
-    [400, 'failed', 'nothing'],
-    [404, 'failed', 'nothing'],
-    [409, 'failed', 'nothing'],
-    [412, 'failed', 'nothing'],
-    [413, 'failed', 'nothing'],
-    [422, 'failed', 'nothing'],
-    [431, 'failed', 'nothing'],
+    [400, 'refused', 'nothing'],
+    [404, 'refused', 'nothing'],
+    [409, 'refused', 'nothing'],
+    [412, 'refused', 'nothing'],
+    [413, 'refused', 'nothing'],
+    [422, 'refused', 'nothing'],
+    [431, 'refused', 'nothing'],
     [401, 'auth', 'nothing'],
     [403, 'auth', 'nothing'],
     [402, 'spendLimit', 'nothing'],
@@ -249,6 +257,36 @@ describe('errors', () => {
     [418, 'failed', 'unknown'],
   ] as const)('maps status %i to %s, spent %s', async (status, reason, spent) => {
     expect(await failing(httpError(status))).toEqual({ ok: false, reason, spent });
+  });
+
+  /** As the service words a refusal: a type and a message, without a code. */
+  const worded = (status: number, message: string, type = 'invalid_request_error') =>
+    APIError.generate(status, { type: 'error', error: { type, message } }, undefined, new Headers());
+
+  it.each([
+    'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing.',
+    'CREDIT BALANCE is too low',
+  ])('reads an empty account in a 400 that says "%s"', async (words) => {
+    expect(await failing(worded(400, words))).toEqual({ ok: false, reason: 'spendLimit', spent: 'nothing' });
+  });
+
+  // The limit the owner sets in the console of the service, for the account or for a workspace of it.
+  it.each([
+    'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+    'You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.',
+    'YOU HAVE REACHED YOUR SPECIFIED API USAGE LIMITS.',
+  ])('reads a limit set by the owner in a 400 that says "%s"', async (words) => {
+    expect(await failing(worded(400, words))).toEqual({ ok: false, reason: 'spendLimit', spent: 'nothing' });
+  });
+
+  it.each([
+    [400, 'You have reached your specified API usage limits.', 'x'],
+    [413, 'You have reached your specified API usage limits.', 'invalid_request_error'],
+    [400, 'max_tokens: must be at least 1', 'invalid_request_error'],
+    [400, 'Your credit balance is too low', 'x'],
+    [413, 'Your credit balance is too low', 'invalid_request_error'],
+  ])('takes a %i saying "%s" of type %s for a plain refusal', async (status, words, type) => {
+    expect(await failing(worded(status, words, type))).toEqual({ ok: false, reason: 'refused', spent: 'nothing' });
   });
 
   it.each([
@@ -267,6 +305,98 @@ describe('errors', () => {
     ['any other error', new Error('x'), 'failed'],
   ])('treats %s as possibly charged', async (_name, error, reason) => {
     expect(await failing(error)).toEqual({ ok: false, reason, spent: 'unknown' });
+  });
+});
+
+describe('the log of the server', () => {
+  const secret: AiCall<{ answer: string }> = {
+    ...call,
+    system: ['secret rules', 'secret condition'],
+    context: 'secret examples',
+    user: 'secret advert',
+  };
+  const failingSecret = (error: unknown) =>
+    stub(() => {
+      throw error;
+    }).ai.call(secret);
+  /** The fields of the only line written. */
+  const line = () => {
+    expect(log).toHaveBeenCalledTimes(1);
+    const [words, fields] = log.mock.calls[0];
+    expect(words).toBe('search: ai call failed');
+    // as `console.error` would print it: with the words and causes of nested errors
+    expect(inspect(log.mock.calls, { depth: null })).not.toContain('secret');
+    return fields;
+  };
+
+  it('tells what the service turned down', async () => {
+    const body = {
+      type: 'error',
+      error: { type: 'invalid_request_error', message: 'm'.repeat(400), details: { error_code: 'some_code' } },
+    };
+    await failingSecret(APIError.generate(400, body, undefined, new Headers({ 'request-id': 'req_1' })));
+    expect(line()).toEqual({
+      reason: 'refused',
+      status: 400,
+      type: 'invalid_request_error',
+      code: 'some_code',
+      requestId: 'req_1',
+      message: 'm'.repeat(300),
+    });
+  });
+
+  // The library does not check what the body holds: a proxy may answer with anything.
+  it.each([
+    ['a message that is an object', { type: 'x', message: { text: 'x' } }, { type: 'x' }],
+    ['a message that is a list', { type: 'x', message: ['x'] }, { type: 'x' }],
+    ['a very long type', { type: 't'.repeat(400), message: 'x' }, { type: 't'.repeat(300), message: 'x' }],
+    ['a type that is not a string', { type: { name: 'x' }, message: 'x' }, { message: 'x' }],
+  ])('keeps the outcome of a body with %s', async (_name, error, written) => {
+    const made = APIError.generate(400, { type: 'error', error }, undefined, new Headers());
+    expect(await failingSecret(made)).toEqual({ ok: false, reason: 'refused', spent: 'nothing' });
+    expect(line()).toEqual({ reason: 'refused', status: 400, ...written });
+  });
+
+  // A proxy's error page may repeat the request, so only the words of the service are written.
+  it('leaves out a body that is not an error of the service', async () => {
+    await failingSecret(APIError.generate(502, undefined, '<html>secret advert</html>', new Headers()));
+    expect(line()).toEqual({ reason: 'failed', status: 502, type: 'InternalServerError' });
+  });
+
+  it('gives the code of the cause when no answer came', async () => {
+    const cause = fetchFailed(Object.assign(new Error('secret advert'), { code: 'ECONNRESET', syscall: 'read' }));
+    await failingSecret(new APIConnectionError({ message: 'Connection error.', cause }));
+    expect(line()).toEqual({ reason: 'network', type: 'APIConnectionError', code: 'ECONNRESET', message: 'Connection error.' });
+  });
+
+  it('keeps to the name of an error that is not of the library', async () => {
+    await failingSecret(new SyntaxError('Unexpected token in "secret answer"'));
+    expect(line()).toEqual({ reason: 'failed', type: 'SyntaxError' });
+  });
+
+  it('tells of an answer that cannot be used, without its words', async () => {
+    const answer = { ...message({ content: [text('secret answer')] }), _request_id: 'req_2' };
+    await stub(() => answer).ai.call(secret);
+    expect(line()).toEqual({ reason: 'badOutput', model: 'claude-answered', requestId: 'req_2', ...USAGE });
+  });
+
+  it.each([
+    ['refusal', 'refusal'],
+    ['max_tokens', 'cutOff'],
+  ] as const)('tells of the stop reason %s', async (stopReason, reason) => {
+    await stub(() => message({ stop_reason: stopReason })).ai.call(secret);
+    expect(line()).toEqual({ reason, model: 'claude-answered', ...USAGE });
+  });
+
+  it('tells of a 200 that is no message', async () => {
+    // `as`: the point is an answer that breaks the declared type
+    await stub(() => '<html></html>' as unknown as Anthropic.Message).ai.call(secret);
+    expect(line()).toEqual({ reason: 'badOutput', model: secret.model });
+  });
+
+  it('is silent about an answer', async () => {
+    await stub(() => message()).ai.call(secret);
+    expect(log).not.toHaveBeenCalled();
   });
 });
 
@@ -344,7 +474,7 @@ describe('the real client', () => {
     ['the name is unknown', netError('ENOTFOUND', 'getaddrinfo'), 'nothing'],
     ['the connection is refused', netError('ECONNREFUSED', 'connect'), 'nothing'],
     // the library reads these two as its own timeout and drops their cause
-    ['connecting takes too long', Object.assign(new Error('Connect Timeout Error'), { code: 'UND_ERR_CONNECT_TIMEOUT' }), 'nothing'],
+    ['connecting takes too long', Object.assign(new Error('Connect Timeout Error'), { code: 'UND_ERR_CONNECT_TIMEOUT', syscall: undefined }), 'nothing'],
     ['the system gives up connecting', netError('ETIMEDOUT timed out', 'connect'), 'nothing'],
     ['the connection breaks', netError('ECONNRESET', 'read'), 'unknown'],
     ['reading takes too long', netError('ETIMEDOUT', 'read'), 'unknown'],
@@ -354,6 +484,14 @@ describe('the real client', () => {
     });
     expect(await ai.call(call)).toEqual({ ok: false, reason: 'network', spent });
     expect(fetch).toHaveBeenCalledTimes(1);
+    // the words and the code name the same cause; a timeout after connecting loses it inside the library
+    const lost = cause.code === 'ETIMEDOUT' && cause.syscall === 'read';
+    expect(log.mock.calls[0][1]).toEqual({
+      reason: 'network',
+      ...(lost
+        ? { type: 'APIConnectionTimeoutError', message: 'Request to api.anthropic.com timed out' }
+        : { type: 'APIConnectionError', code: cause.code, message: `Connection to api.anthropic.com failed: ${cause.code}` }),
+    });
   });
 });
 

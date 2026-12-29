@@ -17,6 +17,7 @@ export type PortionStop =
   | 'busy'
   | 'auth'
   | 'spendLimit'
+  | 'refused'
   | 'failed'
   | 'unreadable';
 
@@ -45,6 +46,8 @@ const OUTCOMES: Record<Unanswered['reason'], Outcome> = {
   rateLimited: { counted: 'ifCharged', stop: 'busy' },
   network: { counted: 'ifCharged', stop: 'busy' },
   failed: { counted: true, stop: 'failed' },
+  // One of the adverts may be why the service turns the request down: it must not hold the queue for good.
+  refused: { counted: true, stop: 'refused' },
   // One of the adverts may be the cause. With the try counted they go in a smaller batch next time.
   refusal: { counted: true, stop: null, unread: true },
   cutOff: { counted: true, stop: null, unread: true },

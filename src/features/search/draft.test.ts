@@ -291,6 +291,7 @@ describe('draftRequest', () => {
     ['badOutput', 'draftFailed'],
     ['network', 'aiFailed'],
     ['failed', 'aiFailed'],
+    ['refused', 'aiRefused'],
   ];
 
   it.each(REASONS)('says why the model gave nothing: %s, asking once', async (fail, key) => {

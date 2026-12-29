@@ -101,6 +101,7 @@ describe('what the bar says and offers', () => {
     { stopped: 'noKey', action: 'checkAgain' },
     { stopped: 'auth', action: 'checkAgain' },
     { stopped: 'spendLimit', action: 'checkAgain' },
+    { stopped: 'refused', action: 'checkAgain' },
     { stopped: 'unknownModel', action: 'checkAgain' },
     { stopped: 'limit', action: 'checkAgain' },
     { stopped: 'disabled', action: null },
@@ -110,6 +111,11 @@ describe('what the bar says and offers', () => {
     const state = answered(start(), report({ stopped }));
     expect(row(state)).toEqual({ ...TROUBLE, kind: stopped, action });
     expect(state.next).toBeNull();
+  });
+
+  it('refused: «check again» asks for a portion at once', () => {
+    const state = answered(start(), report({ stopped: 'refused' }));
+    expect(play(state, { type: 'checkAgain' }).next).toEqual(AT_ONCE);
   });
 
   it('limit while another portion holds the money: goes on as usual, with a try in a minute', () => {
@@ -133,20 +139,20 @@ describe('what the bar says and offers', () => {
   });
 
   it('the server has failed: may be asked again without reading the page anew', () => {
-    const state = answered(start(), { type: 'refused', error: 'common.errors.unknown' });
+    const state = answered(start(), { type: 'denied', error: 'common.errors.unknown' });
     expect(row(state)).toEqual({ ...TROUBLE, kind: 'failed', action: 'tryAgain' });
     expect(state.next).toBeNull();
     expect(row(play(state, TRY_AGAIN))).toMatchObject({ kind: 'running' });
   });
 
-  it('refused by the server: its own words, and only the page can be read anew', () => {
-    const state = answered(start(), { type: 'refused', error: 'rooms.errors.switched' });
-    expect(row(state)).toEqual({ ...TROUBLE, kind: 'refused', error: 'rooms.errors.switched', action: 'reload' });
+  it('denied by the server: its own words, and only the page can be read anew', () => {
+    const state = answered(start(), { type: 'denied', error: 'rooms.errors.switched' });
+    expect(row(state)).toEqual({ ...TROUBLE, kind: 'denied', error: 'rooms.errors.switched', action: 'reload' });
     expect(state.next).toBeNull();
   });
 
-  it('refused because the search has been turned off: the row of its own', () => {
-    const state = answered(start(), { type: 'refused', error: 'search.errors.disabled' });
+  it('denied because the search has been turned off: the row of its own', () => {
+    const state = answered(start(), { type: 'denied', error: 'search.errors.disabled' });
     expect(row(state)).toEqual({ ...TROUBLE, kind: 'disabled' });
     expect(state.next).toBeNull();
   });
@@ -182,8 +188,8 @@ describe('what the bar says and offers', () => {
     }
     // The page behind these two is of no use as it is.
     expect(row(answered(reviewed, report({ stopped: 'disabled' })))).toMatchObject({ kind: 'disabled', show: false });
-    const refused = answered(reviewed, { type: 'refused', error: 'rooms.errors.switched' });
-    expect(row(refused)).toMatchObject({ kind: 'refused', show: false });
+    const denied = answered(reviewed, { type: 'denied', error: 'rooms.errors.switched' });
+    expect(row(denied)).toMatchObject({ kind: 'denied', show: false });
   });
 
   it('does not say that all is sorted when all of it has failed', () => {
@@ -192,7 +198,7 @@ describe('what the bar says and offers', () => {
 
   it('has words for every state, hint and button in every language', async () => {
     // Full records, so that a new one cannot be left without its words.
-    const kinds: Record<Exclude<QueueRow['kind'], 'refused'>, true> = {
+    const kinds: Record<Exclude<QueueRow['kind'], 'denied'>, true> = {
       running: true,
       done: true,
       doneRest: true,
@@ -201,6 +207,7 @@ describe('what the bar says and offers', () => {
       noKey: true,
       auth: true,
       spendLimit: true,
+      refused: true,
       unknownModel: true,
       limit: true,
       busy: true,
@@ -396,7 +403,7 @@ describe('new numbers from the page', () => {
     expect(late.next).toEqual(AT_ONCE);
   });
 
-  it.each(['auth', 'spendLimit', 'failed', 'limit', 'unreadable'] as const)(
+  it.each(['auth', 'spendLimit', 'refused', 'failed', 'limit', 'unreadable'] as const)(
     'after %s wake the motor when there is more to do, and spend nothing when there is not',
     (stopped) => {
       const state = answered(start(), report({ stopped }));
@@ -415,8 +422,8 @@ describe('new numbers from the page', () => {
   });
 
   it('prove that the page is let in again', () => {
-    const refused = answered(start(), { type: 'refused', error: 'common.errors.unauthorized' });
-    expect(play(refused, server(SOME)).next).toEqual(AT_ONCE);
+    const denied = answered(start(), { type: 'denied', error: 'common.errors.unauthorized' });
+    expect(play(denied, server(SOME)).next).toEqual(AT_ONCE);
     const off = answered(start(), report({ stopped: 'disabled' }));
     expect(play(off, server(SOME)).next).toEqual(AT_ONCE);
   });
@@ -452,7 +459,7 @@ describe('a nudge', () => {
     expect(play(state, SENT, report({}, {})).next).toBeNull();
   });
 
-  it('does not repeat by itself what the portion has just been refused', () => {
+  it('does not repeat by itself what the portion has just stopped at', () => {
     expect(play(start(), SENT, NUDGE, report({ stopped: 'auth' })).next).toBeNull();
   });
 
@@ -623,11 +630,14 @@ describe('readAnswer', () => {
   it('takes a report', () => {
     expect(readAnswer({ ok: true, data })).toEqual({ type: 'report', report: data });
     expect(readAnswer({ ok: true, data: { ...data, stopped: 'busy' } })).toMatchObject({ report: { stopped: 'busy' } });
+    // Not a connection that has been lost: that one is repeated by itself, and each try costs the adverts an attempt.
+    const rejected = { ...data, stopped: 'refused' };
+    expect(readAnswer({ ok: true, data: rejected })).toEqual({ type: 'report', report: rejected });
   });
 
-  it('takes a refusal with its key', () => {
+  it('takes a denial with its key', () => {
     const error = 'common.errors.unauthorized';
-    expect(readAnswer({ ok: false, error })).toEqual({ type: 'refused', error });
+    expect(readAnswer({ ok: false, error })).toEqual({ type: 'denied', error });
   });
 
   it.each([
@@ -675,8 +685,8 @@ describe('whatever comes in whatever order', () => {
     const released = { ...real, waitingItems: real.waitingItems + mine, taken: real.taken - mine };
     const allFailed = { ...real, taken: real.taken - mine, failed: real.failed + mine };
     return [
-      over({ type: 'refused', error: 'common.errors.unauthorized' }, released),
-      over({ type: 'refused', error: 'common.errors.unknown' }, released),
+      over({ type: 'denied', error: 'common.errors.unauthorized' }, released),
+      over({ type: 'denied', error: 'common.errors.unknown' }, released),
       over(report({}, allFailed), allFailed),
       ...[...new Set([0, Math.max(mine - 1, 0), mine])].flatMap((sorted) => {
         const now = { ...released, waitingItems: released.waitingItems - sorted };
