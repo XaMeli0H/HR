@@ -24,6 +24,12 @@
   "back": "Back to rooms",
   "pages": {
     "search": "Search",
+    "searchRejected": "Search: rejected",
+    "searchRequests": "Search: requests",
+    "searchRequestNew": "Search: new request",
+    "searchRequest": "Search: request",
+    "searchSources": "Search: sources",
+    "searchStats": "Search: totals",
     "home": "Dashboard",
     "candidates": "Candidates: list",
     "candidateNew": "New candidate",

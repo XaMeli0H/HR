@@ -24,6 +24,12 @@
   "back": "К комнатам",
   "pages": {
     "search": "Поиск",
+    "searchRejected": "Поиск: отсеянное",
+    "searchRequests": "Поиск: запросы",
+    "searchRequestNew": "Поиск: новый запрос",
+    "searchRequest": "Поиск: запрос",
+    "searchSources": "Поиск: источники",
+    "searchStats": "Поиск: итоги",
     "home": "Главная",
     "candidates": "Кандидаты: список",
     "candidateNew": "Новый кандидат",

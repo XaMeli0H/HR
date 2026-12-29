@@ -24,6 +24,12 @@
   "back": "Înapoi la camere",
   "pages": {
     "search": "Căutare",
+    "searchRejected": "Căutare: respinse",
+    "searchRequests": "Căutare: cereri",
+    "searchRequestNew": "Căutare: cerere nouă",
+    "searchRequest": "Căutare: cerere",
+    "searchSources": "Căutare: surse",
+    "searchStats": "Căutare: statistici",
     "home": "Pagina principală",
     "candidates": "Candidați: listă",
     "candidateNew": "Candidat nou",

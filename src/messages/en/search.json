@@ -71,8 +71,8 @@
     "archived": "The request is archived: bring it back to work first",
     "paused": "The request is paused: resume it first",
     "changed": "The request has changed since you opened it. Reload the page and make your edits again",
-    "pasteEmpty": "Paste the text of the post",
-    "tooManyItems": "Too many posts at once: 200 at most",
+    "pasteEmpty": "Paste the text of the advert",
+    "tooManyItems": "Too many adverts at once: 200 at most",
     "urlInvalid": "The link must start with http:// or https://",
     "limitReached": "The monthly AI spending limit is used up. The host can raise it",
     "noKey": "The AI service key is not set, so the review does not work. Contact the host",
@@ -102,5 +102,17 @@
   "rejected": {},
   "requests": {},
   "sources": {},
-  "stats": {}
+  "stats": {},
+  "item": {
+    "showFull": "Show full text",
+    "collapse": "Show less",
+    "published": "published {date}",
+    "added": "added {date}",
+    "author": "author: {name}",
+    "open": "Open advert",
+    "otherSources": "also in {count, plural, one {# other source} other {# other sources}}",
+    "similar": "another author posted the same text",
+    "delete": "Delete advert",
+    "deleteConfirm": "The advert will disappear from the findings and the rejected adverts, together with its ratings, and “Totals” will show fewer ratings. It cannot be restored."
+  }
 }

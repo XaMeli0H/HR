@@ -4,8 +4,14 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { isCurrentTab } from './currentTab';
 
-export type TabItem = { href: string; label: ReactNode };
+export type TabItem = {
+  href: string;
+  label: ReactNode;
+  /** The tab is also the current one on the pages below its address. */
+  nested?: true;
+};
 
 /** Navigation tabs: each tab is a page, the current one follows the URL. */
 export function Tabs({ items }: { items: TabItem[] }) {
@@ -13,7 +19,7 @@ export function Tabs({ items }: { items: TabItem[] }) {
   return (
     <nav className="relative mb-4 flex gap-1 overflow-x-auto border-b">
       {items.map((item) => {
-        const active = pathname === item.href;
+        const active = isCurrentTab(pathname, item);
         return (
           <Link
             key={item.href}

@@ -102,5 +102,17 @@
   "rejected": {},
   "requests": {},
   "sources": {},
-  "stats": {}
+  "stats": {},
+  "item": {
+    "showFull": "Arată tot textul",
+    "collapse": "Restrânge",
+    "published": "publicat la {date}",
+    "added": "adăugat la {date}",
+    "author": "autor: {name}",
+    "open": "Deschide anunțul",
+    "otherSources": "apare și în {count, plural, one {# altă sursă} few {# alte surse} other {# de alte surse}}",
+    "similar": "același text a venit și de la alt autor",
+    "delete": "Șterge anunțul",
+    "deleteConfirm": "Anunțul va dispărea din rezultate și din cele respinse, împreună cu evaluările, iar în „Statistici” vor rămâne mai puține evaluări. Nu poate fi recuperat."
+  }
 }
