@@ -260,7 +260,48 @@
     "emptyTitle": "Încă nu există surse",
     "emptyText": "Vor apărea după ce lipiți primele anunțuri"
   },
-  "stats": {},
+  "stats": {
+    "intro": "Dacă trierea devine mai bună, de unde vin anunțurile bune și cât costă.",
+    "allTime": "Cifrele sunt pentru toată perioada",
+    "weeks": {
+      "title": "Devine trierea mai bună?",
+      "hint": "Cu cât ponderea la „Se potrivește” e mai mare și găsiți mai puține la „Respinse”, cu atât trierea e mai exactă. Se numără doar anunțurile pe care le-ați notat; săptămâna este cea în care ați pus nota",
+      "week": "Săptămâna",
+      "fits": "Bune din „Se potrivește”",
+      "maybe": "Bune din „De clarificat”",
+      "rescued": "Găsite de dvs. la „Respinse”",
+      "share": "{share} ({good, number} din {total, number})",
+      "few": "Cu gri — mai puțin de {count, number} note: o asemenea pondere încă nu spune nimic",
+      "empty": "În ultimele {count, number} săptămâni nu e ce compara: marcați rezultatele „E bun” sau „Nu e bun”"
+    },
+    "requests": {
+      "request": "Cerere",
+      "reviewed": "Analizate",
+      "cost": "Cost",
+      "rescued": "din care găsite de dvs.: {count, number}",
+      "note": "„E bun” și „Nu e bun” sunt toate notele dvs., inclusiv la rezultatele ascunse și la cele luate din „Respinse”. Costul unei cereri înseamnă doar analiza detaliată; trierea și analiza textului cererilor se văd în cheltuielile lunii",
+      "empty": "Încă nu există cereri",
+      "create": "Creează o cerere"
+    },
+    "sources": {
+      "screenedOut": "Respinse imediat",
+      "expired": "Neanalizate la timp",
+      "note": "Rezultatele pot fi mai multe decât anunțurile: un anunț se poate potrivi mai multor cereri. Cele luate de dvs. din „Respinse” cu verdictul „Nu se potrivește” nu intră aici",
+      "noteDropped": "„Omise” sunt cele goale, prea scurte și mai vechi de {days, plural, one {# zi} few {# zile} other {# de zile}}",
+      "noteExpired": "„Neanalizate la timp” au fost șterse după {days, plural, one {# zi} few {# zile} other {# de zile}}, fără să mai ajungă la analiză",
+      "empty": "Încă nu există surse"
+    },
+    "spend": {
+      "title": "Cheltuieli pentru IA în această lună",
+      "ofLimit": "{spent} din {limit}",
+      "meter": "Cheltuieli față de limita lunară",
+      "used": "S-a cheltuit {share} din limită",
+      "near": "S-a cheltuit peste {share} din limită. O poate mări gazda",
+      "reached": "Analiza e oprită până luna viitoare: suma rămasă nu ajunge pentru următoarea solicitare către IA. Limita o poate mări gazda",
+      "note": "Calculăm noi după tarifele Anthropic; suma exactă e în factura Anthropic. Luna este după UTC",
+      "over": "S-a cheltuit peste limită"
+    }
+  },
   "item": {
     "showFull": "Arată tot textul",
     "collapse": "Restrânge",

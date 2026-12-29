@@ -260,7 +260,48 @@
     "emptyTitle": "No sources yet",
     "emptyText": "They will appear once you paste the first adverts"
   },
-  "stats": {},
+  "stats": {
+    "intro": "Whether the selection is getting better, where the good adverts come from and what it costs.",
+    "allTime": "The numbers are for all time",
+    "weeks": {
+      "title": "Is the selection getting better?",
+      "hint": "The higher the share in “Fits” and the fewer you find in “Rejected”, the more accurate the selection. Only the adverts you rated are counted, by the week of your rating",
+      "week": "Week",
+      "fits": "Good among “Fits”",
+      "maybe": "Good among “Clarify”",
+      "rescued": "Found by you in “Rejected”",
+      "share": "{share} ({good, number} of {total, number})",
+      "few": "Grey means fewer than {count, number} ratings: such a share says nothing yet",
+      "empty": "Nothing to compare over the last {count, number} weeks: mark findings “Good” or “Not good”"
+    },
+    "requests": {
+      "request": "Request",
+      "reviewed": "Reviewed",
+      "cost": "Cost",
+      "rescued": "of them found by you: {count, number}",
+      "note": "“Good” and “Not good” are all your ratings, including hidden findings and those taken from “Rejected”. A request’s cost is the detailed review only; screening and the parsing of request texts show in the month’s spending",
+      "empty": "No requests yet",
+      "create": "Create a request"
+    },
+    "sources": {
+      "screenedOut": "Screened out at once",
+      "expired": "Not reviewed in time",
+      "note": "There can be more findings than adverts: one advert may fit several requests. Those you took from “Rejected” with the verdict “Doesn't fit” are not counted here",
+      "noteDropped": "“Skipped” means empty, too short or older than {days, plural, one {# day} other {# days}}",
+      "noteExpired": "“Not reviewed in time” means deleted after {days, plural, one {# day} other {# days}} without ever being reviewed",
+      "empty": "No sources yet"
+    },
+    "spend": {
+      "title": "AI spending this month",
+      "ofLimit": "{spent} of {limit}",
+      "meter": "Spending against the monthly limit",
+      "used": "{share} of the limit spent",
+      "near": "More than {share} of the limit is spent. The host can raise it",
+      "reached": "Review is stopped until the new month: what is left is not enough for the next AI call. The host can raise the limit",
+      "note": "We count it ourselves at Anthropic’s prices; the exact amount is on the Anthropic invoice. The month is in UTC",
+      "over": "Spent over the limit"
+    }
+  },
   "item": {
     "showFull": "Show full text",
     "collapse": "Show less",

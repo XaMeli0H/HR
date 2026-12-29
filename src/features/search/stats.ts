@@ -43,7 +43,7 @@ export type RequestStats = {
   bad: number;
   /** of the good ones: the program had turned them down, a person took them back */
   rescued: number;
-  /** what the detailed reviews and the parsing of this request cost, whole life */
+  /** what the detailed reviews of this request cost, whole life: screening and parsing carry no request */
   costMicroUsd: number;
 };
 export type SourceStats = {
