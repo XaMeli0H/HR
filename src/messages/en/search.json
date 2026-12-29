@@ -98,7 +98,86 @@
     "wipeConfirm": "Erase everything the search of the room “{name}” has collected: requests, adverts, findings, ratings and totals? This cannot be undone. The record of AI spending stays."
   },
   "queue": {},
-  "findings": {},
+  "findings": {
+    "intro": "Adverts the program found suitable. Mark them “Good” or “Not good”: the program learns from your marks.",
+    "paste": "Paste adverts",
+    "showLabel": "Which findings to show",
+    "show": {
+      "new": "New",
+      "good": "Good",
+      "bad": "Not good",
+      "hidden": "Hidden"
+    },
+    "request": "Request",
+    "allRequests": "All requests",
+    "requestOption": "{title} ({state})",
+    "verdict": "Program’s conclusion",
+    "allVerdicts": "All conclusions",
+    "waiting": "Waiting for a detailed review",
+    "failed": "Could not be reviewed",
+    "again": "waiting to be reviewed again",
+    "againFailed": "could not be reviewed again",
+    "outdated": "Reviewed under the request’s earlier conditions: they have changed since.",
+    "clarify": "Ask the author:",
+    "excludeDoubt": "There seems to be something here that rules the advert out, but the program found no proof of it in the text. Check for yourself.",
+    "checks": "How the program checked the conditions",
+    "quote": "From the advert: “{quote}”",
+    "ratedBy": "Marked by {name}, {date}",
+    "ratedOn": "Marked on {date}",
+    "clear": "Remove mark",
+    "cleared": "Mark removed",
+    "hide": "Hide",
+    "unhide": "Bring back",
+    "hiddenLine": "Hidden",
+    "unhidden": "No longer hidden",
+    "remove": "Remove from findings",
+    "removed": "Removed from findings",
+    "notChecked": "The conditions have not been checked yet.",
+    "reason": "Why? The program will take it into account in later reviews",
+    "saveReason": "Save reason",
+    "saving": "Saving…",
+    "reasonSaved": "Reason saved",
+    "reasonRemoved": "Reason removed",
+    "next": "Show the next ones",
+    "total": "Not rated in total: {count, number}",
+    "end": "This is the end of the list. Still not rated: {count, number}",
+    "toStart": "Back to the start of the list",
+    "empty": {
+      "noRequests": {
+        "title": "Search works in three steps",
+        "step1": "Create a request: describe in your own words who or what you are looking for.",
+        "step2": "Paste adverts from a group, a chat or a website.",
+        "step3": "Mark the findings: “Good” or “Not good”.",
+        "action": "Create a request"
+      },
+      "noAdverts": {
+        "title": "No adverts yet",
+        "text": "Paste adverts from a group, a chat or a website, and the program will pick the suitable ones.",
+        "action": "Paste adverts"
+      },
+      "filtered": {
+        "title": "Nothing with this filter",
+        "action": "Show all"
+      },
+      "analyzing": {
+        "title": "The program is still reviewing adverts",
+        "text": "Findings will appear here as they are reviewed."
+      },
+      "paused": {
+        "title": "Reviewing has stopped",
+        "text": "All requests are paused or archived. Resume a request, and the adverts that are waiting will be reviewed.",
+        "action": "Go to requests"
+      },
+      "noNew": {
+        "title": "No new findings",
+        "text": "Have a look at “Rejected”: the program may be too strict.",
+        "action": "Open “Rejected”"
+      },
+      "good": "Adverts you mark “Good” will appear here.",
+      "bad": "Adverts you mark “Not good” will appear here.",
+      "hidden": "Findings you hide will appear here."
+    }
+  },
   "rejected": {},
   "requests": {},
   "sources": {},

@@ -29,7 +29,9 @@ const IMMEDIATE = { behavior: 'immediate' } as const;
 const QUERY_WORDS_MAX = 10;
 
 export type FindingsShow = 'new' | 'good' | 'bad' | 'hidden';
-export type FindingsFilter = { show: FindingsShow; requestId?: number; verdict?: 'fits' | 'maybe' };
+export type FindingsNarrow = { requestId?: number; verdict?: 'fits' | 'maybe' };
+/** The new ones are read by `listNewFindings`. */
+export type FindingsFilter = FindingsNarrow & { show: Exclude<FindingsShow, 'new'> };
 
 export type AdvertSource = { id: number; title: string; url: string | null; kind: SearchSourceKind };
 export type Finding = {
@@ -64,6 +66,15 @@ export type Finding = {
 };
 
 export const FINDINGS_PAGE = 20;
+
+export type NewFindings = {
+  rows: Finding[];
+  /** all that are not rated yet, wherever the page starts */
+  total: number;
+  /** the card to go on from; null when nothing follows */
+  next: number | null;
+  fromStart: boolean;
+};
 
 export type FindingCounts = { new: number; good: number; bad: number; hidden: number };
 
@@ -129,29 +140,18 @@ const SHOWN: Record<FindingsShow, () => SQL | undefined> = {
   hidden: () => eq(searchMatches.hidden, true),
 };
 
-export async function listFindings(db: Db, filter: FindingsFilter, page: number, now: number): Promise<Paginated<Finding>> {
-  const roomId = db.roomId;
-  const where = and(
-    eq(searchMatches.roomId, roomId),
+function shownIn(db: Db, show: FindingsShow, { requestId, verdict }: FindingsNarrow, now: number): SQL | undefined {
+  return and(
+    eq(searchMatches.roomId, db.roomId),
     isFinding(now),
-    SHOWN[filter.show](),
-    filter.requestId === undefined ? undefined : eq(searchMatches.requestId, filter.requestId),
-    filter.verdict === undefined ? undefined : eq(searchMatches.verdict, filter.verdict),
+    SHOWN[show](),
+    requestId === undefined ? undefined : eq(searchMatches.requestId, requestId),
+    verdict === undefined ? undefined : eq(searchMatches.verdict, verdict),
   );
-  const [{ total }] = await db.select({ total: count() }).from(searchMatches).where(where);
-  const { offset, ...position } = pageOf(total, page, FINDINGS_PAGE);
+}
 
-  const order =
-    filter.show === 'new'
-      ? [
-          sql`case when ${searchMatches.verdict} = 'fits' then 0 else 1 end`,
-          // SQLite puts nulls last in a descending order.
-          desc(searchMatches.score),
-          desc(searchMatches.reviewedAt),
-          desc(searchMatches.id),
-        ]
-      : [sql`coalesce(${searchMatches.ratedAt}, ${searchMatches.reviewedAt}) desc`, desc(searchMatches.id)];
-
+async function readFindings(db: Db, where: SQL | undefined, order: SQL[], limit: number, offset = 0): Promise<Finding[]> {
+  const roomId = db.roomId;
   const found = await db
     .select({
       match: searchMatches,
@@ -181,10 +181,10 @@ export async function listFindings(db: Db, filter: FindingsFilter, page: number,
     .leftJoin(users, eq(users.id, searchMatches.ratedByUserId))
     .where(where)
     .orderBy(...order)
-    .limit(FINDINGS_PAGE)
+    .limit(limit)
     .offset(offset);
 
-  const rows = found.map(({ match, request, version, item, source, otherSources, ratedByName }): Finding => ({
+  return found.map(({ match, request, version, item, source, otherSources, ratedByName }): Finding => ({
     id: match.id,
     itemId: match.itemId,
     request,
@@ -208,7 +208,55 @@ export async function listFindings(db: Db, filter: FindingsFilter, page: number,
     source,
     otherSources,
   }));
-  return { rows, total, ...position };
+}
+
+/** A tab of what has been rated or hidden, the last decision first. */
+export async function listFindings(db: Db, filter: FindingsFilter, page: number, now: number): Promise<Paginated<Finding>> {
+  const where = shownIn(db, filter.show, filter, now);
+  const [{ total }] = await db.select({ total: count() }).from(searchMatches).where(where);
+  const { offset, ...position } = pageOf(total, page, FINDINGS_PAGE);
+  const order = [sql`coalesce(${searchMatches.ratedAt}, ${searchMatches.reviewedAt}) desc`, desc(searchMatches.id)];
+  return { rows: await readFindings(db, where, order, FINDINGS_PAGE, offset), total, ...position };
+}
+
+/** What the new ones are ordered by, the greatest first. Never null: a place in the list is compared by these. */
+const PLACE = {
+  fits: sql<number>`case when ${searchMatches.verdict} = 'fits' then 1 else 0 end`,
+  score: sql<number>`coalesce(${searchMatches.score}, -1)`,
+  reviewedAt: sql<number>`coalesce(${searchMatches.reviewedAt}, 0)`,
+  id: searchMatches.id,
+};
+
+/**
+ * The ones nobody has rated yet, the best first. A page starts below the card `after`: with a page
+ * number it would skip as many findings as were rated, and so left the list, on the page before.
+ * That card may itself be rated, hidden or no finding any more by now.
+ */
+export async function listNewFindings(
+  db: Db,
+  narrow: FindingsNarrow,
+  after: number | null,
+  now: number,
+): Promise<NewFindings> {
+  const where = shownIn(db, 'new', narrow, now);
+  const [{ total }] = await db.select({ total: count() }).from(searchMatches).where(where);
+  const [last] =
+    after === null
+      ? []
+      : await db
+          .select(PLACE)
+          .from(searchMatches)
+          .where(and(eq(searchMatches.id, after), eq(searchMatches.roomId, db.roomId)));
+  const below =
+    last &&
+    sql`(${PLACE.fits}, ${PLACE.score}, ${PLACE.reviewedAt}, ${PLACE.id})
+      < (${last.fits}, ${last.score}, ${last.reviewedAt}, ${last.id})`;
+  const order = [desc(PLACE.fits), desc(PLACE.score), desc(PLACE.reviewedAt), desc(PLACE.id)];
+
+  // One more than is shown tells whether the list goes on.
+  const found = await readFindings(db, and(where, below), order, FINDINGS_PAGE + 1);
+  const rows = found.slice(0, FINDINGS_PAGE);
+  return { rows, total, next: found.length > rows.length ? rows[rows.length - 1].id : null, fromStart: !last };
 }
 
 /** By request. A request without findings is absent. */
@@ -342,6 +390,7 @@ export async function listRejected(db: Db, filter: RejectedFilter, page: number,
   return { rows, total, ...position };
 }
 
+/** `reason`: null when not given, empty to erase it. `removed`: the finding is gone together with its mark. */
 export async function rateMatch(
   db: Db,
   matchId: number,
@@ -349,15 +398,17 @@ export async function rateMatch(
   reason: string | null,
   userId: number,
   now: number,
-): Promise<void> {
+): Promise<{ removed: boolean }> {
   const roomId = db.roomId;
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const own = and(eq(searchMatches.id, matchId), eq(searchMatches.roomId, roomId));
     const [match] = await tx
       .select({
         reason: searchMatches.reason,
         state: searchMatches.state,
         verdict: searchMatches.verdict,
+        rating: searchMatches.rating,
+        ratingReason: searchMatches.ratingReason,
         itemExpiresAt: searchItems.expiresAt,
       })
       .from(searchMatches)
@@ -368,7 +419,7 @@ export async function rateMatch(
     // Taken by hand and not reviewed yet: with the mark withdrawn there is nothing to review it for.
     if (rating !== 'good' && match.reason === 'manual' && match.state !== 'done') {
       await tx.delete(searchMatches).where(own);
-      return;
+      return { removed: true };
     }
     if (rating === 'none') {
       const found = match.verdict === 'fits' || match.verdict === 'maybe';
@@ -382,19 +433,21 @@ export async function rateMatch(
           expiresAt: found ? now + FINDING_TTL_MS : match.itemExpiresAt,
         })
         .where(own);
-      return;
+      return { removed: false };
     }
-    const said = reason?.trim() ?? '';
+    // The same mark without a reason, as from a page shown before it was given, takes nothing back.
+    const keepReason = reason === null && rating === match.rating;
     await tx
       .update(searchMatches)
       .set({
         rating,
-        ratingReason: said ? cutText(said, RATING_REASON_MAX) : null,
+        ratingReason: keepReason ? match.ratingReason : cutText(reason?.trim() ?? '', RATING_REASON_MAX) || null,
         ratedByUserId: userId,
         ratedAt: now,
         expiresAt: null,
       })
       .where(own);
+    return { removed: false };
   }, IMMEDIATE);
 }
 
@@ -446,4 +499,10 @@ export async function promoteItem(db: Db, itemId: number, requestId: number, use
       .set({ ...mark, ...requeue, hidden: false })
       .where(and(eq(searchMatches.id, match.id), eq(searchMatches.roomId, roomId)));
   }, IMMEDIATE);
+}
+
+/** Whether the room has been given any advert: an empty screen says what to do next by it. */
+export async function hasAdverts(db: Db): Promise<boolean> {
+  const rows = await db.select({ id: searchItems.id }).from(searchItems).where(eq(searchItems.roomId, db.roomId)).limit(1);
+  return rows.length > 0;
 }

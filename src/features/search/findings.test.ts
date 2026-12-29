@@ -7,13 +7,16 @@ import { DAY_MS, FINDING_TTL_MS, RATING_REASON_MAX } from './const';
 import {
   FINDINGS_PAGE,
   findingCounts,
+  hasAdverts,
   hideMatch,
   listFindings,
+  listNewFindings,
   listRejected,
   promoteItem,
   rateMatch,
   REJECTED_PAGE,
-  type FindingsFilter,
+  type FindingsNarrow,
+  type FindingsShow,
   type RejectedFilter,
 } from './findings';
 import { foldText } from './text';
@@ -127,8 +130,12 @@ async function pairRows(db: Db, itemId: number) {
   return db.select().from(searchMatches).where(and(eq(searchMatches.roomId, db.roomId), eq(searchMatches.itemId, itemId)));
 }
 
-const found = async (filter: Partial<FindingsFilter> = {}, db: Db = a) =>
-  (await listFindings(db, { show: 'new', ...filter }, 1, NOW)).rows.map((row) => row.id);
+/** The first page of a tab. */
+const found = async ({ show = 'new', ...narrow }: FindingsNarrow & { show?: FindingsShow } = {}, db: Db = a) => {
+  const { rows } =
+    show === 'new' ? await listNewFindings(db, narrow, null, NOW) : await listFindings(db, { ...narrow, show }, 1, NOW);
+  return rows.map((row) => row.id);
+};
 const rejected = async (filter: RejectedFilter = {}, db: Db = a) =>
   (await listRejected(db, filter, 1, NOW)).rows.map((row) => row.itemId);
 
@@ -144,7 +151,7 @@ beforeEach(async () => {
   requestB = await addRequest(b, 'Welder');
 });
 
-describe('listFindings', () => {
+describe('the lists of findings', () => {
   it('takes reviewed fits and maybe, and whatever a person rated good', async () => {
     const fits = await addFinding();
     const maybe = await addFinding({ verdict: 'maybe' });
@@ -190,20 +197,7 @@ describe('listFindings', () => {
     expect((await found({ verdict: 'fits' })).sort()).toEqual([fits.matchId, elsewhere].sort());
   });
 
-  it('orders the new ones by verdict, score, review time and id', async () => {
-    const maybe = await addFinding({ verdict: 'maybe', score: 99 });
-    const noScore = await addFinding({ score: null, reviewedAt: NOW + 5 });
-    const low = await addFinding({ score: 10 });
-    const highFirst = await addFinding({ score: 80 });
-    const highSecond = await addFinding({ score: 80 });
-    const highOld = await addFinding({ score: 80, reviewedAt: NOW - 1 });
-
-    expect(await found()).toEqual(
-      [highSecond, highFirst, highOld, low, noScore, maybe].map((row) => row.matchId),
-    );
-  });
-
-  it('orders the rest by the time of the rating, or of the review without one', async () => {
+  it('orders all but the new ones by the time of the rating, or of the review without one', async () => {
     const early = await addFinding({ hidden: true, rating: 'bad', ratedAt: NOW - 10, reviewedAt: NOW + 10 });
     const unrated = await addFinding({ hidden: true, reviewedAt: NOW - 5 });
     const late = await addFinding({ hidden: true, rating: 'good', ratedAt: NOW, reviewedAt: NOW - 100 });
@@ -213,16 +207,16 @@ describe('listFindings', () => {
   });
 
   it('reads the pages in the database and clamps the number', async () => {
-    for (let i = 0; i < FINDINGS_PAGE + 2; i++) await addFinding({ score: i });
+    for (let i = 0; i < FINDINGS_PAGE + 2; i++) await addFinding({ rating: 'good', ratedAt: NOW + i, score: i });
 
-    const first = await listFindings(a, { show: 'new' }, 1, NOW);
+    const first = await listFindings(a, { show: 'good' }, 1, NOW);
     expect(first).toMatchObject({ total: FINDINGS_PAGE + 2, page: 1, pageCount: 2 });
     expect(first.rows).toHaveLength(FINDINGS_PAGE);
-    const beyond = await listFindings(a, { show: 'new' }, 99, NOW);
+    const beyond = await listFindings(a, { show: 'good' }, 99, NOW);
     expect(beyond.page).toBe(2);
     expect(beyond.rows.map((row) => row.score)).toEqual([1, 0]);
-    expect((await listFindings(a, { show: 'new' }, Number.NaN, NOW)).page).toBe(1);
-    expect((await listFindings(a, { show: 'new' }, -3, NOW)).page).toBe(1);
+    expect((await listFindings(a, { show: 'good' }, Number.NaN, NOW)).page).toBe(1);
+    expect((await listFindings(a, { show: 'good' }, -3, NOW)).page).toBe(1);
     expect(await listFindings(a, { show: 'bad' }, 4, NOW)).toEqual({ rows: [], total: 0, page: 1, pageCount: 1 });
   });
 
@@ -287,7 +281,7 @@ describe('listFindings', () => {
     const changed = await addRequest(a, 'Changed', { version: 3 });
     await addMatch(a, changed, await addItem(a, sourceA), { requestVersion: 2 });
 
-    expect((await listFindings(a, { show: 'new' }, 1, NOW)).rows[0].outdated).toBe(true);
+    expect((await listNewFindings(a, {}, null, NOW)).rows[0].outdated).toBe(true);
   });
 
   it('counts the other sources that brought the same advert, each once', async () => {
@@ -296,7 +290,87 @@ describe('listFindings', () => {
     const third = await addSource(a, 'Third');
     for (const source of [sourceA, second, second, third]) await addItem(a, source, { sameAsId: itemId, text: null });
 
-    expect((await listFindings(a, { show: 'new' }, 1, NOW)).rows[0].otherSources).toBe(2);
+    expect((await listNewFindings(a, {}, null, NOW)).rows[0].otherSources).toBe(2);
+  });
+});
+
+describe('listNewFindings', () => {
+  it('orders by verdict, score, review time and id', async () => {
+    const maybe = await addFinding({ verdict: 'maybe', score: 99 });
+    const noScore = await addFinding({ score: null, reviewedAt: NOW + 5 });
+    const low = await addFinding({ score: 10 });
+    const highFirst = await addFinding({ score: 80 });
+    const highSecond = await addFinding({ score: 80 });
+    const highOld = await addFinding({ score: 80, reviewedAt: NOW - 1 });
+
+    expect(await found()).toEqual(
+      [highSecond, highFirst, highOld, low, noScore, maybe].map((row) => row.matchId),
+    );
+  });
+
+  describe('read page after page', () => {
+    /** Best first: 25 with the same score, then 20 without any. */
+    let ids: number[];
+    const page = async (after: number | null) => {
+      const { rows, ...rest } = await listNewFindings(a, {}, after, NOW);
+      return { ids: rows.map((row) => row.id), ...rest };
+    };
+
+    beforeEach(async () => {
+      ids = [];
+      for (let i = 0; i < 45; i++) ids.unshift((await addFinding({ score: i < 20 ? null : 50 })).matchId);
+    });
+
+    it('goes through equal and missing scores without a gap or a repeat', async () => {
+      expect(await page(null)).toEqual({ ids: ids.slice(0, 20), total: 45, next: ids[19], fromStart: true });
+      expect(await page(ids[19])).toEqual({ ids: ids.slice(20, 40), total: 45, next: ids[39], fromStart: false });
+      expect(await page(ids[39])).toEqual({ ids: ids.slice(40), total: 45, next: null, fromStart: false });
+    });
+
+    it('skips nothing when the cards shown have been rated and hidden meanwhile', async () => {
+      for (const id of ids.slice(0, 15)) await rateMatch(a, id, 'good', null, userA, NOW);
+      for (const id of ids.slice(15, 20)) await hideMatch(a, id, true);
+
+      expect(await page(ids[19])).toEqual({ ids: ids.slice(20, 40), total: 25, next: ids[39], fromStart: false });
+    });
+
+    it('goes on from a card that is no finding any more', async () => {
+      await a
+        .update(searchMatches)
+        .set({ expiresAt: NOW })
+        .where(and(eq(searchMatches.id, ids[19]), eq(searchMatches.roomId, a.roomId)));
+
+      expect(await page(ids[19])).toMatchObject({ ids: ids.slice(20, 40), fromStart: false });
+    });
+
+    it('says how many are left when nothing follows', async () => {
+      expect(await page(ids[44])).toEqual({ ids: [], total: 45, next: null, fromStart: false });
+    });
+
+    it('starts over when the card is gone or belongs to another room', async () => {
+      const theirs = await addMatch(b, requestB, await addItem(b, sourceB));
+      expect(await page(theirs)).toEqual({ ids: ids.slice(0, 20), total: 45, next: ids[19], fromStart: true });
+
+      await a.delete(searchMatches).where(and(eq(searchMatches.id, ids[19]), eq(searchMatches.roomId, a.roomId)));
+      expect(await page(ids[19])).toMatchObject({ ids: [...ids.slice(0, 19), ids[20]], total: 44, fromStart: true });
+    });
+  });
+
+  it('keeps to the request and the verdict on every page', async () => {
+    const other = await addRequest(a, 'Room');
+    const wanted: number[] = [];
+    for (let i = 0; i < FINDINGS_PAGE + 1; i++) {
+      await addFinding({ verdict: 'maybe' });
+      wanted.unshift(await addMatch(a, other, await addItem(a, sourceA), { verdict: 'maybe' }));
+    }
+    await addMatch(a, other, await addItem(a, sourceA));
+
+    const narrow = { requestId: other, verdict: 'maybe' } as const;
+    const first = await listNewFindings(a, narrow, null, NOW);
+    expect(first).toMatchObject({ total: FINDINGS_PAGE + 1, next: wanted[FINDINGS_PAGE - 1] });
+    const second = await listNewFindings(a, narrow, first.next, NOW);
+    expect(second).toMatchObject({ total: FINDINGS_PAGE + 1, next: null });
+    expect([...first.rows, ...second.rows].map((row) => row.id)).toEqual(wanted);
   });
 });
 
@@ -486,11 +560,22 @@ describe('rateMatch', () => {
     expect((await matchRow(matchId)).ratingReason).toBeNull();
   });
 
+  it('keeps the reason under the same mark given again without one, and drops it with the mark', async () => {
+    const { matchId } = await addFinding();
+    await rateMatch(a, matchId, 'good', 'close to work', userA, NOW);
+
+    await rateMatch(a, matchId, 'good', null, userA, LATER);
+    expect(await matchRow(matchId)).toMatchObject({ rating: 'good', ratingReason: 'close to work', ratedAt: LATER });
+
+    await rateMatch(a, matchId, 'bad', null, userA, LATER);
+    expect(await matchRow(matchId)).toMatchObject({ rating: 'bad', ratingReason: null });
+  });
+
   it('gives an unrated finding its term back by the verdict', async () => {
     const cleared = { rating: 'none', ratingReason: null, ratedByUserId: null, ratedAt: null };
     for (const verdict of ['fits', 'maybe'] as const) {
       const { matchId } = await addFinding({ verdict, rating: 'good', ratingReason: 'x', ratedByUserId: userA, ratedAt: NOW });
-      await rateMatch(a, matchId, 'none', 'ignored', userA, LATER);
+      expect(await rateMatch(a, matchId, 'none', 'ignored', userA, LATER)).toEqual({ removed: false });
       expect(await matchRow(matchId)).toMatchObject({ ...cleared, expiresAt: LATER + FINDING_TTL_MS });
     }
     const { matchId } = await addFinding({ verdict: 'no', rating: 'good', expiresAt: null }, { expiresAt: NOW + 7 });
@@ -502,7 +587,7 @@ describe('rateMatch', () => {
     for (const rating of ['none', 'bad'] as const) {
       for (const state of ['waiting', 'taken', 'error'] as const) {
         const { matchId } = await addFinding({ reason: 'manual', state, verdict: null, rating: 'good' });
-        await rateMatch(a, matchId, rating, null, userA, NOW);
+        expect(await rateMatch(a, matchId, rating, null, userA, NOW)).toEqual({ removed: true });
         expect(await matchRow(matchId)).toBeUndefined();
       }
     }
@@ -512,7 +597,7 @@ describe('rateMatch', () => {
     const manual = await addFinding({ reason: 'manual', rating: 'good' });
     const screen = await addFinding({ state: 'waiting', verdict: null, rating: 'good' });
 
-    await rateMatch(a, manual.matchId, 'bad', null, userA, NOW);
+    expect(await rateMatch(a, manual.matchId, 'bad', null, userA, NOW)).toEqual({ removed: false });
     await rateMatch(a, screen.matchId, 'bad', null, userA, NOW);
 
     expect((await matchRow(manual.matchId)).rating).toBe('bad');
@@ -724,5 +809,14 @@ describe('two rooms', () => {
     expect(await matchRow(matchA)).toEqual(before);
     expect(await pairRows(a, itemA)).toHaveLength(1);
     expect(await pairRows(b, ownItem)).toEqual([]);
+  });
+});
+
+describe('hasAdverts', () => {
+  it('says whether the room has got any advert, not counting another room', async () => {
+    await addItem(b, sourceB);
+    expect(await hasAdverts(a)).toBe(false);
+    await addItem(a, sourceA);
+    expect(await hasAdverts(a)).toBe(true);
   });
 });

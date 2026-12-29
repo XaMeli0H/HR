@@ -98,7 +98,86 @@
     "wipeConfirm": "Ștergeți tot ce a colectat căutarea camerei „{name}”: cereri, anunțuri, rezultate, evaluări și statistici? Acțiunea nu poate fi anulată. Evidența cheltuielilor pentru IA rămâne."
   },
   "queue": {},
-  "findings": {},
+  "findings": {
+    "intro": "Anunțurile pe care programul le-a considerat potrivite. Marcați „E bun” sau „Nu e bun”: programul învață din notele dumneavoastră.",
+    "paste": "Adaugă anunțuri",
+    "showLabel": "Ce rezultate se afișează",
+    "show": {
+      "new": "Noi",
+      "good": "Bune",
+      "bad": "Nu sunt bune",
+      "hidden": "Ascunse"
+    },
+    "request": "Cerere",
+    "allRequests": "Toate cererile",
+    "requestOption": "{title} ({state})",
+    "verdict": "Concluzia programului",
+    "allVerdicts": "Toate concluziile",
+    "waiting": "Așteaptă analiza detaliată",
+    "failed": "Analiza nu a reușit",
+    "again": "așteaptă o nouă analiză",
+    "againFailed": "noua analiză nu a reușit",
+    "outdated": "Analizat după condițiile vechi ale cererii: între timp au fost schimbate.",
+    "clarify": "Întrebați autorul:",
+    "excludeDoubt": "Se pare că aici există ceva ce exclude anunțul, dar programul nu a găsit o confirmare în text. Verificați singur.",
+    "checks": "Cum a verificat programul condițiile",
+    "quote": "Din anunț: „{quote}”",
+    "ratedBy": "Notă: {name}, {date}",
+    "ratedOn": "Notă din {date}",
+    "clear": "Anulează nota",
+    "cleared": "Nota a fost anulată",
+    "hide": "Ascunde",
+    "unhide": "Readu",
+    "hiddenLine": "Ascuns",
+    "unhidden": "Scos din cele ascunse",
+    "remove": "Scoate din rezultate",
+    "removed": "Scos din rezultate",
+    "notChecked": "Condițiile nu au fost încă verificate.",
+    "reason": "De ce? Programul va ține cont la analizele următoare",
+    "saveReason": "Salvează motivul",
+    "saving": "Se salvează…",
+    "reasonSaved": "Motivul a fost salvat",
+    "reasonRemoved": "Motivul a fost șters",
+    "next": "Arată următoarele",
+    "total": "Total fără notă: {count, number}",
+    "end": "Acesta este sfârșitul listei. Au rămas fără notă: {count, number}",
+    "toStart": "Înapoi la începutul listei",
+    "empty": {
+      "noRequests": {
+        "title": "Căutarea funcționează în trei pași",
+        "step1": "Creați o cerere: descrieți cu cuvintele dumneavoastră pe cine sau ce căutați.",
+        "step2": "Adăugați anunțuri dintr-un grup, dintr-un chat sau de pe un site.",
+        "step3": "Marcați rezultatele: „E bun” sau „Nu e bun”.",
+        "action": "Creează o cerere"
+      },
+      "noAdverts": {
+        "title": "Încă nu există anunțuri",
+        "text": "Adăugați anunțuri dintr-un grup, dintr-un chat sau de pe un site — programul le va alege pe cele potrivite.",
+        "action": "Adaugă anunțuri"
+      },
+      "filtered": {
+        "title": "Cu acest filtru nu există nimic",
+        "action": "Arată tot"
+      },
+      "analyzing": {
+        "title": "Programul încă analizează anunțurile",
+        "text": "Rezultatele vor apărea aici pe măsură ce sunt analizate."
+      },
+      "paused": {
+        "title": "Analiza este oprită",
+        "text": "Toate cererile sunt în pauză sau în arhivă. Reluați o cerere, iar anunțurile care așteaptă vor fi analizate.",
+        "action": "Deschide cererile"
+      },
+      "noNew": {
+        "title": "Nu există rezultate noi",
+        "text": "Uitați-vă în „Respinse”: poate programul respinge prea strict.",
+        "action": "Deschide „Respinse”"
+      },
+      "good": "Aici vor apărea anunțurile pe care le marcați „E bun”.",
+      "bad": "Aici vor apărea anunțurile pe care le marcați „Nu e bun”.",
+      "hidden": "Aici vor apărea rezultatele pe care le ascundeți."
+    }
+  },
   "rejected": {},
   "requests": {},
   "sources": {},

@@ -14,7 +14,7 @@ import { addTestRoom, createTestDb } from '@/test/db';
 import { createFakeAi, type FakeAi, type FakeStep } from './ai/fake';
 import type { AiCall } from './ai/types';
 import { CLAIM_MS, DAY_MS, FINDING_TTL_MS, MICRO_PER_USD } from './const';
-import { hideMatch, listFindings, rateMatch } from './findings';
+import { hideMatch, listNewFindings, rateMatch } from './findings';
 import type { ReviewAnswer } from './prompts';
 import { claimMatches, type MatchesClaim } from './queue';
 import { createRequest, setRequestState, updateRequest, type RequestWithConditions } from './requests';
@@ -463,7 +463,7 @@ describe('reviewNext: what happens during the call', () => {
       verdict: 'fits',
       answers: [{ text: ROOMS }, { text: FEE }],
     });
-    expect((await listFindings(db, { show: 'new' }, 1, now)).rows).toMatchObject([{ id, outdated: true }]);
+    expect((await listNewFindings(db, {}, null, now)).rows).toMatchObject([{ id, outdated: true }]);
   });
 
   it.each(['paused', 'archived'] as const)('saves the answer for a request %s meanwhile', async (state) => {
