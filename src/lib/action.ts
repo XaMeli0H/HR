@@ -2,6 +2,7 @@ import { unstable_rethrow } from 'next/navigation';
 import type { z } from 'zod';
 import type { Db } from '@/db';
 import { getCurrentUser, type SessionUser } from './auth';
+import { forLog } from './forLog';
 import { sessionRoom } from './room';
 import { ROOM_FIELD } from './room-field';
 
@@ -65,7 +66,7 @@ export function failure(error: unknown): ActionResult<never> {
       ...(error.field ? { fieldErrors: { [error.field]: error.key } } : {}),
     };
   }
-  console.error(error);
+  console.error(forLog(error));
   return { ok: false, error: 'common.errors.unknown' };
 }
 

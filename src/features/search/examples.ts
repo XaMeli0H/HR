@@ -101,13 +101,25 @@ const unlessPrice = (chain: string, offset: number, text: string) =>
 const unlessBeforeCurrency = (chain: string, offset: number, text: string) =>
   beforeCurrency(chain, offset, text) ? chain : '[contact]';
 
-/** A Moldovan mobile written without its zero: eight digits, in groups of 2-3-3 or 3-2-3. */
-const MOBILE =
-  /(?<!\p{Nd}[.,]?)(?:6\d|7[6-9])(?:(?: {1,3}|[.-])?\d{3}|\d(?: {1,3}|[.-])\d{2})(?: {1,3}|[.-])?\d{3}(?!\p{Nd})/gu;
+/** Between the groups of a mobile. */
+const GAP = String.raw`(?:[ \t]{1,3}|[./-])`;
+/** A Moldovan mobile written without its zero: eight digits, in groups of 2-3-3, 3-2-3 or 4-4. */
+const MOBILE = new RegExp(
+  String.raw`(?<!\p{Nd}[.,]?)(?:6\d|7[6-9])(?:(?:${GAP}?\d{3}|\d${GAP}\d{2})${GAP}?\d{3}|\d{2}${GAP}\d{4})(?!\p{Nd})`,
+  'gu',
+);
+/** In fours the round ones are two prices, as in "6500-7500", with a currency or without. */
+const isRoundPair = (digits: string) =>
+  digits.split(/\D+/).every((half) => half.length === 4 && Number(half) % 50 === 0);
 /** Mobiles are looked for chain by chain: a part of a price range can look like one. */
-const DIGIT_CHAIN = /\p{Nd}(?:[\p{Zs}.\p{Pd}/]*\p{Nd})*/gu;
+const DIGIT_CHAIN = /\p{Nd}(?:[\t\p{Zs}.\p{Pd}/]*\p{Nd})*/gu;
 const withoutMobiles = (chain: string, offset: number, text: string) =>
-  isPriceRange(chain, offset, text) ? chain : chain.replace(MOBILE, '[contact]');
+  isPriceRange(chain, offset, text)
+    ? chain
+    : // The range is looked for once more: a tab may have joined it to the number in the column before.
+      chain.replace(MOBILE, (digits: string, at: number) =>
+        isRoundPair(digits) || isPriceRange(digits, offset + at, text) ? digits : '[contact]',
+      );
 
 type Replace = (text: string) => string;
 const hide =
@@ -133,7 +145,7 @@ const CONTACTS: Replace[] = [
   // A dot only after a short form: after a whole word it ends the sentence.
   // A name ending in a digit takes the digits after it: a label glued to a number ("Tel.069") reads as a name,
   // and the tail of the phone would stay. The cost: a price of five digits or more right after such a name goes too,
-  // and so do the digits of a range of small prices ("500-700"), a date or a time standing there.
+  // and so do the digits of a range of small prices ("500-700"), a full date or hours written like "18.00-20.00".
   hide(
     /(?<!\p{L})(telegramm?(?:-?ul|ie)?|телеграмм?(?:а|е|у|ом|і)?|телег(?:[ауеи]|ой)|тг|tg|insta(?:gramm?(?:-?ul|ie)?)?|[иі]нст(?:аграмм?(?:а|е|у|ом|і)?|[аеуі])?|skype(?:-?ul)?|скайп(?:а|е|у|ом|і)?)(?![a-z])((?:(?<=тг|tg|[иі]нст)\.)?\s*(?:[:\-–—]\s*)?)(?=[a-z\d._:]*[a-z])[a-z\d._:]{4,}(?:(?<=\d)(?:[\p{Zs}()[\]./\p{Pd}\u2212\u20E3\p{Default_Ignorable_Code_Point}]*\p{Nd}){5,})?/giu,
     '$1$2[contact]',

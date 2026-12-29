@@ -927,9 +927,10 @@ export const searchSources = sqliteTable(
 );
 
 /**
- * An advert as it came in. The same text from the same author, or with the same contacts,
- * is kept once: a repeat is a row without text that points at the first one (`sameAsId`).
- * Lives 14 days, longer only while a finding needs it.
+ * An advert as it came in. The same text is kept once when it is the same advert: the contacts in
+ * it tell, or, when it has none, its author (`isRepeat` in features/search/ingest.ts). A repeat is
+ * a row without text that points at the first one (`sameAsId`). Lives 14 days, longer only while
+ * a finding needs it.
  */
 export const searchItems = sqliteTable(
   'searchItems',
@@ -956,9 +957,9 @@ export const searchItems = sqliteTable(
     textHash: text('textHash').notNull(),
     /** fingerprint of the phones and links in the text; null when it has none */
     contactsHash: text('contactsHash'),
-    /** set on a repeat: the first advert with this text from this author */
+    /** set on a repeat: the first advert, the one it repeats */
     sameAsId: integer('sameAsId').references((): AnySQLiteColumn => searchItems.id, { onDelete: 'cascade' }),
-    /** the same text also came from somebody else */
+    /** the same text also came as another advert: from somebody else, or with other contacts */
     similar: integer('similar', { mode: 'boolean' }).notNull().default(false),
     /** the quick screen's queue */
     screenState: text('screenState', { enum: SEARCH_QUEUE_STATES }).notNull().default('waiting'),
@@ -985,7 +986,7 @@ export const searchItems = sqliteTable(
 
 /**
  * An advert against a request: first a row in the detailed review's queue, then its result.
- * A finding is a match the program called `fits` or `maybe`, or one a person rated `good`.
+ * A finding is a match the program called `fits` or `maybe`, or one a person has rated.
  */
 export const searchMatches = sqliteTable(
   'searchMatches',
@@ -1033,6 +1034,7 @@ export const searchMatches = sqliteTable(
     uniqueIndex('searchMatches_pair').on(t.requestId, t.itemId),
     index('searchMatches_item').on(t.itemId),
     index('searchMatches_queue').on(t.roomId, t.state),
+    index('searchMatches_candidate').on(t.candidateId),
   ],
 );
 

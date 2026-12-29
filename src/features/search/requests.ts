@@ -5,6 +5,7 @@ import { searchConditions, searchRequests, vacancies } from '@/db/schema';
 import { AppError } from '@/lib/action';
 import { REQUEST_TITLE_MAX } from './const';
 import type { RequestInput } from './requestSchema';
+import { cutText } from './text';
 import type { SearchBrief, SearchCondition, SearchRequest, SearchRequestState } from './types';
 
 /*
@@ -222,16 +223,6 @@ export function activeRequests(db: Db): Promise<RequestWithConditions[]> {
   return readRequests(db, eq(searchRequests.state, 'active'), true);
 }
 
-/** A vacancy may be named at greater length than a request. Cut between characters, counted as the form counts. */
-function requestTitle(title: string): string {
-  let cut = '';
-  for (const char of title.trim()) {
-    if (cut.length + char.length > REQUEST_TITLE_MAX) break;
-    cut += char;
-  }
-  return cut.trimEnd();
-}
-
 /** The fields of a vacancy a new request can start from. Nothing about the employer goes out. */
 export async function fromVacancy(
   db: Db,
@@ -255,5 +246,6 @@ export async function fromVacancy(
     const value = vacancy[field]?.trim();
     return value ? [{ field, value }] : [];
   });
-  return { vacancyId, title: requestTitle(vacancy.title), parts };
+  // A vacancy may be named at greater length than a request.
+  return { vacancyId, title: cutText(vacancy.title.trim(), REQUEST_TITLE_MAX), parts };
 }

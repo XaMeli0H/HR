@@ -5,6 +5,7 @@ import { SEARCH_RATINGS } from '@/db/enums';
 import { idSchema } from '@/features/candidates/schema';
 import { hideMatch, rateMatch } from './findings';
 import { searchAction } from './guard';
+import { visibleText } from './text';
 
 /*
  * Neither action revalidates: the card stays where it is in the list, so a person going
@@ -13,7 +14,10 @@ import { searchAction } from './guard';
  * Both answer with `at`, taken once the write is over: a list read before then may lack it.
  */
 
-const rateSchema = idSchema.extend({ rating: z.enum(SEARCH_RATINGS), reason: z.string().optional() });
+const rateSchema = idSchema.extend({
+  rating: z.enum(SEARCH_RATINGS),
+  reason: z.string().overwrite(visibleText).optional(),
+});
 const hideSchema = idSchema.extend({ hidden: z.boolean() });
 
 export const rateFindingAction = searchAction(rateSchema, async ({ id, rating, reason }, user, db) => {

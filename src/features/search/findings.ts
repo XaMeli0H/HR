@@ -106,14 +106,16 @@ export type RejectedList = {
 };
 
 /**
- * What a finding is, for the lists, the counts and the rejected ones alike. Never null in SQL,
- * so that it can be negated. The advert's own term plays no part: a finding outlives it.
+ * What a finding is, for the lists, the counts and the rejected ones alike. Whatever a person has
+ * rated is one, even if the review turned it down: it is kept and serves as an example until the
+ * mark is withdrawn, so it has to be in sight. Never null in SQL, so that it can be negated. The
+ * advert's own term plays no part: a finding outlives it.
  */
 function isFinding(now: number): SQL {
   return and(
     or(
       and(eq(searchMatches.state, 'done'), isNotNull(searchMatches.verdict), inArray(searchMatches.verdict, ['fits', 'maybe'])),
-      eq(searchMatches.rating, 'good'),
+      ne(searchMatches.rating, 'none'),
     ),
     or(isNull(searchMatches.expiresAt), gt(searchMatches.expiresAt, now)),
   )!;

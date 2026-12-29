@@ -415,6 +415,11 @@ describe('fromVacancy', () => {
     expect((await fromVacancy(a, paired)).title).toBe('x'.repeat(REQUEST_TITLE_MAX - 1));
   });
 
+  it('cuts a long title between words', async () => {
+    const id = await addVacancy(a, { title: 'водитель '.repeat(20) });
+    expect((await fromVacancy(a, id)).title).toBe('водитель '.repeat(13).trimEnd());
+  });
+
   it('does not find a vacancy of another room', async () => {
     const id = await addVacancy(b);
     await expect(fromVacancy(a, id)).rejects.toMatchObject({ key: 'search.errors.vacancyNotFound', field: 'vacancyId' });

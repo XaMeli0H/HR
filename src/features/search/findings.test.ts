@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { BaseDb, Db } from '@/db';
 import { searchItems, searchMatches, searchRequests, searchSources, users } from '@/db/schema';
 import { addTestRoom, createBaseTestDb } from '@/test/db';
+import { cleanupSearch } from './cleanup';
 import { DAY_MS, FINDING_TTL_MS, RATING_REASON_MAX } from './const';
+import { getExamples } from './examples';
 import {
   FINDINGS_PAGE,
   findingCounts,
@@ -19,6 +21,7 @@ import {
   type FindingsShow,
   type RejectedFilter,
 } from './findings';
+import { searchStats } from './stats';
 import { foldText } from './text';
 
 const NOW = Date.UTC(2026, 11, 29, 12);
@@ -152,16 +155,21 @@ beforeEach(async () => {
 });
 
 describe('the lists of findings', () => {
-  it('takes reviewed fits and maybe, and whatever a person rated good', async () => {
+  it('takes reviewed fits and maybe, and whatever a person has rated', async () => {
     const fits = await addFinding();
     const maybe = await addFinding({ verdict: 'maybe' });
     await addFinding({ verdict: 'no' });
     await addFinding({ state: 'waiting' });
     await addFinding({ state: 'error', verdict: null });
-    const byHand = await addFinding({ state: 'waiting', verdict: null, rating: 'good', ratedAt: NOW, expiresAt: null });
+    const rated = { ratedAt: NOW, expiresAt: null };
+    const taken = await addFinding({ ...rated, state: 'waiting', verdict: null, rating: 'good' });
+    const goodAnyway = await addFinding({ ...rated, verdict: 'no', rating: 'good' });
+    const notReviewed = await addFinding({ ...rated, state: 'waiting', verdict: null, rating: 'bad' });
+    const badIndeed = await addFinding({ ...rated, verdict: 'no', rating: 'bad' });
 
     expect((await found()).sort()).toEqual([fits.matchId, maybe.matchId].sort());
-    expect(await found({ show: 'good' })).toEqual([byHand.matchId]);
+    expect(await found({ show: 'good' })).toEqual([goodAnyway.matchId, taken.matchId]);
+    expect(await found({ show: 'bad' })).toEqual([badIndeed.matchId, notReviewed.matchId]);
   });
 
   it('keeps a finding whose advert has run out, and drops one that has run out itself', async () => {
@@ -893,6 +901,51 @@ describe('promoteItem', () => {
     await expect(promoteItem(a, repeat, requestA, userA, NOW)).rejects.toMatchObject(notFound);
     await expect(promoteItem(a, 999, requestA, userA, NOW)).rejects.toMatchObject(notFound);
     await expect(promoteItem(a, first, 999, userA, NOW)).rejects.toMatchObject(notFound);
+  });
+});
+
+describe('an advert a person takes and the review turns down', () => {
+  const term = NOW + 3 * DAY_MS;
+  let itemId: number;
+  let matchId: number;
+
+  beforeEach(async () => {
+    itemId = await addItem(a, sourceA, { seenBy: [requestA], expiresAt: term });
+    await promoteItem(a, itemId, requestA, userA, NOW);
+    [{ id: matchId }] = await pairRows(a, itemId);
+    // as the review leaves a pair that has been rated
+    await a
+      .update(searchMatches)
+      .set({ state: 'done', verdict: 'no', reviewedAt: NOW })
+      .where(and(eq(searchMatches.id, matchId), eq(searchMatches.roomId, a.roomId)));
+  });
+
+  it('is found among the bad ones when the person agrees', async () => {
+    await rateMatch(a, matchId, 'bad', null, userA, LATER);
+
+    expect(await found({ show: 'bad' })).toEqual([matchId]);
+    expect(await found({ show: 'good' })).toEqual([]);
+    expect(await rejected()).toEqual([]);
+    expect(await rejected({ requestId: requestA })).toEqual([]);
+    // The two screens that count the bad ones agree, and what teaches the program is in sight.
+    expect(await findingCounts(a, NOW)).toEqual(new Map([[requestA, { new: 0, good: 0, bad: 1, hidden: 0 }]]));
+    expect((await searchStats(a, NOW)).requests).toMatchObject([{ id: requestA, good: 0, bad: 1 }]);
+    expect(await getExamples(a, requestA)).toMatchObject([{ good: false }]);
+  });
+
+  it('is rejected again, and kept no longer than the rest of them, when the mark is withdrawn', async () => {
+    await rateMatch(a, matchId, 'bad', null, userA, LATER);
+    await rateMatch(a, matchId, 'none', null, userA, LATER);
+
+    for (const show of ['new', 'good', 'bad', 'hidden'] as const) expect(await found({ show })).toEqual([]);
+    expect(await findingCounts(a, NOW)).toEqual(new Map());
+    expect(await getExamples(a, requestA)).toEqual([]);
+    expect(await rejected()).toEqual([itemId]);
+
+    expect((await matchRow(matchId)).expiresAt).toBe(term);
+    await cleanupSearch(base, term);
+    expect(await matchRow(matchId)).toBeUndefined();
+    expect(await a.select().from(searchItems).where(eq(searchItems.roomId, a.roomId))).toEqual([]);
   });
 });
 

@@ -1,0 +1,1 @@
+CREATE INDEX `searchMatches_candidate` ON `searchMatches` (`candidateId`);

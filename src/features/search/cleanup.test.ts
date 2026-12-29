@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { DrizzleQueryError, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BaseDb, Db } from '@/db';
 import { searchDailySources, searchItems, searchMatches, searchRequests, searchSources, searchUsage } from '@/db/schema';
@@ -377,6 +377,20 @@ describe('cleanupIfDue', () => {
     await expect(cleanupIfDue(broken, NOW)).resolves.toBeUndefined();
 
     expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('logs a failed query without its values', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const busy = new Error('database is locked');
+    const broken = Object.assign(Object.create(base) as BaseDb, {
+      transaction: () => Promise.reject(new DrizzleQueryError('delete from "searchItems"', ['069123456'], busy)),
+    });
+
+    await cleanupIfDue(broken, NOW);
+
+    const said = { query: 'delete from "searchItems"', cause: busy };
+    expect(error).toHaveBeenCalledExactlyOnceWith('search: cleanup failed', said);
     error.mockRestore();
   });
 });

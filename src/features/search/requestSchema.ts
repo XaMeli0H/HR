@@ -16,27 +16,29 @@ import {
   REQUEST_TEXT_MAX,
   REQUEST_TITLE_MAX,
 } from './const';
-import { distinctByText } from './text';
+import { distinctByText, visibleText } from './text';
 
 /* What the form of a request sends. Used in the browser too: nothing of the server here. */
 
 const TOO_LONG = 'search.errors.tooLong';
 
 const id = z.number().int().positive();
+/** What shows nothing goes before the check: a title of it alone would leave a row without a name. */
+const words = z.string().overwrite(visibleText).trim();
 const briefField = z.string().trim().max(BRIEF_FIELD_MAX, TOO_LONG);
 
 const condition = z.object({
   id: id.optional(),
   kind: z.enum(SEARCH_CONDITION_KINDS),
-  text: z.string().trim().min(1, 'search.errors.conditionRequired').max(CONDITION_TEXT_MAX, TOO_LONG),
+  text: words.min(1, 'search.errors.conditionRequired').max(CONDITION_TEXT_MAX, TOO_LONG),
   origin: z.enum(SEARCH_CONDITION_ORIGINS).default('user'),
   state: z.enum(SEARCH_CONDITION_STATES).default('active'),
 });
 
 export const requestSchema = z.object({
   kind: z.enum(SEARCH_REQUEST_KINDS),
-  title: z.string().trim().min(1, 'search.errors.titleRequired').max(REQUEST_TITLE_MAX, TOO_LONG),
-  text: z.string().trim().min(1, 'search.errors.textRequired').max(REQUEST_TEXT_MAX, TOO_LONG),
+  title: words.min(1, 'search.errors.titleRequired').max(REQUEST_TITLE_MAX, TOO_LONG),
+  text: words.min(1, 'search.errors.textRequired').max(REQUEST_TEXT_MAX, TOO_LONG),
   brief: z.object({
     looking: briefField,
     author: briefField,

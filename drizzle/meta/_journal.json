@@ -120,6 +120,13 @@
       "when": 1798492269284,
       "tag": "0016_search",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798544212237,
+      "tag": "0017_search_candidate_index",
+      "breakpoints": true
     }
   ]
 }

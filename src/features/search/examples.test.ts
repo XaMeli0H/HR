@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/db';
 import { searchItems, searchMatches, searchRequests, searchSources } from '@/db/schema';
 import { addTestRoom, createTestDb } from '@/test/db';
+import { bestTime } from '@/test/speed';
 import { DAY_MS, EXAMPLES_MAX, MAX_TEXT_LENGTH } from './const';
 import { getExamples, withoutContacts } from './examples';
 
@@ -228,6 +229,12 @@ describe('withoutContacts', () => {
     '69 123 456',
     '69123456',
     '79-123-456',
+    '69\t123\t456',
+    '69/123/456',
+    '691/23/456',
+    '6129-9580',
+    '6129 9580',
+    '6129/9580',
     'ivan.petrov+flat@mail.example.com',
     '@ivan_petrov',
     '@ivan.petrov',
@@ -262,6 +269,16 @@ describe('withoutContacts', () => {
     'Есть Viber и Telegram, сайт book.ru',
     'Есть Instagram, пишите туда',
     '6500 7500',
+    // two round numbers are a pay even without a currency
+    '6500-7500',
+    '6500/7500',
+    '7500 - 9000 лей',
+    '7000/8000 lei',
+    '6520-7380 лей',
+    // a row of a table: the number in the column before is no part of the range
+    '5\t6520-7380 лей',
+    'Смена 06:00-14:00',
+    '29.12.2026',
     '65 000',
     '700 000',
     '176 500 км',
@@ -381,25 +398,6 @@ describe('withoutContacts', () => {
     },
   );
 
-  it('reads the longest advert in no time', () => {
-    const texts = [
-      '12 34-5 - 678 9-'.repeat(375),
-      '1000-'.repeat(1199) + '1 1 €',
-      '69 000 '.repeat(857),
-      '1'.repeat(MAX_TEXT_LENGTH),
-      `${'1'.repeat(MAX_TEXT_LENGTH - 2)} €`,
-      'a'.repeat(MAX_TEXT_LENGTH),
-      `tg ${'a.'.repeat(2998)}`,
-      `tg${' '.repeat(5998)}`,
-      'в инстаграме '.repeat(461),
-    ];
-    for (const text of texts) {
-      const start = performance.now();
-      withoutContacts(text);
-      expect(performance.now() - start, text.slice(0, 20)).toBeLessThan(200);
-    }
-  });
-
   it('keeps the price on the line above a phone', () => {
     expect(withoutContacts('Цена 500\n069\u00a0123\u00a0456\n069 654 321\n2 комнаты')).toBe(
       'Цена 500\n[contact]\n[contact]\n2 комнаты',
@@ -412,21 +410,24 @@ describe('withoutContacts', () => {
   });
 
   it('reads a long text fast, whatever is in it', () => {
-    // Longer than any advert: there a pattern that rescans the text takes seconds.
-    const length = 10 * MAX_TEXT_LENGTH;
+    // Far longer than any advert: there a pattern that rescans the text takes many seconds.
+    const length = 30 * MAX_TEXT_LENGTH;
     const parts = ['1', ' ', '1 ', ' 1-', '1234567 x', '(', '+', 'a', 'a.', 'a@', '@', '@a.', 'a@a.', 'a:', 't.me'];
+    const longer = ['1\t', '6129-9580\t', '12 34-5 - 678 9-', '69 000 ', 'в инстаграме '];
     const worst = [
-      ...parts.map((part) => part.repeat(length / part.length)),
+      ...[...parts, ...longer].map((part) => part.repeat(length / part.length)),
+      `${'1000-'.repeat(length / 5)}1 1 €`,
+      `${'1'.repeat(length)} €`,
       `12345678${' '.repeat(length)}x`,
+      `12345678${'\t'.repeat(length)}x`,
       `tg${' '.repeat(length)}`,
+      `tg ${'a.'.repeat(length / 2)}`,
       `a@${'a'.repeat(length)}`,
       `a@${'a.'.repeat(length / 2)}`,
       `тг ivan${'1 '.repeat(length / 2)}`,
     ];
     for (const text of worst) {
-      const start = performance.now();
-      withoutContacts(text);
-      expect(performance.now() - start, text.slice(0, 20)).toBeLessThan(200);
+      expect(bestTime(() => withoutContacts(text)), text.slice(0, 20)).toBeLessThan(2000);
     }
     expect(withoutContacts('1'.repeat(MAX_TEXT_LENGTH))).toBe('[contact]');
     expect(withoutContacts(' '.repeat(MAX_TEXT_LENGTH))).toBe(' '.repeat(MAX_TEXT_LENGTH));

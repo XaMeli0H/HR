@@ -6,6 +6,7 @@ import { assertSearchEnabled } from '@/features/search/guard';
 import { runPortion, type PortionReport } from '@/features/search/portion';
 import { AppError, failure, ROOM_SWITCHED, sameRoom, type ActionResult } from '@/lib/action';
 import { isCrossSite } from '@/lib/fileResponse';
+import { forLog } from '@/lib/forLog';
 import { sessionRoom } from '@/lib/room';
 
 /** Seconds. The calls a portion starts last, at about PORTION_MS, may take AI_TIMEOUT_MS more. */
@@ -52,7 +53,7 @@ function sweepAfter(running: Promise<Outcome>): void {
     });
   } catch (error) {
     // The portion goes on and its report goes out all the same.
-    console.error('search: could not arrange the cleanup', error);
+    console.error('search: could not arrange the cleanup', forLog(error));
   }
 }
 

@@ -1,6 +1,7 @@
 import { and, eq, exists, gt, inArray, isNull, lte, ne, not, or, sql } from 'drizzle-orm';
 import { ALL_ROOMS, type BaseDb } from '@/db';
 import { searchItems, searchMatches } from '@/db/schema';
+import { forLog } from '@/lib/forLog';
 import { countForSources, type SourceDay } from './counters';
 import { utcDay } from './time';
 
@@ -90,7 +91,7 @@ export async function cleanupIfDue(base: BaseDb, now: number): Promise<void> {
   try {
     await cleanupSearch(base, now);
   } catch (error) {
-    console.error('search: cleanup failed', error);
+    console.error('search: cleanup failed', forLog(error));
   }
 }
 

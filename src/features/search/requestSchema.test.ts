@@ -72,6 +72,34 @@ describe('requestSchema', () => {
     expect(errorsOf({ ...valid, ...patch })).toEqual({ [field]: key });
   });
 
+  // They come along with a text copied from a site.
+  it.each([
+    ['a zero-width space', '\u200b'],
+    ['a soft hyphen', '\u00ad'],
+    ['a word joiner', '\u2060'],
+  ])('takes a text of nothing but %s for an empty one', (_name, unseen) => {
+    const input = { ...valid, title: unseen, text: ` ${unseen}${unseen} `, conditions: [must, { kind: 'plus', text: unseen }] };
+    expect(errorsOf(input)).toEqual({
+      title: 'search.errors.titleRequired',
+      text: 'search.errors.textRequired',
+      'conditions.1.text': 'search.errors.conditionRequired',
+    });
+  });
+
+  it('takes the invisible signs out of the words and leaves the rest', () => {
+    const input = {
+      ...valid,
+      title: '\u200bВоди\u00adтели',
+      text: 'Нужны водители\u2060\n👨‍🍳 и повара',
+      conditions: [{ ...must, text: 'кате\u00adгория B \u200b' }],
+    };
+    expect(requestSchema.parse(input)).toMatchObject({
+      title: 'Водители',
+      text: 'Нужны водители\n👨‍🍳 и повара',
+      conditions: [{ text: 'категория B' }],
+    });
+  });
+
   it.each([
     ['kind', { kind: 'housing' }],
     ['language', { language: 'de' }],

@@ -126,6 +126,14 @@ describe('rateFindingAction', () => {
     expect(await read(a, mine)).toMatchObject({ rating: 'good', ratingReason: null });
   });
 
+  it('stores a reason without what nobody sees in it', async () => {
+    await rateFindingAction({ id: mine, rating: 'bad', reason: '\u200ban agen\u00adcy' });
+    expect(await read(a, mine)).toMatchObject({ ratingReason: 'an agency' });
+
+    await rateFindingAction({ id: mine, rating: 'bad', reason: ' \u200b\u2060' });
+    expect(await read(a, mine)).toMatchObject({ rating: 'bad', ratingReason: null });
+  });
+
   it('refuses while the search is off', async () => {
     await setSearchSettings(a, { enabled: false, monthlyLimitUsd: 100 });
     expect(await rateFindingAction({ id: mine, rating: 'good' })).toEqual({ ok: false, error: 'search.errors.disabled' });

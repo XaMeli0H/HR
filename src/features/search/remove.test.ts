@@ -230,7 +230,8 @@ describe('wipeSearch', () => {
   it('deletes the adverts in portions until none is left', async () => {
     const made = await seed(a);
     await seed(b);
-    const many = Array.from({ length: 500 }, (_, i) => ({
+    // Two full portions, and the advert of the seed over them: without a limit two deletions would do.
+    const many = Array.from({ length: 1000 }, (_, i) => ({
       roomId: a.roomId,
       sourceId: made.sourceId,
       externalId: `many${i}`,
@@ -245,7 +246,7 @@ describe('wipeSearch', () => {
 
     await wipeSearch(a);
 
-    expect(deletes.mock.calls.filter(([table]) => table === searchItems)).toHaveLength(2);
+    expect(deletes.mock.calls.filter(([table]) => table === searchItems)).toHaveLength(3);
     deletes.mockRestore();
     expect((await sizes(a)).items).toBe(0);
     expect(await sizes(b)).toEqual(FULL);
