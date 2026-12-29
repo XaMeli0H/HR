@@ -36,6 +36,8 @@ type Tweaks = {
   /** other answers by the key of the condition */
   answers?: Record<string, Record<string, Omit<Said, 'c'>>>;
   noPhone?: string[];
+  /** other words on whether the advert is what is sought */
+  sought?: Record<string, 'no' | 'unknown'>;
   /** adverts the model says nothing about */
   silent?: string[];
 };
@@ -59,6 +61,7 @@ const knowing =
       data: {
         adverts: adverts.map(({ n, set, advert }) => ({
           n,
+          sought: tweaks.sought?.[advert.id] ?? 'yes',
           answers: answersOf(set, advert).map((said) => ({
             ...said,
             ...tweaks.answers?.[advert.id]?.[set.request.conditions[said.c - 1].key],
@@ -166,6 +169,38 @@ describe('measure', () => {
     const line = formatReport(measurement).split('\n').find((one) => one.startsWith(`  ${advert.id} —`))!;
     expect(line).toContain('ИИ «не сказано»');
     expect(line.match(/ждали/g)).toHaveLength(1);
+  });
+
+  it('names what the model said of the advert being sought when that decided the verdict', async () => {
+    const measurement = await run({ sought: { h01: 'no' } });
+    expect(measurement.sets[1].review.differences).toMatchObject([
+      { id: 'h01', got: 'no', want: 'fits', sought: 'no', conditions: [] },
+    ]);
+    expect(formatReport(measurement)).toContain('h01 — вывод «Не подходит», ждали «Подходит»; то ли это: ИИ «нет»');
+  });
+
+  // Its line would otherwise read the same whether the model took it for the thing or could not tell.
+  it.each([
+    ['yes', 'да'],
+    ['unknown', 'не сказано'],
+  ] as const)('always names what the model said of an advert off the topic that got through: %s', async (sought, word) => {
+    const { set, advert } = [...recorded.values()].find((one) => one.place === 0 && !one.advert.relevant)!;
+    const unsure = Object.fromEntries(
+      set.request.conditions.map(({ key }) => [key, { answer: 'unknown' as const, quote: null }]),
+    );
+    const measurement = await run({
+      answers: { [advert.id]: unsure },
+      sought: sought === 'yes' ? {} : { [advert.id]: sought },
+    });
+    expect(measurement.sets[0].review.differences).toMatchObject([{ id: advert.id, got: 'maybe', sought }]);
+    expect(formatReport(measurement)).toContain(`то ли это: ИИ «${word}»`);
+  });
+
+  it('does not name it for an advert on the topic when a condition put the verdict off', async () => {
+    const { sets } = await run({ answers: { h01: { rent: { answer: 'unknown', quote: null } } } });
+    const [difference] = sets[1].review.differences;
+    expect(difference).toMatchObject({ id: 'h01', got: 'maybe' });
+    expect(difference).not.toHaveProperty('sought');
   });
 
   it('counts the answers taken back for their quote, though the verdict is right', async () => {

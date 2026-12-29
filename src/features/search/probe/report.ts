@@ -87,7 +87,8 @@ function differences(sets: readonly SetResult[]): string[] {
     ...review.differences.map((one) => {
       const verdict =
         one.got === one.want ? [] : [`вывод «${VERDICTS[one.got]}», ждали «${VERDICTS[one.want]}»`];
-      return `${mark(one)} — ${[...verdict, ...one.conditions.map(missText)].join('; ')}`;
+      const sought = one.sought ? [`то ли это: ИИ «${ANSWERS[one.sought]}»`] : [];
+      return `${mark(one)} — ${[...verdict, ...sought, ...one.conditions.map(missText)].join('; ')}`;
     }),
     ...listed(name, `${STEPS.review}: телефон не вернулся`, review.phones.missing),
   ]);

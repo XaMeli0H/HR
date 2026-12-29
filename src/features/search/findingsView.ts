@@ -74,12 +74,11 @@ export function answerTone(kind: SearchConditionKind, answer: SearchAnswerValue)
 }
 
 /**
- * «To be checked» although everything required is met: the program was told an excluding
- * condition holds but found no words for it in the advert, so it neither rejected nor approved.
+ * «To be checked» with a doubt about an excluding condition: the program was told it holds but
+ * found no words for it in the advert, so it neither rejected nor approved.
  */
 export function excludeDoubt(verdict: SearchVerdict | null, answers: readonly SearchAnswer[]): boolean {
-  const musts = answers.filter((a) => a.kind === 'must');
-  return verdict === 'maybe' && musts.length > 0 && musts.every((a) => a.answer === 'yes');
+  return verdict === 'maybe' && answers.some((a) => a.doubt);
 }
 
 /** Taken by hand and not reviewed yet: withdrawing the mark removes such a finding. */

@@ -345,10 +345,9 @@ describe.each(NOWS)('seedSearch at %i', (now) => {
     const check = async (f: Pick<Finding, 'text' | 'answers' | 'verdict' | 'score'>, title: string, requestId: number) => {
       const conditions = (await getRequest(db, requestId))!.conditions;
       expect(f.answers.map((a) => a.conditionId)).toEqual(conditions.map((c) => c.id));
-      // A yes to an exclude without words is stored as unknown, and only the verdict remembers it.
-      const doubt = excludeDoubt(f.verdict, f.answers);
-      const raw = f.answers.map((a) => (doubt && a.kind === 'exclude' ? { ...a, answer: 'yes' as const } : a));
-      expect(decideVerdict(conditions, raw, [f.text, title])).toEqual({ verdict: f.verdict, score: f.score, answers: f.answers });
+      // A yes to an exclude without words is stored as unknown, marked as a doubt.
+      const raw = f.answers.map((a) => (a.doubt ? { ...a, answer: 'yes' as const } : a));
+      expect(decideVerdict(conditions, raw, [f.text, title], 'yes')).toEqual({ verdict: f.verdict, score: f.score, answers: f.answers });
     };
     for (const f of all) {
       await check(f, f.source.title, f.request.id);

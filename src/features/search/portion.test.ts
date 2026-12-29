@@ -92,7 +92,7 @@ function sorted(call: AiCall<unknown>, suits: boolean): FakeStep {
 
 /** The detailed review: nothing is clear about any advert. */
 function doubted(call: AiCall<unknown>): FakeStep {
-  const said = { explanation: 'Hard to say.', toClarify: null, facts: [], contacts: [], likeness: 'neither' };
+  const said = { sought: 'yes', explanation: 'Hard to say.', toClarify: null, facts: [], contacts: [], likeness: 'neither' };
   const answers = [{ c: 1, quote: null, answer: 'unknown' }];
   return { data: { adverts: textsOf(call).map((_, index) => ({ ...said, n: index + 1, answers })) } };
 }

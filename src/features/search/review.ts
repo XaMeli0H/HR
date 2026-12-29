@@ -61,7 +61,7 @@ type Review = ReturnType<typeof judge>;
 /** Turns what the model said of an advert into what is written down for the pair. */
 function judge(request: RequestWithConditions, match: QueueMatch, said: ReviewedAdvert) {
   const conditions = request.conditions.filter(({ state }) => state === 'active');
-  const { verdict, score, answers } = decideVerdict(conditions, said.answers, [match.text, match.sourceTitle]);
+  const { verdict, score, answers } = decideVerdict(conditions, said.answers, [match.text, match.sourceTitle], said.sought);
   return {
     match,
     verdict,

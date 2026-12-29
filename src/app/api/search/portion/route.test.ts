@@ -76,7 +76,7 @@ beforeEach(async () => {
   db = await addSearchRoom('Room A');
 
   // The answers of the quick screen and of the review: the advert may suit the request.
-  const said = { explanation: 'Hard to say.', toClarify: null, facts: [], contacts: [], likeness: 'neither' };
+  const said = { sought: 'yes', explanation: 'Hard to say.', toClarify: null, facts: [], contacts: [], likeness: 'neither' };
   ai = createFakeAi([
     { data: { adverts: [{ n: 1, requests: [1] }] } },
     { data: { adverts: [{ ...said, n: 1, answers: [{ c: 1, quote: null, answer: 'unknown' }] }] } },

@@ -395,11 +395,11 @@
       },
       "author": {
         "label": "Cine este autorul anunțului",
-        "hint": "De exemplu: „cel care caută de lucru”, „cel care oferă o locuință în chirie”"
+        "hint": "De exemplu: „cel care oferă o locuință în chirie”. Dacă lăsați gol, se potrivesc cei care caută de lucru, iar pentru locuințe, obiecte și servicii — cei care le oferă"
       },
       "geography": {
         "label": "Unde",
-        "hint": "Locul muncii, al locuinței sau al obiectului"
+        "hint": "Locul muncii, al locuinței sau al obiectului. Dacă alte locuri nu se potrivesc, adăugați locul și la condițiile „Obligatoriu”"
       },
       "languages": {
         "label": "În ce limbi se scriu astfel de anunțuri",

@@ -83,7 +83,28 @@ describe('draftRequest', () => {
     expect(DRAFT_RULES.startsWith("You turn an employee's own words into a search request.")).toBe(true);
     expect(DRAFT_RULES.endsWith('must "The sofa is in Berlin".')).toBe(true);
     expect(DRAFT_RULES).toContain('The same goes for who posts the advert: "only from the owner"');
-    expect(JSON.parse(call.user)).toEqual({ kind: 'candidate', answerLanguage: 'Russian', text: input().text });
+    expect(call.user).toBe(
+      JSON.stringify({ kind: 'candidate', answerLanguage: 'Russian', today: 'Tuesday, 2026-12-29', text: input().text }),
+    );
+  });
+
+  it.each([
+    '"today", the day the text was written',
+    'the language the text itself is written in is no ground',
+    'A day counted from today, "this Saturday" or "next week", is written as a date, here and in "title" and "looking"',
+    'Such a demand is an "exclude" when the adverts that fail it do say so, and a "plus" when they do not',
+    'and for what has to be allowed: "we have a cat" becomes "Pets are not allowed".',
+    'The place of the job is a demand on the worker as well, in any "candidate" text',
+    'the town, when the text has one, is a "plus" of its own: "Is ready to work in Stuttgart"',
+  ])('has in its rules: %s', (phrase) => {
+    expect(DRAFT_RULES).toContain(phrase);
+  });
+
+  // 22:30 UTC in winter is already the next day in the zone of the program.
+  it('names the day by the zone of the program, not by UTC', async () => {
+    const ai = createFakeAi([{ data: answer() }]);
+    await draftRequest(db, ai, input(), Date.UTC(2026, 11, 29, 22, 30));
+    expect(JSON.parse(ai.calls[0].user)).toMatchObject({ today: 'Wednesday, 2026-12-30' });
   });
 
   it.each([

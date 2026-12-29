@@ -109,15 +109,19 @@ describe('excludeDoubt', () => {
     quote: null,
   });
 
-  it('is there when the advert is to be checked although everything required is met', () => {
-    expect(excludeDoubt('maybe', [answer('must', 'yes'), answer('exclude', 'unknown')])).toBe(true);
+  const doubted: SearchAnswer = { ...answer('exclude', 'unknown'), doubt: true };
+
+  it('is there when the advert is to be checked and an excluding condition is in doubt', () => {
+    expect(excludeDoubt('maybe', [answer('must', 'yes'), doubted])).toBe(true);
+    expect(excludeDoubt('maybe', [answer('must', 'unknown'), doubted])).toBe(true);
   });
 
   it('is not there otherwise', () => {
-    expect(excludeDoubt('fits', [answer('must', 'yes')])).toBe(false);
-    expect(excludeDoubt(null, [answer('must', 'yes')])).toBe(false);
-    expect(excludeDoubt('maybe', [answer('must', 'yes'), answer('must', 'unknown')])).toBe(false);
-    expect(excludeDoubt('maybe', [answer('plus', 'yes')])).toBe(false);
+    // everything required is met, and it is what is offered that is not clear
+    expect(excludeDoubt('maybe', [answer('must', 'yes'), answer('exclude', 'unknown')])).toBe(false);
+    expect(excludeDoubt('fits', [doubted])).toBe(false);
+    expect(excludeDoubt('no', [doubted])).toBe(false);
+    expect(excludeDoubt(null, [doubted])).toBe(false);
   });
 });
 

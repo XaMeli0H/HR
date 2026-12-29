@@ -47,7 +47,7 @@ describe.each(PROBE_SETS)('probe set $name', ({ name, request, adverts }) => {
     const conditions = request.conditions.map(({ kind, text }, id) => ({ id, kind, text }));
     for (const { id, text, answers, verdict } of adverts.filter((advert) => advert.relevant)) {
       const raw = Object.entries(answers).map(([key, given]) => ({ conditionId: keys.indexOf(key), ...given }));
-      expect(decideVerdict(conditions, raw, [text]).verdict, id).toBe(verdict);
+      expect(decideVerdict(conditions, raw, [text], 'yes').verdict, id).toBe(verdict);
     }
   });
 

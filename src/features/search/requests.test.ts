@@ -202,6 +202,21 @@ describe('updateRequest', () => {
     expect(saved.version).toBe(1);
   });
 
+  // With no author written the model is told the usual one, and that one depends on the kind.
+  it('raises the version on the kind when the author is empty', async () => {
+    const brief = { ...input().brief, author: '' };
+    const made = await createRequest(a, input({ brief }), null, NOW);
+    const next = input({ kind: 'other', brief, conditions: kept(made) });
+    const saved = await updateRequest(a, made.id, next, made.updatedAt, LATER);
+    expect(saved.version).toBe(2);
+  });
+
+  it('raises the version on an author written where there was none', async () => {
+    const made = await createRequest(a, input({ brief: { ...input().brief, author: '' } }), null, NOW);
+    const saved = await updateRequest(a, made.id, input({ conditions: kept(made) }), made.updatedAt, LATER);
+    expect(saved.version).toBe(2);
+  });
+
   it('keeps the version on a change of the vacancy', async () => {
     const vacancyId = await addVacancy(a);
     const made = await createRequest(a, input(), null, NOW);

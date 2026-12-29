@@ -395,11 +395,11 @@
       },
       "author": {
         "label": "Who the author of the advert is",
-        "hint": "For example: “someone looking for work”, “someone renting out a home”"
+        "hint": "For example: “someone renting out a home”. If left empty, these are people looking for work or, for homes, things and services, those who offer them"
       },
       "geography": {
         "label": "Where",
-        "hint": "The place of the work, the home or the thing"
+        "hint": "The place of the work, the home or the thing. If other places will not do, add the place to the “Required” conditions too"
       },
       "languages": {
         "label": "What languages such adverts are written in",

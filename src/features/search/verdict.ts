@@ -91,19 +91,23 @@ function checkAnswer(
   let answer = raw?.answer ?? 'unknown';
   let quote = raw && standsIn(raw.quote, texts) ? (raw.quote?.trim() ?? null) : null;
 
+  // An unproven yes to an exclude does not reject, but a person has to look: no «fits».
+  const doubt = kind === 'exclude' && answer === 'yes' && quote === null;
   // A yes, and the refusal by a must, decide the verdict: unproven they count as not known.
   if (quote === null && (answer === 'yes' || (answer === 'no' && kind === 'must'))) {
     answer = 'unknown';
   }
   if (answer === 'unknown') quote = null;
 
-  return { conditionId, kind, text, answer, quote };
+  return { conditionId, kind, text, answer, quote, ...(doubt ? { doubt } : {}) };
 }
 
 export function decideVerdict(
   conditions: readonly VerdictCondition[],
   raw: readonly RawAnswer[],
   haystacks: readonly string[],
+  /** whether the advert is what the request is after at all, which no condition may say */
+  sought: SearchAnswerValue,
 ): Decision {
   const texts = searchable(haystacks);
   const rawFor = (id: number) => raw.find((r) => r.conditionId === id);
@@ -119,14 +123,13 @@ export function decideVerdict(
   const plus = count('plus');
   const minus = count('minus');
 
-  const rejected = answers.some(
-    (a) => (a.kind === 'must' && a.answer === 'no') || (a.kind === 'exclude' && a.answer === 'yes'),
-  );
-  // An unproven yes to an exclude does not reject, but a person has to look: no «fits».
-  const doubted = conditions.some((c) => c.kind === 'exclude' && rawFor(c.id)?.answer === 'yes');
+  const rejected =
+    sought === 'no' ||
+    answers.some((a) => (a.kind === 'must' && a.answer === 'no') || (a.kind === 'exclude' && a.answer === 'yes'));
+  const doubted = answers.some((a) => a.doubt);
   const verdict = rejected
     ? 'no'
-    : !doubted && must.total > 0 && must.yes === must.total
+    : sought === 'yes' && !doubted && must.total > 0 && must.yes === must.total
       ? 'fits'
       : 'maybe';
 

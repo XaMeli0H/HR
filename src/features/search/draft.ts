@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Db } from '@/db';
 import { SEARCH_CONDITION_KINDS } from '@/db/enums';
 import { AppError } from '@/lib/action';
+import { APP_TIME_ZONE, dayOf } from '@/lib/dates';
 import { SEARCH_MODEL } from './ai';
 import type { AiFailure, SearchAi } from './ai/types';
 import { callWithBudget, type BudgetRefusal } from './budget';
@@ -35,7 +36,7 @@ export type RequestDraft = {
 
 export const DRAFT_RULES = `You turn an employee's own words into a search request. The agency gathers adverts that people post in chats, in groups and on sites, and every advert is checked against the conditions of the request. The employee reads your draft, corrects it and saves it.
 
-The message holds "text", the employee's words; "kind", which is "candidate" when the agency looks for people to give work to and "other" for anything else; and "answerLanguage", the language to write the draft in, whatever language the text is in.
+The message holds "text", the employee's words; "kind", which is "candidate" when the agency looks for people to give work to and "other" for anything else; "today", the day the text was written; and "answerLanguage", the language to write the draft in, whatever language the text is in.
 
 "title" names the request in a list next to others: what is sought and where, in a few words.
 
@@ -43,23 +44,26 @@ The message holds "text", the employee's words; "kind", which is "candidate" whe
 
 "author" says whose adverts are wanted, because both sides of a deal use the same words: "driver, Germany" can be a person looking for work or a firm looking for drivers. For a "candidate" request these are people who look for work, for themselves or for somebody close to them. For a home or a thing these are the ones who let it, sell it or give it away, unless the text asks for the other side.
 
-"geography" is the place where the work, the home or the thing is, with the surroundings when the text speaks of them. "languages" are the languages such adverts are likely to be written in. Leave either one empty when the text gives no ground for it.
+"geography" is the place where the work, the home or the thing is, with the surroundings when the text speaks of them. "languages" are the languages such adverts are likely to be written in. Leave either one empty when the text gives no ground for it; the language the text itself is written in is no ground.
 
 "conditions" are what every advert is checked against. The check answers each condition with yes, no or unknown, it has to point at words of the advert that prove the answer, and the verdict on the advert is made of these answers alone. So:
 - One condition holds one claim and is clear without the others.
 - Alternatives stay together in one condition, "Works as a welder or an electrician", because an advert has to meet every "must".
 - It is worded so that an advert can confirm it in its own words: "Has a driving licence of category B" rather than "A responsible driver".
+- A day counted from today, "this Saturday" or "next week", is written as a date, here and in "title" and "looking", because the request is read for weeks.
 - What is sought, together with the side that posts it, is a condition as well, and it comes first: "A person is looking for work as a welder", "A sofa is offered". A "candidate" text that names demands but no trade does say it: "A person is looking for work". When the text does not say what is sought, leave "conditions" empty.
 
 The kinds of conditions:
-- "must": without it the advert is of no use. What the employee plainly asks for is a "must", unless even the adverts that meet it seldom say so: then it is a "plus", because an advert that is silent about a "must" is never a full match. A demand that no advert could confirm goes to "looking" only.
-- "exclude": with it the advert is of no use. Word it as the thing that is not wanted: "no agencies" becomes "The advert is from an agency", because adverts say what they are and seldom what they are not. The same goes for who posts the advert: "only from the owner" becomes "The advert is from an agent".
+- "must": without it the advert is of no use. What the employee plainly asks for is a "must", unless even the adverts that meet it seldom say so, because an advert that is silent about a "must" is never a full match. Such a demand is an "exclude" when the adverts that fail it do say so, and a "plus" when they do not. A demand that no advert could confirm goes to "looking" only.
+- "exclude": with it the advert is of no use. Word it as the thing that is not wanted: "no agencies" becomes "The advert is from an agency", because adverts say what they are and seldom what they are not. The same goes for who posts the advert: "only from the owner" becomes "The advert is from an agent", and for what has to be allowed: "we have a cat" becomes "Pets are not allowed".
 - "plus": welcome, but the advert is of use without it. The employee says "better", "preferably", "ideally".
 - "minus": unwelcome, but the advert is of use with it. Word it like an "exclude": "preferably no agents" becomes "The advert is from an agent".
 
 Keep to what the text says or plainly means. A demand of your own would turn good adverts away, and nobody would notice.
 
-The text can also be the description of a vacancy. Then the demands on the worker become conditions. The place of the job is a demand on the worker as well: "Is ready to work in Germany". What the employer offers, such as pay, housing and hours, stays out of them: it describes the job, and the worker can only be asked about it later.
+The text can also be the description of a vacancy. Then the demands on the worker become conditions. What the employer offers, such as pay, housing and hours, stays out of them: it describes the job, and the worker can only be asked about it later.
+
+The place of the job is a demand on the worker as well, in any "candidate" text. People who look for work abroad name a country and seldom a town, so for work abroad the "must" names the country, "Is ready to work in Germany", and the town, when the text has one, is a "plus" of its own: "Is ready to work in Stuttgart".
 
 "extract" names the details to show next to a found advert, one or two words each: price, district and number of rooms for a flat; trade, experience and papers for a person. Contacts are always shown, so they are not listed here.
 
@@ -99,6 +103,11 @@ const FAILURES: Record<BudgetRefusal['reason'] | AiFailure, string> = {
   failed: 'search.errors.aiFailed',
   unknownModel: 'search.errors.aiFailed',
 };
+
+const WEEKDAY = new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: APP_TIME_ZONE });
+
+/** The day with its weekday, so that the model does not have to work it out. */
+const todayOf = (now: number) => `${WEEKDAY.format(now)}, ${dayOf(now)}`;
 
 const fit = (text: string, max: number) => cutText(text.trim(), max);
 
@@ -146,7 +155,7 @@ export async function draftRequest(db: Db, ai: SearchAi, input: DraftInput, now:
       model: SEARCH_MODEL,
       effort: 'medium',
       system: [DRAFT_RULES],
-      user: JSON.stringify({ kind, answerLanguage: ANSWER_LANGUAGES[language], text }),
+      user: JSON.stringify({ kind, answerLanguage: ANSWER_LANGUAGES[language], today: todayOf(now), text }),
       schema: draftAnswerSchema,
       maxTokens: DRAFT_MAX_TOKENS,
     },

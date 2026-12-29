@@ -100,14 +100,17 @@ async function insertCondition(
   await tx.insert(searchConditions).values({ roomId, requestId, kind, text, origin, state, position, createdAt: now });
 }
 
-/** What the sorting goes by, in a form two saves can be compared in: the brief and the active conditions, unordered. */
-function meaning(brief: SearchBrief, conditions: ConditionWording[]): string {
+/**
+ * What the sorting goes by, in a form two saves can be compared in: the brief and the active conditions, unordered.
+ * With no author written the model is told the usual one of the kind, so there the kind stands for the author.
+ */
+function meaning(kind: SearchRequest['kind'], brief: SearchBrief, conditions: ConditionWording[]): string {
   const { looking, author, geography, languages, extract } = brief;
   const active = conditions
     .filter((c) => c.state === 'active')
     .map((c) => JSON.stringify([c.kind, c.text]))
     .sort();
-  return JSON.stringify([looking, author, geography, languages, extract, active]);
+  return JSON.stringify([looking, author || kind, geography, languages, extract, active]);
 }
 
 export async function createRequest(
@@ -173,7 +176,8 @@ export async function updateRequest(
         .where(and(inArray(searchConditions.id, [...unclaimed]), eq(searchConditions.roomId, roomId)));
     }
 
-    const changed = meaning(before.brief, old) !== meaning(values.brief, input.conditions);
+    const changed =
+      meaning(before.kind, before.brief, old) !== meaning(values.kind, values.brief, input.conditions);
     const [request] = await tx
       .update(searchRequests)
       .set({

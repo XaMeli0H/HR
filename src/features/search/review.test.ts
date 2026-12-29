@@ -14,7 +14,7 @@ import { addTestRoom, createTestDb } from '@/test/db';
 import { createFakeAi, type FakeAi, type FakeStep } from './ai/fake';
 import type { AiCall } from './ai/types';
 import { CLAIM_MS, DAY_MS, FINDING_TTL_MS, MICRO_PER_USD } from './const';
-import { hideMatch, listNewFindings, rateMatch } from './findings';
+import { hideMatch, listNewFindings, listRejected, rateMatch } from './findings';
 import type { ReviewAnswer } from './prompts';
 import { claimMatches, type MatchesClaim } from './queue';
 import { createRequest, setRequestState, updateRequest, type RequestWithConditions } from './requests';
@@ -175,6 +175,7 @@ function reviewer(opinions: Record<string, Opinion>, meanwhile: () => unknown = 
       return [
         {
           n,
+          sought: 'yes',
           answers: Object.entries(answers).map(([about, [answer, quote]]) => ({
             c: conditions.findIndex((asked) => asked.text === about) + 1,
             quote,
@@ -405,6 +406,29 @@ describe('reviewNext: how the answers are taken', () => {
     await reviewNext(db, ai, clock);
 
     expect(await match(id)).toMatchObject({ contacts: [{ type: 'phone', value: '069123456' }] });
+  });
+
+  it('turns down what is not sought though every condition is met, and asks about what may be', async () => {
+    const [free, city] = ['бесплатно', 'Берлин'];
+    request = await createRequest(db, { ...input([condition('must', free), condition('must', city)]), title: 'Диван' }, null, NOW);
+    const wardrobe = 'Отдам шкаф бесплатно, Берлин';
+    const unsure = 'Отдам бесплатно, Берлин, фото в личку';
+    const answers: Opinion['answers'] = { [free]: ['yes', free], [city]: ['yes', city] };
+    const no = await addPair(wardrobe, {}, { screenState: 'done' });
+    const maybe = await addPair(unsure, {}, { screenState: 'done' });
+    const ai = reviewer({
+      [wardrobe]: { sought: 'no', answers, explanation: 'Шкаф, а не диван.' },
+      [unsure]: { sought: 'unknown', answers, explanation: 'Не сказано, что отдают.' },
+    });
+
+    await reviewNext(db, ai, clock);
+
+    expect(await match(no)).toMatchObject({ verdict: 'no', explanation: 'Шкаф, а не диван.' });
+    expect(await match(maybe)).toMatchObject({ verdict: 'maybe' });
+    const rejected = await listRejected(db, {}, null, now);
+    expect(rejected.rows).toMatchObject([{ text: wardrobe, reviews: [{ matchId: no, explanation: 'Шкаф, а не диван.' }] }]);
+    const fresh = await listNewFindings(db, {}, null, now);
+    expect(fresh.rows).toMatchObject([{ text: unsure, verdict: 'maybe' }]);
   });
 
   it.each([

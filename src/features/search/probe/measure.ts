@@ -36,7 +36,15 @@ export type ConditionMiss = {
   quote: string | null;
   quoteFound: boolean;
 };
-export type Difference = Note & { got: SearchVerdict; conditions: ConditionMiss[] };
+export type Difference = Note & {
+  got: SearchVerdict;
+  conditions: ConditionMiss[];
+  /**
+   * what the model said of the advert being sought: when that is what put the verdict off, and
+   * always for an advert off the topic that got through
+   */
+  sought?: SearchAnswerValue;
+};
 export type Tally = { right: number; total: number };
 
 export type SetResult = {
@@ -154,7 +162,12 @@ function countReview(
     return;
   }
   const haystacks = [advert.text, SOURCE_TITLE];
-  const { verdict, answers } = decideVerdict(request.conditions, said.answers, haystacks);
+  const { verdict, answers } = decideVerdict(request.conditions, said.answers, haystacks, said.sought);
+  const passedOffTopic = !advert.relevant && verdict !== 'no';
+  const decidedBySought =
+    verdict !== advert.verdict &&
+    said.sought !== 'yes' &&
+    decideVerdict(request.conditions, said.answers, haystacks, 'yes').verdict !== verdict;
   const counted = advert.doubtful === undefined;
 
   const phones = advert.text.match(PHONE) ?? [];
@@ -175,7 +188,8 @@ function countReview(
     const quote = raw && raw.answer !== 'unknown' ? raw.quote : null;
     const quoteFound = quote !== null && quoteIsPresent(quote, haystacks);
     const miss = { text, said: raw?.answer ?? null, got, quote, quoteFound };
-    // Nothing is recorded for an advert off the topic: when it gets through, what could have stopped it is told.
+    // Nothing is recorded for an advert off the topic: when it gets through, what could have
+    // stopped it is told, here the conditions and below the word on whether it is sought.
     if (!given) {
       const decides = kind === 'must' || kind === 'exclude';
       return verdict !== advert.verdict && decides ? [{ ...miss, want: null }] : [];
@@ -202,7 +216,8 @@ function countReview(
     if (verdict !== 'no') review.offTopic.passed += 1;
   }
   if (verdict !== advert.verdict || misses.length > 0) {
-    review.differences.push({ ...note(advert), got: verdict, conditions: misses });
+    const sought = passedOffTopic || decidedBySought ? { sought: said.sought } : {};
+    review.differences.push({ ...note(advert), got: verdict, conditions: misses, ...sought });
   }
 }
 

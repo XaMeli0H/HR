@@ -858,6 +858,8 @@ export type SearchAnswer = {
   answer: SearchAnswerValue;
   /** the advert's own words the answer rests on; null when there are none */
   quote: string | null;
+  /** an exclude said to hold, without words for it in the advert */
+  doubt?: true;
 };
 
 /** Something pulled out of an advert: `key` is what was asked for (price, district...). */

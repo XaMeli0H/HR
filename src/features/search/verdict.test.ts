@@ -27,7 +27,7 @@ const REAL = 'в центре';
 const FAKE = 'с видом на море';
 
 const decide = (conditions: VerdictCondition[], answers: RawAnswer[]) =>
-  decideVerdict(conditions, answers, [ADVERT]);
+  decideVerdict(conditions, answers, [ADVERT], 'yes');
 
 describe('quoteIsPresent', () => {
   it('finds an exact occurrence', () => {
@@ -180,6 +180,32 @@ describe('decideVerdict', () => {
     expect(verdictFor(raw(3, 'no'))).toBe('fits');
   });
 
+  it.each([
+    { sought: 'yes', verdict: 'fits' },
+    { sought: 'unknown', verdict: 'maybe' },
+    { sought: 'no', verdict: 'no' },
+  ] as const)('gives «$verdict» when every must is met and sought is $sought', ({ sought, verdict }) => {
+    expect(decideVerdict(musts, mustYes, [ADVERT], sought)).toMatchObject({ verdict, score: 85 });
+  });
+
+  it('rejects on a failed must when it is not known whether this is what is sought', () => {
+    const answers = [raw(1, 'yes', REAL), raw(2, 'no', 'Животных нельзя')];
+    expect(decideVerdict(musts, answers, [ADVERT], 'unknown').verdict).toBe('no');
+  });
+
+  it('marks the doubt only on an exclude answered yes without words in the advert', () => {
+    const conditions = [...musts, cond(3, 'exclude')];
+    const third = (answer: RawAnswer) => decide(conditions, [...mustYes, answer]).answers[2];
+
+    for (const quote of [null, FAKE]) {
+      expect(third(raw(3, 'yes', quote))).toMatchObject({ answer: 'unknown', doubt: true });
+    }
+    expect(third(raw(3, 'yes', 'Животных нельзя'))).not.toHaveProperty('doubt');
+    expect(third(raw(3, 'no'))).not.toHaveProperty('doubt');
+    expect(third(raw(3, 'unknown'))).not.toHaveProperty('doubt');
+    expect(decide([cond(1, 'minus')], [raw(1, 'yes', FAKE)]).answers[0]).not.toHaveProperty('doubt');
+  });
+
   it('leaves an unproven yes to an exclude unknown, and the score as it was', () => {
     const result = decide([...musts, cond(3, 'exclude')], [...mustYes, raw(3, 'yes', FAKE)]);
     expect(result).toMatchObject({ verdict: 'maybe', score: 85 });
@@ -211,6 +237,7 @@ describe('decideVerdict', () => {
       [must],
       [raw(1, 'yes', 'можно … с животными')],
       ['С животными нельзя. Курить можно.'],
+      'yes',
     );
     expect(result.verdict).toBe('maybe');
     expect(result.answers[0]).toMatchObject({ answer: 'unknown', quote: null });

@@ -306,6 +306,8 @@ export async function seedSearch(db: Db, userId: number, now: number): Promise<v
         return { conditionId: id, answer, quote };
       }),
       [advert.text, title],
+      // the demo verdicts rest on the conditions alone
+      'yes',
     );
     const answers: SearchAnswer[] = decision.answers;
     // Rated the same day, after all of the day's adverts have come.
