@@ -20,7 +20,8 @@
     "backup": "node --import tsx src/ops/backup.ts",
     "backup:verify": "node --import tsx src/ops/restore.ts verify",
     "backup:restore": "node --import tsx src/ops/restore.ts restore",
-    "backup:keygen": "node --import tsx src/ops/keygen.ts"
+    "backup:keygen": "node --import tsx src/ops/keygen.ts",
+    "probe:search": "node --import tsx src/features/search/probe/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",
