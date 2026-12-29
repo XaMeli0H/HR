@@ -709,6 +709,28 @@ describe('ingestPasted', () => {
     expect((await items(a)).map((row) => row.url)).toEqual([null, 'https://t.me/dash']);
   });
 
+  it('takes a name of one dash for none: another phone makes another advert', async () => {
+    for (const [i, dash] of ['—', '-', '–'].entries()) {
+      const words = `Ищу работу водителем, категория С, вариант ${'абв'[i]}. Тел. `;
+      await ingestPasted(a, { text: `${words}069111111`, authorName: dash }, NOW);
+      const result = await ingestPasted(a, { text: `${words}069222222`, authorName: ` ${dash} ` }, NOW);
+      expect(result, dash).toMatchObject({ added: 1, repeats: 0 });
+    }
+    expect((await items(a)).map((row) => [row.authorName, row.authorKey])).toEqual(Array(6).fill([null, null]));
+  });
+
+  it('keeps a title with a dash inside as its own source, with the link', async () => {
+    await ingestPasted(a, { text: TEXT, sourceTitle: 'Работа — Кишинёв', sourceUrl: 'https://t.me/g' }, NOW);
+    expect(await sources(a)).toEqual([
+      expect.objectContaining({
+        externalId: foldText('Работа — Кишинёв'),
+        title: 'Работа — Кишинёв',
+        url: 'https://t.me/g',
+      }),
+    ]);
+    expect((await items(a))[0].url).toBeNull();
+  });
+
   it('takes a name and a title of unseen signs alone for none', async () => {
     const unseen = ' \u3164\u202E\u0007 ';
     await ingestPasted(a, { text: TEXT, authorName: unseen, sourceTitle: unseen }, NOW);

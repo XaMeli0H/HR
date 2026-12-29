@@ -350,10 +350,12 @@ export async function ingestPasted(db: Db, input: PasteInput, now: number): Prom
   if (parts.length > MAX_PASTE_ITEMS) throw new AppError('search.errors.tooManyItems', 'text');
 
   const title = visibleText(input.sourceTitle ?? '').trim();
-  const authorName = visibleText(input.authorName ?? '').trim() || null;
+  const writer = visibleText(input.authorName ?? '').trim();
+  // A dash alone is how people fill a field they have nothing for: it names neither a writer nor a source.
+  const authorName = writer && foldText(writer) !== UNNAMED_PASTE ? writer : null;
   // Several adverts under one name are a copied chat, and the name is the chat's: it tells no writer.
   const authorKey = authorName !== null && parts.length === 1 ? `manual:${foldText(authorName)}` : null;
-  // A title of a dash alone folds to the id of the shared source, so it names nothing.
+  // The dash also folds to the id of the shared source.
   const folded = foldText(title);
   const name = folded === UNNAMED_PASTE ? '' : folded;
   const link = input.sourceUrl || undefined;
