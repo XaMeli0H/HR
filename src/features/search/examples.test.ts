@@ -286,6 +286,17 @@ describe('withoutContacts', () => {
     'Платим 10   000   -   15   000 лей',
     'Платим 10  000-15  000 лей',
     'Платим 1   500   000 – 2   000   000   lei',
+    'Комнаты 300/350/400/450 €',
+    'Есть фото в инстаграме и на book.ru',
+    'Оклад 10 000 - 15 000 гривен',
+    '10 000-15 000 злотых',
+    '10 000-15 000 złotych',
+    // round prices from a hundred up, however many
+    '125/175/225 €',
+    '325/375/425/475 €',
+    '15 000-20 000 лей',
+    'инструмент свой, телега дров',
+    'Есть Telegram. Website book.ru',
   ])('leaves %j as it is', (text) => {
     expect(withoutContacts(text)).toBe(text);
   });
@@ -308,6 +319,53 @@ describe('withoutContacts', () => {
     ['Sunați 69   123   456 seara', 'Sunați [contact] seara'],
     ['Sunați 69  123  456 seara', 'Sunați [contact] seara'],
     ['Sunați 69 123 456 seara', 'Sunați [contact] seara'],
+    // three groups without a zero: the last one has swallowed the price
+    ['Тел 691-834-567 500 €', 'Тел [contact] €'],
+    ['Тел 722-845-678 300 €', 'Тел [contact] €'],
+    ['Тел 512-634-789 500 zł', 'Тел [contact] zł'],
+    // the groups of a phone are whatever they are, the prices of a longer list are round
+    ['Тел 512-634-789 / 800 zł', 'Тел [contact] zł'],
+    ['Tel. 512-634-789 €500', 'Tel. [contact] €500'],
+    ['691-834-56 500 €', '[contact] €'],
+    ['6012-7456 / 8000 лей', '[contact] лей'],
+    ['380-671-734-867 / 8000 грн', '[contact] грн'],
+    // round groups too, but no list of prices starts under a hundred
+    ['Тел 65-125-455 €500', 'Тел [contact] €500'],
+    // a Moldovan mobile without its zero, grouped as with it
+    ['Тел 691-23-456', 'Тел [contact]'],
+    ['Тел 691 23 456', 'Тел [contact]'],
+    ['691.23.456', '[contact]'],
+    ['373-691-23-456 €', '[contact] €'],
+    ['0-691-23-456 €', '[contact] €'],
+    ['69-123-45-67 €', '[contact] €'],
+    // the name of a messenger in another case or with an article
+    ['Пишите в телеграме ivan_petrov', 'Пишите в телеграме [contact]'],
+    ['Пишите в инстаграме ivan_petrov', 'Пишите в инстаграме [contact]'],
+    ['Пишите в инсте ivan_petrov', 'Пишите в инсте [contact]'],
+    ['Пишите в скайпе ivan_petrov', 'Пишите в скайпе [contact]'],
+    ['telegramm ivan_petrov', 'telegramm [contact]'],
+    ['Scrieți pe telegramul ivan_petrov', 'Scrieți pe telegramul [contact]'],
+    ['Scrieți pe instagramul ivan_petrov', 'Scrieți pe instagramul [contact]'],
+    ['Scrieți pe skype-ul ivan_petrov', 'Scrieți pe skype-ul [contact]'],
+    ['в телегу ivan_petrov', 'в телегу [contact]'],
+    ['тг. ivan_petrov', 'тг. [contact]'],
+    ['инст: ivan_petrov', 'инст: [contact]'],
+    ['instagramm ivan_petrov', 'instagramm [contact]'],
+    ['у телеграмі ivan_petrov', 'у телеграмі [contact]'],
+    ['na telegramie ivan_petrov', 'na telegramie [contact]'],
+    // Ukrainian and Polish forms
+    ['в інстаграмі ivan_petrov', 'в інстаграмі [contact]'],
+    ['інстаграм ivan_petrov', 'інстаграм [contact]'],
+    ['інста ivan_petrov', 'інста [contact]'],
+    ['у скайпі ivan_petrov', 'у скайпі [contact]'],
+    ['na instagramie ivan_petrov', 'na instagramie [contact]'],
+    // a label glued to the number reads as a name: the whole phone goes with it
+    ['Пишите в тг.\nTel.069-123-456', 'Пишите в тг.\n[contact]'],
+    ['Пишите в телегу\ntel:069 123 456', 'Пишите в телегу\n[contact]'],
+    ['na telegramie tel.512-634-789', 'na telegramie [contact]'],
+    ['Есть тг. WhatsApp:069 123 456', 'Есть тг. [contact]'],
+    ['Viber, WhatsApp, Telegram tel.069 123 456', 'Viber, WhatsApp, Telegram [contact]'],
+    ['тг ivan69 5000 лей', 'тг [contact] 5000 лей'],
   ])('makes %j into %j', (text, expected) => {
     expect(withoutContacts(text)).toBe(expected);
   });
@@ -329,6 +387,7 @@ describe('withoutContacts', () => {
       'a'.repeat(MAX_TEXT_LENGTH),
       `tg ${'a.'.repeat(2998)}`,
       `tg${' '.repeat(5998)}`,
+      'в инстаграме '.repeat(461),
     ];
     for (const text of texts) {
       const start = performance.now();
@@ -358,6 +417,7 @@ describe('withoutContacts', () => {
       `tg${' '.repeat(length)}`,
       `a@${'a'.repeat(length)}`,
       `a@${'a.'.repeat(length / 2)}`,
+      `тг ivan${'1 '.repeat(length / 2)}`,
     ];
     for (const text of worst) {
       const start = performance.now();

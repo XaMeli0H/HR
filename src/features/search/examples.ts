@@ -75,7 +75,7 @@ const phone = (start: string, spaces: string) =>
 const RANGE_SIGN = /\p{Zs}{0,3}[-–—/]\p{Zs}{0,3}/u;
 // No leading zero and seven digits at most: a phone before a price is not a range of prices.
 const PRICE = /^[1-9](?:\d{0,2}(?:(?:\p{Zs}{1,3}|\.)?\d{3})?|(?:(?:\p{Zs}{1,3}|\.)?\d{3}){2})$/u;
-const CURRENCY = /\p{Zs}{0,3}(?:[€$£₽₴]|(?:zł|eur|euro|евро|lei|leu|лей|леев|лея|mdl|ron|pln|usd)(?!\p{L})|долл|грн|руб)/iuy;
+const CURRENCY = /\p{Zs}{0,3}(?:[€$£₽₴]|(?:zł|eur|euro|евро|lei|leu|лей|леев|лея|mdl|ron|pln|usd)(?!\p{L})|долл|грн|грив|злот|złot|руб)/iuy;
 
 function beforeCurrency(chain: string, offset: number, text: string): boolean {
   CURRENCY.lastIndex = offset + chain.length;
@@ -85,10 +85,15 @@ function beforeCurrency(chain: string, offset: number, text: string): boolean {
 function isPriceRange(chain: string, offset: number, text: string): boolean {
   if (!beforeCurrency(chain, offset, text)) return false;
   const numbers = chain.replace(/^\(/, '').split(RANGE_SIGN);
-  if (numbers.length < 2 || numbers.length > 3 || !numbers.every((number) => PRICE.test(number))) return false;
-  // The prices of a range go up. So may the groups of a phone, but then the first one is short: 69-123-456.
+  if (numbers.length < 2 || !numbers.every((number) => PRICE.test(number))) return false;
+  // The prices of a range go up, and not a hundredfold. The groups of a phone are whatever they are, so
+  // from three numbers on the prices must also be round and start at a hundred or more.
   const values = numbers.map((number) => Number(number.replace(/\D/g, '')));
-  return (values.length < 3 || values[0] >= 100) && values.every((value, i) => i === 0 || value >= values[i - 1]);
+  return (
+    (values.length < 3 || (values[0] >= 100 && values.every((value) => value % 5 === 0))) &&
+    values[values.length - 1] < 100 * values[0] &&
+    values.every((value, i) => i === 0 || value >= values[i - 1])
+  );
 }
 
 const unlessPrice = (chain: string, offset: number, text: string) =>
@@ -96,8 +101,9 @@ const unlessPrice = (chain: string, offset: number, text: string) =>
 const unlessBeforeCurrency = (chain: string, offset: number, text: string) =>
   beforeCurrency(chain, offset, text) ? chain : '[contact]';
 
-/** A Moldovan mobile written without its zero: eight digits. */
-const MOBILE = /(?<!\p{Nd}[.,]?)(?:6\d|7[6-9])(?: {1,3}|[.-])?\d{3}(?: {1,3}|[.-])?\d{3}(?!\p{Nd})/gu;
+/** A Moldovan mobile written without its zero: eight digits, in groups of 2-3-3 or 3-2-3. */
+const MOBILE =
+  /(?<!\p{Nd}[.,]?)(?:6\d|7[6-9])(?:(?: {1,3}|[.-])?\d{3}|\d(?: {1,3}|[.-])\d{2})(?: {1,3}|[.-])?\d{3}(?!\p{Nd})/gu;
 /** Mobiles are looked for chain by chain: a part of a price range can look like one. */
 const DIGIT_CHAIN = /\p{Nd}(?:[\p{Zs}.\p{Pd}/]*\p{Nd})*/gu;
 const withoutMobiles = (chain: string, offset: number, text: string) =>
@@ -122,10 +128,13 @@ const CONTACTS: Replace[] = [
   ),
   hide(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu),
   hide(/@[\p{L}\p{N}_]+(?:[.-][\p{L}\p{N}_]+)*/gu),
-  // A name after the name of its messenger, which stays. After links and addresses, so they go whole.
+  // A name after the name of its messenger, which stays, in any case form. After links and addresses, so they go whole.
   // `(?![a-z])`: or "Instagram" alone would be read as "insta" and the name "gram".
+  // A dot only after a short form: after a whole word it ends the sentence.
+  // A name ending in a digit takes the digits after it: a label glued to a number ("Tel.069") reads as a name,
+  // and the tail of the phone would stay. The cost: a price of five digits or more right after such a name goes too.
   hide(
-    /(?<!\p{L})(telegram|телеграмм?|тг|tg|insta(?:gram)?|инста(?:грам)?|skype|скайп)(?![a-z])(\s*(?:[:\-–—]\s*)?)(?=[a-z\d._:]*[a-z])[a-z\d._:]{4,}/giu,
+    /(?<!\p{L})(telegramm?(?:-?ul|ie)?|телеграмм?(?:а|е|у|ом|і)?|телег(?:[ауеи]|ой)|тг|tg|insta(?:gramm?(?:-?ul|ie)?)?|[иі]нст(?:аграмм?(?:а|е|у|ом|і)?|[аеу])?|skype(?:-?ul)?|скайп(?:а|е|у|ом|і)?)(?![a-z])((?:(?<=тг|tg|[иі]нст)\.)?\s*(?:[:\-–—]\s*)?)(?=[a-z\d._:]*[a-z])[a-z\d._:]{4,}(?:(?<=\d)(?:[\p{Zs}()[\]./\p{Pd}\u2212\u20E3\p{Default_Ignorable_Code_Point}]*\p{Nd}){5,})?/giu,
     '$1$2[contact]',
   ),
   // Phones within a line come first: otherwise the price on the line above would go with them.
