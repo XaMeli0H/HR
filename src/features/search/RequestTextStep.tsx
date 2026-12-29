@@ -51,8 +51,6 @@ export function RequestTextStep({
 
   const vacancyError = failure?.job === 'vacancy' ? failure.error : failure?.errors.fields.vacancyId;
   const textError = failure?.errors.fields.text;
-  // The server speaks of any request; here the person is asked for what they are looking for.
-  const textMessage = textError === 'search.errors.textRequired' ? t('textRequired') : textError && tAll(textError);
   const takeLabel = t(job === 'vacancy' ? 'takingVacancy' : 'takeVacancy');
 
   return (
@@ -123,7 +121,7 @@ export function RequestTextStep({
           </Field>
         )}
 
-        <Field label={t('text')} htmlFor="request-text" hint={t('textHint')} error={textMessage}>
+        <Field label={t('text')} htmlFor="request-text" hint={t('textHint')} error={textError && tAll(textError)}>
           <Textarea
             id="request-text"
             rows={6}

@@ -61,7 +61,7 @@
     "disabled": "Secțiunea „Căutare” nu este activată pentru această cameră",
     "ownerOnly": "Doar proprietarul camerei poate șterge",
     "titleRequired": "Indicați denumirea cererii",
-    "textRequired": "Descrieți în cuvinte ce căutăm",
+    "textRequired": "Descrieți în cuvinte ce căutați",
     "mustRequired": "Este nevoie de cel puțin o condiție obligatorie",
     "conditionRequired": "Condiția nu poate fi goală",
     "tooManyConditions": "Prea multe condiții: cel mult 30",
@@ -269,7 +269,7 @@
     "new": "Cerere nouă",
     "back": "Toate cererile",
     "restored": "Modificările nesalvate au fost restabilite",
-    "outdated": "Între timp cererea a fost modificată. Mai jos sunt modificările dumneavoastră nesalvate: salvați-le ca să le păstrați sau începeți din nou ca să vedeți ce s-a schimbat",
+    "outdated": "Între timp cererea a fost modificată. Mai jos sunt modificările dumneavoastră nesalvate. „Salvează” va înlocui cu ele modificările făcute de altcineva, iar „Începe din nou” le va arăta pe acelea și le va șterge pe ale dumneavoastră",
     "restart": "Începe din nou",
     "restartConfirm": "Tot ce nu este salvat în acest formular se va pierde și nu va putea fi recuperat.",
     "create": "Creează cererea",
@@ -294,7 +294,7 @@
       "restore": "Readu în lucru"
     },
     "remove": "Șterge",
-    "removeConfirm": "Cererea „{title}” va dispărea împreună cu rezultatele și notele, iar programul nu va mai învăța din ele. Nu poate fi recuperată.{state, select, archived {} other { Dacă pur și simplu nu mai aveți nevoie de ea, trimiteți-o în arhivă.}}",
+    "removeConfirm": "Cererea „{title}” va dispărea împreună cu rezultatele și evaluările, iar programul nu va mai învăța din ele. Nu poate fi recuperată.{state, select, archived {} other { Dacă pur și simplu nu mai aveți nevoie de ea, trimiteți-o în arhivă.}}",
     "step1": "Pasul 1. Descrieți ce căutați",
     "kind": "Tipul cererii",
     "kinds": {
@@ -317,7 +317,6 @@
     },
     "text": "Ce căutați?",
     "textHint": "Scrieți ca unui cunoscut: de cine sau de ce aveți nevoie, unde, ce este obligatoriu, ce nu se potrivește",
-    "textRequired": "Descrieți în cuvinte ce căutați",
     "examplesTitle": "De exemplu:",
     "examples": {
       "candidate": {

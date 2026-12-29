@@ -14,7 +14,7 @@ import { ConditionGroups } from './ConditionGroups';
 import { EXTRACT_ITEM_MAX, EXTRACT_MAX } from './const';
 import type { RequestDraft } from './draft';
 import { createRequestAction, draftRequestAction, updateRequestAction, vacancyTextAction } from './requestActions';
-import { afterSave, opened, resume, unsavedKey, unsavedValue, withDraft, type Unsaved } from './requestDraft';
+import { afterSave, holdsOnly, opened, resume, unsavedKey, unsavedValue, withDraft, type Unsaved } from './requestDraft';
 import {
   formErrors,
   leftBehind,
@@ -144,7 +144,11 @@ function Form({ request, vacancies, aiReady, storageKey }: FormProps) {
   const router = useRouter();
   const archived = request?.state === 'archived';
 
-  const [kept] = useState(() => (storageKey === null ? null : resume(load(storageKey), request, locale)));
+  const [kept] = useState(() => {
+    if (storageKey === null) return null;
+    const offered = vacancies.map((vacancy) => vacancy.id);
+    return resume(load(storageKey), request, locale, offered);
+  });
   /** A draft asked for before the person left this page. */
   const [late] = useState(() => (storageKey === null || archived ? undefined : awaited.get(storageKey)));
   const [state, setState] = useState(() => kept?.unsaved ?? opened(request, locale));
@@ -317,9 +321,12 @@ function Form({ request, vacancies, aiReady, storageKey }: FormProps) {
     }, '#request-text');
   }
 
-  /** What the server has taken need not be kept here, even when the person has left meanwhile. */
+  /**
+   * What the server has taken need not be kept here, even when the person has left meanwhile.
+   * What they have written after coming back stays.
+   */
   function forget<T>(result: ActionResult<T>): ActionResult<T> {
-    if (result.ok && storageKey !== null) keep(storageKey, null);
+    if (result.ok && storageKey !== null && holdsOnly(load(storageKey), form)) keep(storageKey, null);
     return result;
   }
 

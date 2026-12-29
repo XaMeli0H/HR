@@ -67,9 +67,16 @@ function content(form: RequestFormState): string {
   ]);
 }
 
-/** What to keep of a form, or `null` when it says the same as `original`: then there is nothing to lose. */
+/** Whether a form says the same as `original`: then there is nothing in it to lose. */
+function untouched(form: RequestFormState, original: Unsaved): boolean {
+  // A new request takes the language of the program: alone it is nothing a person has written.
+  const seen = original.updatedAt === null ? { ...form, language: original.form.language } : form;
+  return content(seen) === content(original.form);
+}
+
+/** What to keep of a form, or `null` when there is nothing to lose. */
 export function unsavedValue(unsaved: Unsaved, original: Unsaved): string | null {
-  return content(unsaved.form) === content(original.form) ? null : JSON.stringify(unsaved);
+  return untouched(unsaved.form, original) ? null : JSON.stringify(unsaved);
 }
 
 /* No limits of length here: a text that is too long comes back too, to be made shorter. */
@@ -116,27 +123,43 @@ export function readUnsaved(raw: string | null): Unsaved | null {
 }
 
 /**
+ * Whether the tab keeps only what `sent` says, so that once the server has taken it nothing is
+ * left to keep. More may have been written by a person who left the page and came back.
+ */
+export function holdsOnly(raw: string | null, sent: RequestFormState): boolean {
+  const kept = readUnsaved(raw);
+  return kept !== null && content(kept.form) === content(sent);
+}
+
+/**
  * What is given back when the page is opened again, or `null` when nothing is: `request` is as
- * the server has it now. `outdated` means that somebody has changed it meanwhile.
+ * the server has it now, `offered` are the ids of the vacancies the page offers. `outdated`
+ * means that somebody has changed the request meanwhile.
  */
 export function resume(
   raw: string | null,
   request: RequestWithConditions | undefined,
   locale: Locale,
+  offered: readonly number[],
 ): { unsaved: Unsaved; outdated: boolean } | null {
   // An archived request cannot be edited: it is shown as it is stored.
   const kept = request?.state === 'archived' ? null : readUnsaved(raw);
+  if (!kept) return null;
+
+  // The server refuses a vacancy that was removed meanwhile, and the field cannot show it.
+  const vacancyId = [kept.form.vacancyId, request?.vacancyId].find((id) => id != null && offered.includes(id)) ?? null;
+  const form = { ...kept.form, vacancyId: kept.form.vacancyId === null ? null : vacancyId };
   // The same as stored: it was saved, only the answer did not get back to the page.
-  if (!kept || content(kept.form) === content(opened(request, locale).form)) return null;
+  if (untouched(form, opened(request, locale))) return null;
 
   const ids = new Set(request?.conditions.map((condition) => condition.id));
   // The server refuses the id of a condition it no longer has: without one it is stored as new.
-  const conditions = kept.form.conditions.map((row) =>
+  const conditions = form.conditions.map((row) =>
     row.id === undefined || ids.has(row.id) ? row : { ...row, id: undefined },
   );
   return {
     // Its own `updatedAt` stays: until a save the change by somebody else is news after every reload.
-    unsaved: { ...kept, form: { ...kept.form, conditions } },
+    unsaved: { ...kept, form: { ...form, conditions } },
     outdated: (request?.updatedAt ?? 0) > (kept.updatedAt ?? 0),
   };
 }

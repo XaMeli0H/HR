@@ -61,7 +61,7 @@
     "disabled": "Search is not turned on for this room",
     "ownerOnly": "Only the room owner can delete",
     "titleRequired": "Enter a name for the request",
-    "textRequired": "Describe in words what we are looking for",
+    "textRequired": "Describe in words what you are looking for",
     "mustRequired": "At least one required condition is needed",
     "conditionRequired": "A condition cannot be empty",
     "tooManyConditions": "Too many conditions: 30 at most",
@@ -269,7 +269,7 @@
     "new": "New request",
     "back": "All requests",
     "restored": "Unsaved changes restored",
-    "outdated": "This request was changed in the meantime. Below are your unsaved edits: save to keep them, or start over to see what was changed",
+    "outdated": "This request has been changed meanwhile. Your unsaved edits are below. “Save” will replace the other changes with them, “Start over” will show those changes and remove yours",
     "restart": "Start over",
     "restartConfirm": "Everything unsaved in this form will be lost. It cannot be restored.",
     "create": "Create request",
@@ -317,7 +317,6 @@
     },
     "text": "What are you looking for?",
     "textHint": "Write as you would to a friend: who or what you need, where, what is a must, what does not suit",
-    "textRequired": "Describe in words what you are looking for",
     "examplesTitle": "For example:",
     "examples": {
       "candidate": {
