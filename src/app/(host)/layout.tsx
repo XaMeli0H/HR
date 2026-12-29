@@ -34,7 +34,7 @@ export default async function HostLayout({ children }: { children: ReactNode }) 
       <Suspense fallback={null}>
         <SpeedReporter />
       </Suspense>
-      <main className="mx-auto w-full max-w-4xl flex-1 p-3 sm:p-4 md:p-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 p-3 sm:p-4 md:p-6">{children}</main>
       <AppVersion className="p-4 text-center" />
     </div>
   );
