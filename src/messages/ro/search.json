@@ -70,7 +70,7 @@
     "requestRequired": "Alegeți cererea",
     "archived": "Cererea este în arhivă: mai întâi readuceți-o în lucru",
     "paused": "Cererea este în pauză: mai întâi reluați-o",
-    "changed": "Cererea s-a modificat de când ați deschis-o. Reîncărcați pagina și introduceți modificările din nou",
+    "changed": "Cererea s-a modificat de când ați deschis-o. Reîncărcați pagina: modificările dumneavoastră se păstrează",
     "pasteEmpty": "Inserați textul anunțului",
     "tooManyItems": "Prea multe anunțuri odată: cel mult 200",
     "urlInvalid": "Linkul trebuie să înceapă cu http:// sau https://",
@@ -255,7 +255,171 @@
       "text": "Încercați alte cuvinte sau scoateți filtrul"
     }
   },
-  "requests": {},
+  "requests": {
+    "intro": "Aici este scris ce căutați. Programul compară fiecare anunț nou cu toate cererile active.",
+    "new": "Cerere nouă",
+    "back": "Toate cererile",
+    "restored": "Modificările nesalvate au fost restabilite",
+    "outdated": "Între timp cererea a fost modificată. Mai jos sunt modificările dumneavoastră nesalvate: salvați-le ca să le păstrați sau începeți din nou ca să vedeți ce s-a schimbat",
+    "restart": "Începe din nou",
+    "restartConfirm": "Tot ce nu este salvat în acest formular se va pierde și nu va putea fi recuperat.",
+    "create": "Creează cererea",
+    "columns": {
+      "request": "Cerere",
+      "state": "Stare",
+      "new": "Noi"
+    },
+    "archive": "În arhivă: {count, number}",
+    "empty": {
+      "title": "Creați prima cerere",
+      "text": "Descrieți cu cuvintele dumneavoastră pe cine sau ce căutați. De exemplu:"
+    },
+    "onlyArchived": {
+      "title": "Toate cererile sunt în arhivă",
+      "text": "Acum programul nu caută nimic. Readuceți o cerere în lucru sau creați una nouă."
+    },
+    "states": {
+      "pause": "Pune în pauză",
+      "resume": "Reia",
+      "archive": "Arhivează",
+      "restore": "Readu în lucru"
+    },
+    "remove": "Șterge",
+    "removeConfirm": "Cererea „{title}” va dispărea împreună cu rezultatele și notele, iar programul nu va mai învăța din ele. Nu poate fi recuperată.{state, select, archived {} other { Dacă pur și simplu nu mai aveți nevoie de ea, trimiteți-o în arhivă.}}",
+    "step1": "Pasul 1. Descrieți ce căutați",
+    "kind": "Tipul cererii",
+    "kinds": {
+      "candidate": "Oameni care caută de lucru",
+      "other": "Locuințe, obiecte, servicii — orice"
+    },
+    "vacancy": "Post vacant (opțional)",
+    "vacancyNone": "Fără post vacant",
+    "vacancyHint": "Din el puteți lua descrierea și denumirea. Cererea rămâne legată de acest post",
+    "takeVacancy": "Preia din postul vacant",
+    "takingVacancy": "Se preia…",
+    "takeVacancyConfirm": "Descrierea și denumirea cererii vor fi înlocuite cu textul postului vacant. Condițiile rămân neschimbate.",
+    "vacancyParts": {
+      "title": "Post vacant",
+      "location": "Locul",
+      "requirements": "Cerințe",
+      "duties": "Responsabilități",
+      "conditions": "Condiții de muncă",
+      "schedule": "Program de lucru"
+    },
+    "text": "Ce căutați?",
+    "textHint": "Scrieți ca unui cunoscut: de cine sau de ce aveți nevoie, unde, ce este obligatoriu, ce nu se potrivește",
+    "textRequired": "Descrieți în cuvinte ce căutați",
+    "examplesTitle": "De exemplu:",
+    "examples": {
+      "candidate": {
+        "drivers": "Șoferi de categoria B, gata să lucreze în Germania, cu drept de muncă în UE",
+        "welders": "Sudori cu experiență de cel puțin doi ani, gata să plece în Polonia luna aceasta",
+        "carers": "Îngrijitoare vorbitoare de germană, cu locuire la domiciliul bătrânului, se poate și fără experiență"
+      },
+      "other": {
+        "home": "Casă sau apartament de închiriat lângă Schönefeld, până la 1200 € pe lună",
+        "sofa": "Canapea gratis în Berlin",
+        "parcels": "Transportator care duce colete din Chișinău la Berlin în fiecare săptămână"
+      }
+    },
+    "draft": "Alcătuiește condițiile",
+    "drafting": "Se alcătuiesc condițiile…",
+    "draftHint": "IA va propune o denumire și o listă de condiții, iar dumneavoastră le verificați",
+    "redraft": "Alcătuiește din nou",
+    "redraftConfirm": "IA va completa din nou denumirea, condițiile și detaliile. Ce este scris acum în ele se va pierde.",
+    "noAi": "IA nu este încă conectată. Condițiile pot fi completate manual",
+    "byHand": "Completează manual",
+    "step2": "Pasul 2. Verificați condițiile",
+    "title": "Denumirea cererii",
+    "groups": {
+      "must": {
+        "title": "Obligatoriu",
+        "text": "Fără asta anunțul nu se potrivește"
+      },
+      "plus": {
+        "title": "De dorit",
+        "text": "E bine dacă există, dar nu e obligatoriu"
+      },
+      "exclude": {
+        "title": "Exclude",
+        "text": "Dacă există, anunțul nu se potrivește"
+      },
+      "minus": {
+        "title": "Nedorit",
+        "text": "Mai bine fără asta, dar anunțul nu se respinge"
+      }
+    },
+    "conditions": {
+      "tip": "Scrieți câte o condiție pe fiecare rând, astfel încât să poată fi confirmată cu cuvintele din anunț.",
+      "add": "Adaugă o condiție",
+      "full": "Nu se pot adăuga mai mult de {max} de condiții",
+      "text": "Condiția {n}",
+      "group": "Grupul condiției {n}",
+      "active": "Activă",
+      "activeName": "Condiția {n} este activă",
+      "off": "Dezactivată: nu se ia în calcul la verificarea anunțurilor",
+      "byAi": "de la IA",
+      "remove": "Șterge condiția „{text}”",
+      "removeConfirm": "Condiția „{text}” va dispărea din listă. Ca să nu o pierdeți, puteți doar să debifați „Activă”.",
+      "negation": "E mai sigur să o scrieți invers, la „{group}”: „{wording}”",
+      "negationMove": "Mută la „{group}”",
+      "negationWrite": "Scrie „{wording}”",
+      "negationText": {
+        "must": "Împărțiți condiția: ce trebuie să existe — aici, ce nu trebuie să existe — la „{group}”",
+        "plus": "Împărțiți condiția: ce e de dorit — aici, ce ar fi mai bine să lipsească — la „{group}”",
+        "exclude": "Se vor respinge anunțurile în care scrie direct „{text}”. Dacă aveți nevoie de opusul, scrieți fără negație.",
+        "minus": "Vor ajunge mai jos anunțurile în care scrie direct „{text}”. Dacă aveți nevoie de opusul, scrieți fără negație."
+      },
+      "left": "Descrierea s-a schimbat, iar condițiile au rămas aceleași — selecția se face după condiții. Alcătuiți-le din nou sau corectați-le mai sus."
+    },
+    "details": {
+      "title": "Detalii pentru IA",
+      "empty": "Puteți lăsa necompletat",
+      "left": "Denumirea sau condițiile s-au schimbat, iar aici totul a rămas la fel — verificați.",
+      "looking": {
+        "label": "Ce căutăm",
+        "hint": "Despre ce trebuie să fie anunțul. Dacă lăsați gol, se folosește denumirea cererii"
+      },
+      "author": {
+        "label": "Cine este autorul anunțului",
+        "hint": "De exemplu: „cel care caută de lucru”, „cel care oferă o locuință în chirie”"
+      },
+      "geography": {
+        "label": "Unde",
+        "hint": "Locul muncii, al locuinței sau al obiectului"
+      },
+      "languages": {
+        "label": "În ce limbi se scriu astfel de anunțuri",
+        "hint": "Un indiciu pentru IA, nu o condiție: se verifică și anunțurile în alte limbi"
+      },
+      "extract": {
+        "label": "Ce se extrage din anunț",
+        "hint": "Câte unul pe fiecare rând, cel mult {max}: de exemplu, preț, cartier, experiență. Contactele se extrag întotdeauna",
+        "error": "Cel mult {max} rânduri, fiecare de cel mult {length} de caractere"
+      },
+      "language": {
+        "label": "Limba explicațiilor",
+        "hint": "În această limbă IA își explică concluzia"
+      }
+    },
+    "creating": "Se creează cererea…",
+    "saving": "Se salvează…",
+    "saved": "Salvat. Condițiile noi se aplică anunțurilor care sosesc de acum înainte.",
+    "savedPaused": "Salvat. Condițiile noi se vor aplica după ce reluați cererea.",
+    "savedSame": "Salvat.",
+    "recheck": {
+      "offer": "Cererea verifică anunțurile care sosesc cât timp este activă. În ultimele {days} zile {count, plural, =1 {s-a mai adunat unul pe care nu l-a văzut. Îl verificați și pe el?} other {s-au mai adunat # pe care nu le-a văzut. Le verificați și pe ele?}}",
+      "price": "Costă aproximativ între {from} și {to}.",
+      "priceUpTo": "Costă aproximativ până la {to}.",
+      "others": "{count, plural, =1 {Îl vor verifica și celelalte cereri ale dumneavoastră care nu l-au văzut încă.} other {Le vor verifica și celelalte cereri ale dumneavoastră care nu le-au văzut încă.}}",
+      "start": "Verifică ce s-a adunat",
+      "starting": "Se trimite…",
+      "sent": "{count, plural, =0 {Nu mai este nimic de verificat: cererea a văzut tot ce s-a adunat.} other {Trimise la analiză: #. Cele potrivite vor apărea în rezultatele cererii.}}",
+      "toFindings": "Deschide rezultatele",
+      "created": "Cererea este activă. Acum adăugați anunțuri.",
+      "paste": "Adaugă anunțuri"
+    }
+  },
   "sources": {
     "intro": "Lipiți aici anunțuri din grupuri, chaturi și de pe site-uri — programul le va alege pe cele potrivite.",
     "formTitle": "Adaugă anunțuri",

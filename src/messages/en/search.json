@@ -70,7 +70,7 @@
     "requestRequired": "Choose a request",
     "archived": "The request is archived: bring it back to work first",
     "paused": "The request is paused: resume it first",
-    "changed": "The request has changed since you opened it. Reload the page and make your edits again",
+    "changed": "The request has changed since you opened it. Reload the page: your edits will be kept",
     "pasteEmpty": "Paste the text of the advert",
     "tooManyItems": "Too many adverts at once: 200 at most",
     "urlInvalid": "The link must start with http:// or https://",
@@ -255,7 +255,171 @@
       "text": "Try other words or remove the filter"
     }
   },
-  "requests": {},
+  "requests": {
+    "intro": "This is where you keep what you are looking for. The program checks every new advert against all active requests.",
+    "new": "New request",
+    "back": "All requests",
+    "restored": "Unsaved changes restored",
+    "outdated": "This request was changed in the meantime. Below are your unsaved edits: save to keep them, or start over to see what was changed",
+    "restart": "Start over",
+    "restartConfirm": "Everything unsaved in this form will be lost. It cannot be restored.",
+    "create": "Create request",
+    "columns": {
+      "request": "Request",
+      "state": "State",
+      "new": "New"
+    },
+    "archive": "Archived: {count, number}",
+    "empty": {
+      "title": "Create your first request",
+      "text": "Describe in your own words who or what you are looking for. For example:"
+    },
+    "onlyArchived": {
+      "title": "All requests are archived",
+      "text": "The program is not looking for anything now. Bring a request back to work or create a new one."
+    },
+    "states": {
+      "pause": "Pause",
+      "resume": "Resume",
+      "archive": "Archive",
+      "restore": "Bring back to work"
+    },
+    "remove": "Delete",
+    "removeConfirm": "The request “{title}” will disappear together with its findings and ratings, and the program will stop learning from them. It cannot be restored.{state, select, archived {} other { If you simply no longer need it, archive it instead.}}",
+    "step1": "Step 1. Describe what you are looking for",
+    "kind": "Kind of request",
+    "kinds": {
+      "candidate": "People looking for work",
+      "other": "Homes, things, services — anything"
+    },
+    "vacancy": "Vacancy (optional)",
+    "vacancyNone": "No vacancy",
+    "vacancyHint": "You can take the description and the name from it. The request will stay linked to this vacancy",
+    "takeVacancy": "Take from the vacancy",
+    "takingVacancy": "Taking…",
+    "takeVacancyConfirm": "The description and the name of the request will be replaced with the text of the vacancy. The conditions stay as they are.",
+    "vacancyParts": {
+      "title": "Vacancy",
+      "location": "Place",
+      "requirements": "Requirements",
+      "duties": "Duties",
+      "conditions": "Working conditions",
+      "schedule": "Work schedule"
+    },
+    "text": "What are you looking for?",
+    "textHint": "Write as you would to a friend: who or what you need, where, what is a must, what does not suit",
+    "textRequired": "Describe in words what you are looking for",
+    "examplesTitle": "For example:",
+    "examples": {
+      "candidate": {
+        "drivers": "Category B drivers ready to work in Germany, with the right to work in the EU",
+        "welders": "Welders with at least two years of experience, ready to go to Poland this month",
+        "carers": "A live-in carer who speaks German, experience not required"
+      },
+      "other": {
+        "home": "A house or flat to rent near Schönefeld, up to €1,200 a month",
+        "sofa": "A free sofa in Berlin",
+        "parcels": "A carrier who takes parcels from Chișinău to Berlin every week"
+      }
+    },
+    "draft": "Draft the conditions",
+    "drafting": "Drafting the conditions…",
+    "draftHint": "The AI will suggest a name and a list of conditions, and you check them",
+    "redraft": "Draft again",
+    "redraftConfirm": "The AI will fill in the name, the conditions and the details again. What is in them now will be lost.",
+    "noAi": "The AI is not connected yet. You can fill in the conditions by hand",
+    "byHand": "Fill in by hand",
+    "step2": "Step 2. Check the conditions",
+    "title": "Request name",
+    "groups": {
+      "must": {
+        "title": "Required",
+        "text": "Without this the advert does not fit"
+      },
+      "plus": {
+        "title": "Nice to have",
+        "text": "Good if it is there, but not a must"
+      },
+      "exclude": {
+        "title": "Excludes",
+        "text": "If this is there, the advert does not fit"
+      },
+      "minus": {
+        "title": "Unwanted",
+        "text": "Better without it, but the advert is not rejected"
+      }
+    },
+    "conditions": {
+      "tip": "Write one condition per line, worded so that the words of an advert can confirm it.",
+      "add": "Add a condition",
+      "full": "No more than {max} conditions can be added",
+      "text": "Condition {n}",
+      "group": "Group of condition {n}",
+      "active": "Active",
+      "activeName": "Condition {n} is active",
+      "off": "Turned off: not used when adverts are checked",
+      "byAi": "from the AI",
+      "remove": "Delete the condition “{text}”",
+      "removeConfirm": "The condition “{text}” will disappear from the list. To keep it for later, just untick “Active”.",
+      "negation": "It works better the other way round, under “{group}”: “{wording}”",
+      "negationMove": "Move to “{group}”",
+      "negationWrite": "Write “{wording}”",
+      "negationText": {
+        "must": "Split it: what should be there goes here, what should not goes to “{group}”",
+        "plus": "Split it: what would be nice to have goes here, what you would rather not see goes to “{group}”",
+        "exclude": "Adverts that say “{text}” outright will be rejected. If you need the opposite, write it without the negation.",
+        "minus": "Adverts that say “{text}” outright will be placed lower. If you need the opposite, write it without the negation."
+      },
+      "left": "The description has changed but the conditions have not — adverts are selected by the conditions. Draft them again or edit them above."
+    },
+    "details": {
+      "title": "Details for the AI",
+      "empty": "Can be left empty",
+      "left": "The name or the conditions have changed but nothing here has — please check.",
+      "looking": {
+        "label": "What we are looking for",
+        "hint": "What the advert should be about. If left empty, the name of the request is used"
+      },
+      "author": {
+        "label": "Who the author of the advert is",
+        "hint": "For example: “someone looking for work”, “someone renting out a home”"
+      },
+      "geography": {
+        "label": "Where",
+        "hint": "The place of the work, the home or the thing"
+      },
+      "languages": {
+        "label": "What languages such adverts are written in",
+        "hint": "A hint for the AI, not a condition: adverts in other languages are checked too"
+      },
+      "extract": {
+        "label": "What to note down from the advert",
+        "hint": "One per line, up to {max}: for example, price, district, experience. Contacts are always noted down",
+        "error": "No more than {max} lines, up to {length} characters each"
+      },
+      "language": {
+        "label": "Language of explanations",
+        "hint": "The AI will explain its conclusion in this language"
+      }
+    },
+    "creating": "Creating the request…",
+    "saving": "Saving…",
+    "saved": "Saved. The new conditions apply to adverts that come in from now on.",
+    "savedPaused": "Saved. The new conditions will apply once you resume the request.",
+    "savedSame": "Saved.",
+    "recheck": {
+      "offer": "The request checks adverts that come in while it is active. In the last {days} days, {count, plural, =1 {one more came in that it has not seen. Check it too?} other {# more came in that it has not seen. Check them too?}}",
+      "price": "This costs about {from} to {to}.",
+      "priceUpTo": "This costs up to about {to}.",
+      "others": "{count, plural, =1 {Your other requests that have not seen it yet will check it too.} other {Your other requests that have not seen them yet will check them too.}}",
+      "start": "Check what was collected",
+      "starting": "Sending…",
+      "sent": "{count, plural, =0 {There is nothing left to check: the request has seen everything collected.} other {Sent for review: #. Suitable ones will appear in the findings of the request.}}",
+      "toFindings": "Open the findings",
+      "created": "The request is active. Now paste adverts.",
+      "paste": "Paste adverts"
+    }
+  },
   "sources": {
     "intro": "Paste adverts from groups, chats and websites here — the program will pick out the suitable ones.",
     "formTitle": "Paste adverts",

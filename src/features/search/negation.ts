@@ -2,8 +2,9 @@ import { foldText } from './text';
 
 /*
  * A condition worded as a negation («не посредник») can hardly be proved by a quote: adverts
- * rarely say what their author is not. The form offers to make it an excluding condition
- * instead. Used in the browser too.
+ * rarely say what their author is not. Among what is not wanted it may also do the opposite of
+ * what is meant: «не посредники» there rejects exactly the adverts that say so. The form tells
+ * about it in every group and offers the wording without the negation. Used in the browser too.
  */
 
 /* `\b` knows only Latin letters, so words are bounded by hand. */
@@ -82,7 +83,7 @@ export function looksNegative(text: string): boolean {
 }
 
 /**
- * The wording for an excluding condition: the leading negation taken off («не посредник» →
+ * The wording to reject or lower adverts by: the leading negation taken off («не посредник» →
  * «посредник»). `null` when there is no safe wording: the text does not start with a negation,
  * or what follows it is not surely one short plain claim.
  */
