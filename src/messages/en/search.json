@@ -178,7 +178,43 @@
       "hidden": "Findings you hide will appear here."
     }
   },
-  "rejected": {},
+  "rejected": {
+    "intro": "Adverts the program did not find suitable. Found one you need? Add it to the findings: the program will bear it in mind next time",
+    "words": "Search by words",
+    "request": "Request",
+    "allRequests": "All requests",
+    "requestHint": "Shows the adverts the program did not find suitable for this request",
+    "find": "Search",
+    "reset": "Reset",
+    "total": "Rejected: {count, number}",
+    "found": "Found: {count, number}",
+    "end": "This is the end of the list",
+    "failed": "The program could not analyse this advert",
+    "screen": "Rejected at first glance, without a detailed analysis",
+    "review": {
+      "error": "could not be analysed",
+      "silent": "no explanation"
+    },
+    "more": "{count, number} more",
+    "choose": "Good for the request…",
+    "pausedOption": "{title} (paused)",
+    "archivedOption": "{title} (archived)",
+    "take": "Add to findings",
+    "takeFor": "Add to the findings for “{title}”",
+    "taking": "Adding…",
+    "createRequest": "Create a request",
+    "added": "Added to the findings for “{title}”",
+    "openFindings": "Open the findings",
+    "empty": {
+      "title": "Nothing here",
+      "text": "What the program did not find suitable ends up here",
+      "action": "Paste adverts"
+    },
+    "nothing": {
+      "title": "Nothing found",
+      "text": "Try other words or remove the filter"
+    }
+  },
   "requests": {},
   "sources": {},
   "stats": {},

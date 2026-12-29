@@ -4,7 +4,7 @@ import { getNow, getTranslations } from 'next-intl/server';
 import { buttonClass, Card, EmptyState, Pagination } from '@/components/ui';
 import { FindingCard } from '@/features/search/FindingCard';
 import { FreshFindings } from '@/features/search/FindingButtons';
-import { findingCounts, hasAdverts, listFindings, listNewFindings, type NewFindings } from '@/features/search/findings';
+import { findingCounts, hasAdverts, listFindings, listNewFindings } from '@/features/search/findings';
 import { FindingsFilterBar } from '@/features/search/FindingsFilterBar';
 import {
   FINDINGS_SHOWS,
@@ -13,9 +13,9 @@ import {
   parseFindingsQuery,
   sumFindingCounts,
   type FindingsEmpty,
-  type FindingsQuery,
 } from '@/features/search/findingsView';
 import { searchRoom } from '@/features/search/guard';
+import { ListFoot } from '@/features/search/ListFoot';
 import { queueState } from '@/features/search/queue';
 import { listRequests } from '@/features/search/requests';
 import { canManageStaff } from '@/features/settings/invites';
@@ -120,7 +120,11 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
             ))}
           </ul>
           {'next' in list ? (
-            <NewFoot list={list} start={start} />
+            <ListFoot
+              list={list}
+              href={(after) => findingsHref({ ...start, after })}
+              note={t(list.next === null ? 'findings.end' : 'findings.total', { count: list.total })}
+            />
           ) : (
             <Pagination
               page={list.page}
@@ -133,27 +137,6 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
         </div>
       )}
     </>
-  );
-}
-
-/** Below the new ones: on to the next, and at the end how many were passed by without a mark. */
-async function NewFoot({ list: { total, next, fromStart }, start }: { list: NewFindings; start: FindingsQuery }) {
-  if (next === null && fromStart) return null;
-  const t = await getTranslations('search.findings');
-  return (
-    <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
-      {next !== null && (
-        <Link href={findingsHref({ ...start, after: next })} className={buttonClass('secondary')}>
-          {t('next')}
-        </Link>
-      )}
-      <p className="text-muted">{t(next === null ? 'end' : 'total', { count: total })}</p>
-      {!fromStart && (
-        <Link href={findingsHref(start)} className={buttonClass('ghost')}>
-          {t('toStart')}
-        </Link>
-      )}
-    </div>
   );
 }
 

@@ -137,7 +137,7 @@ const found = async ({ show = 'new', ...narrow }: FindingsNarrow & { show?: Find
   return rows.map((row) => row.id);
 };
 const rejected = async (filter: RejectedFilter = {}, db: Db = a) =>
-  (await listRejected(db, filter, 1, NOW)).rows.map((row) => row.itemId);
+  (await listRejected(db, filter, null, NOW)).rows.map((row) => row.itemId);
 
 beforeEach(async () => {
   base = await createBaseTestDb();
@@ -406,7 +406,7 @@ describe('listRejected', () => {
     await addItem(a, sourceA, { sameAsId: screenedOut, text: null });
     await addFinding();
 
-    const page = await listRejected(a, {}, 1, NOW);
+    const page = await listRejected(a, {}, null, NOW);
     expect(page.rows.map((row) => [row.itemId, row.failed, row.reviews])).toEqual([
       [gaveUp, true, []],
       [screenedOut, false, []],
@@ -421,7 +421,7 @@ describe('listRejected', () => {
     const failed = await addMatch(a, other, itemId, { state: 'error', verdict: null });
     const turnedDown = await addMatch(a, requestA, itemId, { verdict: 'no', explanation: 'no rooms' });
 
-    const [row] = (await listRejected(a, {}, 1, NOW)).rows;
+    const [row] = (await listRejected(a, {}, null, NOW)).rows;
     expect(row).toEqual({
       itemId,
       text: expect.stringContaining('Advert number'),
@@ -493,7 +493,7 @@ describe('listRejected', () => {
     await addMatch(a, other, elsewhere, { verdict: 'no' });
     await addItem(a, sourceA);
 
-    const page = await listRejected(a, { requestId: requestA }, 1, NOW);
+    const page = await listRejected(a, { requestId: requestA }, null, NOW);
     expect(page.rows.map((row) => row.itemId)).toEqual([turnedDown, failed, screened]);
     expect(page.total).toBe(3);
     expect(page.rows[0].reviews.map((review) => review.matchId)).toEqual([match]);
@@ -512,24 +512,101 @@ describe('listRejected', () => {
     expect(await rejected({ query: '   ' })).toHaveLength(3);
   });
 
-  it('uses no more than ten words of the query', async () => {
+  it('is not put off by the punctuation of the query', async () => {
+    const cook = await addItem(a, sourceA, { text: 'Ищу работу: повар Кишинёв, опыт 5 лет, с.р.л «Bon»' });
+    await addItem(a, sourceA, { text: 'Требуется водитель в Бельцы' });
+
+    const queries = ['повар, Кишинёв', 'повар,Кишинёв', '«Повар» Кишинёв.', 'повар — Кишинёв', 'повар—Кишинёв', '(повар): с.р.л.'];
+    for (const query of queries) expect(await rejected({ query }), query).toEqual([cook]);
+    // The second advert has all three letters, but not the word.
+    expect(await rejected({ query: 'с.р.л' })).toEqual([cook]);
+  });
+
+  it('takes a query of signs alone as an empty one', async () => {
+    await addItem(a, sourceA);
+    await addItem(a, sourceA);
+
+    for (const query of ['—', '« »', '..., !?', '%']) expect(await rejected({ query }), query).toHaveLength(2);
+  });
+
+  it('uses no more than ten words of the query, not counting the signs', async () => {
     const item = await addItem(a, sourceA, { text: 'one two three four five six seven eight nine ten' });
 
     expect(await rejected({ query: 'one two three four five six seven eight nine ten absent' })).toEqual([item]);
+    expect(await rejected({ query: 'one - two - three - four - five - absent' })).toEqual([]);
   });
 
-  it('orders by arrival and reads pages', async () => {
-    const ids: number[] = [];
-    for (let i = 0; i < REJECTED_PAGE + 1; i++) ids.push(await addItem(a, sourceA, { receivedAt: NOW - 100 }));
-    const newest = await addItem(a, sourceA, { receivedAt: NOW });
+  describe('read page after page', () => {
+    /** The newest first. They came eight at a time, so that a page ends among adverts of one moment. */
+    let ids: number[];
+    const page = async (after: number | null) => {
+      const { rows, ...rest } = await listRejected(a, {}, after, NOW);
+      return { ids: rows.map((row) => row.itemId), ...rest };
+    };
 
-    const first = await listRejected(a, {}, 1, NOW);
-    expect(first).toMatchObject({ total: REJECTED_PAGE + 2, page: 1, pageCount: 2 });
-    expect(first.rows.slice(0, 2).map((row) => row.itemId)).toEqual([newest, ids[ids.length - 1]]);
-    const beyond = await listRejected(a, {}, 9, NOW);
-    expect(beyond.page).toBe(2);
-    expect(beyond.rows.map((row) => row.itemId)).toEqual([ids[1], ids[0]]);
-    expect(await listRejected(a, { query: 'absent' }, 3, NOW)).toEqual({ rows: [], total: 0, page: 1, pageCount: 1 });
+    beforeEach(async () => {
+      ids = [];
+      for (let i = 0; i < 120; i++) ids.unshift(await addItem(a, sourceA, { receivedAt: NOW - DAY_MS + Math.floor(i / 8) }));
+    });
+
+    it('goes from the newest to the oldest without a gap or a repeat', async () => {
+      expect(await page(null)).toEqual({ ids: ids.slice(0, 50), total: 120, next: ids[49], fromStart: true });
+      expect(await page(ids[49])).toEqual({ ids: ids.slice(50, 100), total: 120, next: ids[99], fromStart: false });
+      expect(await page(ids[99])).toEqual({ ids: ids.slice(100), total: 120, next: null, fromStart: false });
+    });
+
+    it('skips nothing when ten of those shown have been taken, the last one too', async () => {
+      for (const id of ids.slice(40, 50)) await promoteItem(a, id, requestA, userA, NOW);
+
+      expect(await page(ids[49])).toEqual({ ids: ids.slice(50, 100), total: 110, next: ids[99], fromStart: false });
+      expect((await page(ids[99])).ids).toEqual(ids.slice(100));
+    });
+
+    it('skips and repeats nothing when new ones come in between the pages', async () => {
+      for (const id of ids.slice(0, 10)) await promoteItem(a, id, requestA, userA, NOW);
+      for (let i = 0; i < 15; i++) await addItem(a, sourceA, { receivedAt: NOW });
+
+      expect(await page(ids[49])).toEqual({ ids: ids.slice(50, 100), total: 125, next: ids[99], fromStart: false });
+      expect((await page(ids[99])).ids).toEqual(ids.slice(100));
+    });
+
+    it('goes on from an advert that has run out', async () => {
+      await a
+        .update(searchItems)
+        .set({ expiresAt: NOW })
+        .where(and(eq(searchItems.id, ids[49]), eq(searchItems.roomId, a.roomId)));
+
+      expect(await page(ids[49])).toMatchObject({ ids: ids.slice(50, 100), total: 119, fromStart: false });
+    });
+
+    it('starts over when the advert is gone or belongs to another room', async () => {
+      const theirs = await addItem(b, sourceB);
+      expect(await page(theirs)).toEqual({ ids: ids.slice(0, 50), total: 120, next: ids[49], fromStart: true });
+
+      await a.delete(searchItems).where(and(eq(searchItems.id, ids[49]), eq(searchItems.roomId, a.roomId)));
+      expect(await page(ids[49])).toMatchObject({ ids: [...ids.slice(0, 49), ids[50]], total: 119, fromStart: true });
+    });
+
+    it('offers nothing to go on to at the end', async () => {
+      expect(await page(ids[69])).toEqual({ ids: ids.slice(70), total: 120, next: null, fromStart: false });
+      expect(await page(ids[119])).toEqual({ ids: [], total: 120, next: null, fromStart: false });
+    });
+  });
+
+  it('keeps to the words and the request on every page', async () => {
+    const wanted: number[] = [];
+    for (let i = 0; i < REJECTED_PAGE + 1; i++) {
+      wanted.unshift(await addItem(a, sourceA, { text: 'Cook', seenBy: [requestA] }));
+      await addItem(a, sourceA, { text: 'Cook' });
+      await addItem(a, sourceA, { text: 'Driver', seenBy: [requestA] });
+    }
+
+    const filter = { query: 'cook', requestId: requestA };
+    const first = await listRejected(a, filter, null, NOW);
+    expect(first).toMatchObject({ total: REJECTED_PAGE + 1, next: wanted[REJECTED_PAGE - 1] });
+    const second = await listRejected(a, filter, first.next, NOW);
+    expect(second).toMatchObject({ total: REJECTED_PAGE + 1, next: null });
+    expect([...first.rows, ...second.rows].map((row) => row.itemId)).toEqual(wanted);
   });
 });
 
@@ -709,6 +786,17 @@ describe('promoteItem', () => {
     });
   });
 
+  it('keeps the reason a person has written meanwhile when asked again', async () => {
+    const itemId = await addItem(a, sourceA);
+    await promoteItem(a, itemId, requestA, userA, NOW);
+    const [{ id }] = await pairRows(a, itemId);
+    await rateMatch(a, id, 'good', 'has tools', userA, NOW);
+
+    await promoteItem(a, itemId, requestA, userA, LATER);
+
+    expect(await matchRow(id)).toMatchObject({ rating: 'good', ratingReason: 'has tools', ratedAt: LATER });
+  });
+
   it('leaves a queued pair where it is', async () => {
     for (const state of ['waiting', 'taken'] as const) {
       const held = { state, reason: 'screen' as const, verdict: null, attempts: 2, claimToken: 'token', claimUntil: NOW + 5 };
@@ -790,7 +878,7 @@ describe('two rooms', () => {
     expect([...(await findingCounts(b, NOW)).keys()]).toEqual([requestB]);
     expect(await rejected()).toEqual([rejectedA]);
     expect(await rejected({}, b)).toEqual([]);
-    expect((await listRejected(b, {}, 1, NOW)).total).toBe(0);
+    expect((await listRejected(b, {}, null, NOW)).total).toBe(0);
     expect(await rejected({ requestId: requestA }, b)).toEqual([]);
     expect(await rejected({ requestId: requestB }, b)).toEqual([]);
   });

@@ -178,7 +178,43 @@
       "hidden": "Aici vor apărea rezultatele pe care le ascundeți."
     }
   },
-  "rejected": {},
+  "rejected": {
+    "intro": "Anunțuri pe care programul nu le-a considerat potrivite. Dacă găsiți ceva util, adăugați-l la rezultate: programul va ține cont de asta data viitoare",
+    "words": "Căutare după cuvinte",
+    "request": "Cerere",
+    "allRequests": "Toate cererile",
+    "requestHint": "Arată anunțurile pe care programul nu le-a considerat potrivite pentru această cerere",
+    "find": "Caută",
+    "reset": "Resetează",
+    "total": "Respinse: {count, number}",
+    "found": "Găsite: {count, number}",
+    "end": "Acesta este sfârșitul listei",
+    "failed": "Programul nu a putut analiza acest anunț",
+    "screen": "Respins la prima vedere, fără o analiză detaliată",
+    "review": {
+      "error": "analiza nu a reușit",
+      "silent": "fără explicație"
+    },
+    "more": "Încă {count, number}",
+    "choose": "Bun pentru cererea…",
+    "pausedOption": "{title} (în pauză)",
+    "archivedOption": "{title} (în arhivă)",
+    "take": "Adaugă la rezultate",
+    "takeFor": "Adaugă la rezultate pentru „{title}”",
+    "taking": "Se adaugă…",
+    "createRequest": "Creează o cerere",
+    "added": "Adăugat la rezultate pentru „{title}”",
+    "openFindings": "Deschide rezultatele",
+    "empty": {
+      "title": "Aici nu e nimic",
+      "text": "Aici ajunge ce programul nu a considerat potrivit",
+      "action": "Adaugă anunțuri"
+    },
+    "nothing": {
+      "title": "Nu s-a găsit nimic",
+      "text": "Încercați alte cuvinte sau scoateți filtrul"
+    }
+  },
   "requests": {},
   "sources": {},
   "stats": {},

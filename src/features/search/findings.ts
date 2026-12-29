@@ -96,6 +96,15 @@ export type Rejected = {
 };
 export const REJECTED_PAGE = 50;
 
+export type RejectedList = {
+  rows: Rejected[];
+  /** all that the filter lets through, wherever the page starts */
+  total: number;
+  /** the advert to go on from; null when nothing follows */
+  next: number | null;
+  fromStart: boolean;
+};
+
 /**
  * What a finding is, for the lists, the counts and the rejected ones alike. Never null in SQL,
  * so that it can be negated. The advert's own term plays no part: a finding outlives it.
@@ -276,15 +285,33 @@ export async function findingCounts(db: Db, now: number): Promise<Map<number, Fi
   return new Map(rows.map(({ requestId, ...counts }) => [requestId, counts]));
 }
 
-/** Every word of the query has to be in the advert. */
+/**
+ * Every word of the query has to be in the advert. The punctuation between the words is not looked
+ * for; a dot within a word, as in «s.r.l», and signs like % are. A hyphen parts words as well:
+ * folding turns every dash into one.
+ */
 function hasWords(query: string): SQL | undefined {
-  const words = foldText(query).split(' ').filter(Boolean).slice(0, QUERY_WORDS_MAX);
+  const words = foldText(query)
+    .split(/[\s",;!?()-]+/)
+    .map((word) => word.replace(/^[.:'/]+|[.:'/]+$/g, ''))
+    .filter((word) => /[\p{L}\p{N}]/u.test(word))
+    .slice(0, QUERY_WORDS_MAX);
   return and(
     ...words.map((word) => sql`${searchItems.folded} like ${`%${word.replace(/[\\%_]/g, '\\$&')}%`} escape '\\'`),
   );
 }
 
-export async function listRejected(db: Db, filter: RejectedFilter, page: number, now: number): Promise<Paginated<Rejected>> {
+/**
+ * The last to come in first. A page starts below the advert `after`, for the same reason as in
+ * `listNewFindings`: what a person takes leaves the list. That advert may itself be taken or have
+ * run out by now.
+ */
+export async function listRejected(
+  db: Db,
+  filter: RejectedFilter,
+  after: number | null,
+  now: number,
+): Promise<RejectedList> {
   const roomId = db.roomId;
   const { requestId } = filter;
   const pairs = (...conditions: (SQL | undefined)[]) =>
@@ -326,9 +353,17 @@ export async function listRejected(db: Db, filter: RejectedFilter, page: number,
     hasWords(filter.query ?? ''),
   );
   const [{ total }] = await db.select({ total: count() }).from(searchItems).where(where);
-  const { offset, ...position } = pageOf(total, page, REJECTED_PAGE);
+  const [last] =
+    after === null
+      ? []
+      : await db
+          .select({ receivedAt: searchItems.receivedAt, id: searchItems.id })
+          .from(searchItems)
+          .where(and(eq(searchItems.id, after), eq(searchItems.roomId, roomId)));
+  const below = last && sql`(${searchItems.receivedAt}, ${searchItems.id}) < (${last.receivedAt}, ${last.id})`;
 
-  const items = await db
+  // One more than is shown tells whether the list goes on.
+  const found = await db
     .select({
       itemId: searchItems.id,
       text: searchItems.text,
@@ -343,10 +378,10 @@ export async function listRejected(db: Db, filter: RejectedFilter, page: number,
     })
     .from(searchItems)
     .innerJoin(searchSources, and(eq(searchSources.id, searchItems.sourceId), eq(searchSources.roomId, roomId)))
-    .where(where)
+    .where(and(where, below))
     .orderBy(desc(searchItems.receivedAt), desc(searchItems.id))
-    .limit(REJECTED_PAGE)
-    .offset(offset);
+    .limit(REJECTED_PAGE + 1);
+  const items = found.slice(0, REJECTED_PAGE);
 
   const reviews = items.length
     ? await db
@@ -387,7 +422,7 @@ export async function listRejected(db: Db, filter: RejectedFilter, page: number,
     failed: screenState === 'error',
     reviews: byItem.get(item.itemId) ?? [],
   }));
-  return { rows, total, ...position };
+  return { rows, total, next: found.length > rows.length ? rows[rows.length - 1].itemId : null, fromStart: !last };
 }
 
 /** `reason`: null when not given, empty to erase it. `removed`: the finding is gone together with its mark. */
@@ -479,10 +514,15 @@ export async function promoteItem(db: Db, itemId: number, requestId: number, use
     if (request.state === 'archived') throw new AppError('search.errors.archived');
 
     const [match] = await tx
-      .select({ id: searchMatches.id, state: searchMatches.state })
+      .select({
+        id: searchMatches.id,
+        state: searchMatches.state,
+        rating: searchMatches.rating,
+        ratingReason: searchMatches.ratingReason,
+      })
       .from(searchMatches)
       .where(and(eq(searchMatches.roomId, roomId), eq(searchMatches.requestId, requestId), eq(searchMatches.itemId, itemId)));
-    const mark = { rating: 'good', ratingReason: null, ratedByUserId: userId, ratedAt: now, expiresAt: null } as const;
+    const mark = { rating: 'good', ratedByUserId: userId, ratedAt: now, expiresAt: null } as const;
     if (!match) {
       await tx
         .insert(searchMatches)
@@ -494,9 +534,11 @@ export async function promoteItem(db: Db, itemId: number, requestId: number, use
       match.state === 'error'
         ? ({ reason: 'manual', state: 'waiting', attempts: 0, claimToken: null, claimUntil: null } as const)
         : {};
+    // Asked again from a page that has not seen the reason, it takes nothing back: as in `rateMatch`.
+    const ratingReason = match.rating === 'good' ? match.ratingReason : null;
     await tx
       .update(searchMatches)
-      .set({ ...mark, ...requeue, hidden: false })
+      .set({ ...mark, ...requeue, ratingReason, hidden: false })
       .where(and(eq(searchMatches.id, match.id), eq(searchMatches.roomId, roomId)));
   }, IMMEDIATE);
 }
