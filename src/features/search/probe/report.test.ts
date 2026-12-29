@@ -1,10 +1,13 @@
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createFakeAi } from '../ai/fake';
 import { SEARCH_MODEL } from '../ai/models';
 import type { SearchAi } from '../ai/types';
 import { measure, type Measurement, type SetResult } from './measure';
 import { formatReport } from './report';
-import { run } from './run';
+import { run, takeAsked } from './run';
 
 const empty = (): SetResult => ({
   name: 'house',
@@ -254,6 +257,66 @@ describe('run', () => {
     release();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(fake.calls).toHaveLength(3);
+  });
+
+  const never = new Promise<void>(() => {});
+
+  it.each([true, false])('does nothing without an order (key: %s)', async (configured) => {
+    const ai = createFakeAi(() => ({ data: { adverts: [] } }), { configured });
+    const out = printed();
+    expect(await run(['--when-asked'], ai, out, never, async () => false)).toBe(0);
+    expect(ai.calls).toHaveLength(0);
+    expect(out.lines).toEqual(['Не заказано (нет файла data/probe-asked): ничего не запущено и не потрачено.']);
+    expect(out.errors).toHaveLength(0);
+  });
+
+  it('takes the order once, before the first call, and runs', async () => {
+    const ai = silent();
+    const out = printed();
+    const takenAfterCalls: number[] = [];
+    const take = async () => {
+      takenAfterCalls.push(ai.calls.length);
+      return true;
+    };
+    expect(await run(['--when-asked', '--set', 'sofa'], ai, out, never, take)).toBe(0);
+    expect(takenAfterCalls).toEqual([0]);
+    expect(ai.calls).toHaveLength(4);
+    expect(out.lines.join('\n')).toContain('Расход');
+  });
+
+  it('says there is no key when the run is ordered without one', async () => {
+    const ai = createFakeAi([], { configured: false });
+    const out = printed();
+    expect(await run(['--when-asked'], ai, out, never, async () => true)).toBe(1);
+    expect(ai.calls).toHaveLength(0);
+    expect(out.errors).toHaveLength(1);
+    expect(out.errors[0]).toContain('ключ');
+  });
+
+  it('does not ask for an order without the parameter or with a wrong one', async () => {
+    let asked = 0;
+    const take = async () => {
+      asked += 1;
+      return false;
+    };
+    expect(await run(['--set', 'sofa'], silent(), printed(), never, take)).toBe(0);
+    expect(await run(['--when-asked', '--fast'], silent(), printed(), never, take)).toBe(1);
+    expect(asked).toBe(0);
+  });
+
+  it('takes an order by removing its file, and only a missing file means no order', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'probe-asked-'));
+    try {
+      const file = join(dir, 'probe-asked');
+      expect(await takeAsked(file)).toBe(false);
+      await writeFile(file, '');
+      expect(await takeAsked(file)).toBe(true);
+      await expect(stat(file)).rejects.toThrow();
+      // a directory cannot be unlinked: any such failure must not pass for an order or for none
+      await expect(takeAsked(dir)).rejects.toThrow();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it.each([[['--usd', 'abc']], [['--usd', '0']], [['--usd']], [['--set', 'cars']], [['--fast']], [['house']]])(
