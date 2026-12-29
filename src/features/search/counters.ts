@@ -5,7 +5,7 @@ import { searchDailyRequests, searchDailySources } from '@/db/schema';
 /*
  * Daily counts of the search. They are kept apart from the adverts because adverts are
  * deleted by age while "how many came and what became of them" must stay. `day` is a UTC
- * day (`utcDay`). Both functions add to the day's row and make it when it is not there.
+ * day (`utcDay`). All of them add to the day's row and make it when it is not there.
  */
 
 type Writer = Pick<Db, 'insert'>;
@@ -31,20 +31,40 @@ function nothingToAdd(add: Record<string, number | undefined>): boolean {
 
 /** Adds to the counts of a source for a day. Takes a database handle or a transaction. */
 export async function countForSource(tx: Writer, roomId: number, day: string, sourceId: number, add: SourceCounts): Promise<void> {
-  if (nothingToAdd(add)) return;
+  await countForSources(tx, day, [{ ...add, roomId, sourceId }]);
+}
+
+/** What to add for one source; `countForSources` takes many of them at once. */
+export type SourceDay = SourceCounts & { roomId: number; sourceId: number };
+
+/** Adds to the counts of many sources for a day, in one statement. Takes a database handle or a transaction. */
+export async function countForSources(tx: Writer, day: string, rows: readonly SourceDay[]): Promise<void> {
+  const values = rows
+    .filter(({ received, repeats, dropped, screenedOut, expired }) => !nothingToAdd({ received, repeats, dropped, screenedOut, expired }))
+    .map(({ roomId, sourceId, received = 0, repeats = 0, dropped = 0, screenedOut = 0, expired = 0 }) => ({
+      roomId,
+      day,
+      sourceId,
+      received,
+      repeats,
+      dropped,
+      screenedOut,
+      expired,
+    }));
+  if (values.length === 0) return;
   const t = searchDailySources;
-  const { received = 0, repeats = 0, dropped = 0, screenedOut = 0, expired = 0 } = add;
   await tx
     .insert(t)
-    .values({ roomId, day, sourceId, received, repeats, dropped, screenedOut, expired })
+    .values(values)
     .onConflictDoUpdate({
       target: [t.roomId, t.day, t.sourceId],
+      // `excluded` is the row being inserted: each row adds its own numbers.
       set: {
-        received: sql`${t.received} + ${received}`,
-        repeats: sql`${t.repeats} + ${repeats}`,
-        dropped: sql`${t.dropped} + ${dropped}`,
-        screenedOut: sql`${t.screenedOut} + ${screenedOut}`,
-        expired: sql`${t.expired} + ${expired}`,
+        received: sql`${t.received} + excluded."received"`,
+        repeats: sql`${t.repeats} + excluded."repeats"`,
+        dropped: sql`${t.dropped} + excluded."dropped"`,
+        screenedOut: sql`${t.screenedOut} + excluded."screenedOut"`,
+        expired: sql`${t.expired} + excluded."expired"`,
       },
     });
 }

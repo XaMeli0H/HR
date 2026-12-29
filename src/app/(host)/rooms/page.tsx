@@ -1,5 +1,6 @@
 import { DoorOpen, Gauge } from 'lucide-react';
 import Link from 'next/link';
+import { after } from 'next/server';
 import { getLocale, getNow, getTranslations } from 'next-intl/server';
 import { Badge, buttonClass, Card, EmptyState, PageHeader, Table, Td, Th } from '@/components/ui';
 import { db } from '@/db';
@@ -8,6 +9,7 @@ import { CreateRoomButton } from '@/features/rooms/CreateRoomButton';
 import { HostPasswordButton } from '@/features/rooms/HostPasswordButton';
 import { RoomRowActions } from '@/features/rooms/RoomRowActions';
 import { listHosts, listRooms } from '@/features/rooms/service';
+import { cleanupIfDue } from '@/features/search/cleanup';
 import { MICRO_PER_USD } from '@/features/search/const';
 import { SEARCH_OFF, searchOfRooms } from '@/features/search/host';
 import { formatUsd, limitState } from '@/features/search/money';
@@ -25,6 +27,7 @@ export async function generateMetadata() {
 export default async function RoomsPage() {
   await requireHost();
   const now = (await getNow()).getTime();
+  after(() => cleanupIfDue(db, now));
   const [t, tSpeed, tSearch, locale, rooms, hosts, searches] = await Promise.all([
     getTranslations('rooms'),
     getTranslations('speed'),
@@ -88,6 +91,7 @@ export default async function RoomsPage() {
                         spent={formatUsd(search.spentMicroUsd, locale)}
                         limit={formatUsd((search.monthlyLimitUsd ?? 0) * MICRO_PER_USD, locale)}
                         state={limitState(search.spentMicroUsd, search.monthlyLimitUsd)}
+                        collected={search.collected}
                       />
                     </Td>
                     <Td label={t('createdAt')}>{formatDay(room.createdAt)}</Td>

@@ -93,7 +93,9 @@
     "title": "Căutare: {name}",
     "enabled": "Secțiunea „Căutare” este activată",
     "limit": "Limita lunară de cheltuieli pentru IA, $",
-    "limitHint": "Număr întreg de la 1 la 10 000. Analiza se oprește când suma rămasă nu mai ajunge pentru următoarea solicitare către IA — până luna următoare sau până când măriți limita."
+    "limitHint": "Număr întreg de la 1 la 10 000. Analiza se oprește când suma rămasă nu mai ajunge pentru următoarea solicitare către IA — până luna următoare sau până când măriți limita.",
+    "wipe": "Șterge datele colectate",
+    "wipeConfirm": "Ștergeți tot ce a colectat căutarea camerei „{name}”: cereri, anunțuri, rezultate, evaluări și statistici? Acțiunea nu poate fi anulată. Evidența cheltuielilor pentru IA rămâne."
   },
   "queue": {},
   "findings": {},

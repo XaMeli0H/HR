@@ -93,7 +93,9 @@
     "title": "Search: {name}",
     "enabled": "Search section is on",
     "limit": "Monthly AI spending limit, $",
-    "limitHint": "A whole number from 1 to 10000. The review stops when what is left is not enough for the next AI call — until the new month or until you raise the limit."
+    "limitHint": "A whole number from 1 to 10000. The review stops when what is left is not enough for the next AI call — until the new month or until you raise the limit.",
+    "wipe": "Erase collected data",
+    "wipeConfirm": "Erase everything the search of the room “{name}” has collected: requests, adverts, findings, ratings and totals? This cannot be undone. The record of AI spending stays."
   },
   "queue": {},
   "findings": {},

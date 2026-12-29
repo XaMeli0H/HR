@@ -2,8 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Badge, Button, Dialog, Field, FormError, Input, useActionForm } from '@/components/ui';
-import { setRoomSearchAction } from './hostActions';
+import { Badge, Button, ConfirmButton, Dialog, Field, FormError, Input, useActionForm } from '@/components/ui';
+import { setRoomSearchAction, wipeRoomSearchAction } from './hostActions';
 import type { LimitState } from './money';
 
 type SearchRoomCellProps = {
@@ -15,6 +15,8 @@ type SearchRoomCellProps = {
   spent: string;
   limit: string;
   state: LimitState;
+  /** there is something to erase */
+  collected: boolean;
 };
 
 function SettingsForm({
@@ -62,9 +64,18 @@ function SettingsForm({
 }
 
 /** The search of one room on the host's page: its state, the month's spending and the settings window. */
-export function SearchRoomCell({ id, name, enabled, monthlyLimitUsd, spent, limit, state }: SearchRoomCellProps) {
+export function SearchRoomCell({ id, name, enabled, monthlyLimitUsd, spent, limit, state, collected }: SearchRoomCellProps) {
   const t = useTranslations('search.host');
+  // Errors of the action come as full keys.
+  const tRoot = useTranslations();
   const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function wipe() {
+    const result = await wipeRoomSearchAction({ id });
+    setError(result.ok ? undefined : tRoot(result.error));
+  }
+
   return (
     <div className="flex flex-col items-start gap-1 max-sm:items-end">
       <Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? t('on') : t('off')}</Badge>
@@ -74,6 +85,13 @@ export function SearchRoomCell({ id, name, enabled, monthlyLimitUsd, spent, limi
       <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
         {t('configure')}
       </Button>
+      {/* Outside the settings window: closing a dialog inside it would close the window too. */}
+      {collected && (
+        <ConfirmButton size="sm" message={t('wipeConfirm', { name })} onConfirm={wipe}>
+          {t('wipe')}
+        </ConfirmButton>
+      )}
+      {error && <p className="text-danger w-max max-w-40 text-xs whitespace-normal max-sm:text-right">{error}</p>}
       <Dialog open={editing} onClose={() => setEditing(false)} title={t('title', { name })}>
         <SettingsForm id={id} enabled={enabled} monthlyLimitUsd={monthlyLimitUsd} onDone={() => setEditing(false)} />
       </Dialog>

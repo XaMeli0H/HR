@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BaseDb, Db } from '@/db';
 import { searchDailyRequests, searchDailySources, searchRequests, searchSources } from '@/db/schema';
 import { addTestRoom, createBaseTestDb } from '@/test/db';
-import { countForRequest, countForSource } from './counters';
+import { countForRequest, countForSource, countForSources } from './counters';
 
 const DAY = '2026-12-28';
 
@@ -88,6 +88,41 @@ describe('countForSource', () => {
       await countForSource(tx, a.roomId, DAY, source, { received: 1 });
     });
     expect((await sourceRows(a))[0].received).toBe(2);
+  });
+});
+
+describe('countForSources', () => {
+  it('adds to the day rows that are there and makes the others, each with its own numbers', async () => {
+    const one = await addSource(a, 'One');
+    const two = await addSource(a, 'Two');
+    const other = await addSource(b, 'Other');
+    const idle = await addSource(b, 'Idle');
+    await countForSource(a, a.roomId, DAY, one, { received: 10, repeats: 20, dropped: 30, screenedOut: 40, expired: 50 });
+    await countForSource(b, b.roomId, DAY, other, { received: 100, expired: 7 });
+
+    await countForSources(base, DAY, [
+      { roomId: a.roomId, sourceId: one, received: 1, dropped: 3, expired: 5 },
+      { roomId: a.roomId, sourceId: two, repeats: 2, screenedOut: 4 },
+      { roomId: b.roomId, sourceId: other, expired: 6 },
+      { roomId: b.roomId, sourceId: idle, received: 0, expired: 0 },
+    ]);
+
+    expect((await sourceRows(a)).sort((x, y) => x.sourceId - y.sourceId)).toEqual([
+      { roomId: a.roomId, day: DAY, sourceId: one, received: 11, repeats: 20, dropped: 33, screenedOut: 40, expired: 55 },
+      { roomId: a.roomId, day: DAY, sourceId: two, received: 0, repeats: 2, dropped: 0, screenedOut: 4, expired: 0 },
+    ]);
+    expect(await sourceRows(b)).toEqual([
+      { roomId: b.roomId, day: DAY, sourceId: other, received: 100, repeats: 0, dropped: 0, screenedOut: 0, expired: 13 },
+    ]);
+  });
+
+  it('asks the database nothing when there is nothing to add', async () => {
+    const source = await addSource(a, 'Group');
+    const insert = vi.spyOn(base, 'insert');
+    await countForSources(base, DAY, []);
+    await countForSources(base, DAY, [{ roomId: a.roomId, sourceId: source }]);
+    expect(insert).not.toHaveBeenCalled();
+    expect(await sourceRows(a)).toEqual([]);
   });
 });
 
