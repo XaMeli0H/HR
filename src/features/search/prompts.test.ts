@@ -102,6 +102,12 @@ describe('the rules', () => {
     'When no "must" is about the place, another place is no reason to leave a request out',
     'When only "looking" names a price or another property, a difference in it is no reason either',
     'unless "author" or a "must" says that such firms are wanted',
+    'is no reason to leave a request out, neither for a "must" about having them nor for an "exclude" about lacking them',
+    "A person's papers, such as a passport, a visa or a work permit, can be on their way",
+    'but is getting or renewing them, is waiting for them or asks for help with them, as newcomers do, is no reason to leave a request out',
+    'Under such a condition, and only then, it is a reason when the author means to do without them, as somebody on a tourist visa who works for cash, or looks for an employer or an agency that will arrange them',
+    'When you cannot tell which it is, name the request',
+    'A driving licence, a trade or experience that a "must" asks for and the author does not have yet, still learning or not, is the opposite, said plainly, unless a licence is only being renewed, replaced or exchanged',
   ])('of the screen say: %s', (phrase) => {
     expect(SCREEN_RULES).toContain(phrase);
   });
@@ -126,6 +132,15 @@ describe('the rules', () => {
     'nobody asks about an advert that is turned down',
     'unless "author" or a "must" says that such firms are wanted',
     'A district or a town nearby is not otherwise, and neither is the place where somebody who looks for work lives now',
+    "A person's papers, such as a passport, a visa or a work permit, can be on their way",
+    'answer "unknown" to a condition about having them or about lacking them',
+    'but is getting or renewing them, is waiting for them or asks for help with them, as newcomers do, answer "unknown"',
+    'say in the explanation that they are on their way or that the person asks for help with them',
+    'A condition that itself speaks of papers being ready or on their way is answered like any other. So is a condition about needing help with them',
+    'When the person means to do without them, as somebody on a tourist visa who works for cash, or looks for an employer or an agency that will arrange them, the person lacks them',
+    'When you cannot tell which it is, answer "unknown"',
+    'A driving licence, a trade or experience that the person does not have yet, still learning or not, is lacking too, unless a licence is only being renewed, replaced or exchanged',
+    'so that an unknown "sought", the unknown "must" conditions and papers not ready yet become clear',
   ])('of the review say: %s', (phrase) => {
     expect(REVIEW_RULES).toContain(phrase);
   });
