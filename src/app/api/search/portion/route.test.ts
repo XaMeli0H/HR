@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { and, eq, sql } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { closeDb, createDb, type BaseDb, type Db } from '@/db';
 import { migrate } from '@/db/migrate';
 import { searchItems, searchSources } from '@/db/schema';
 import { createFakeAi, type FakeAi } from '@/features/search/ai/fake';
+import { cleanupIfDue } from '@/features/search/cleanup';
 import { AI_TIMEOUT_MS, DAY_MS, PORTION_MS } from '@/features/search/const';
+import type { PortionReport } from '@/features/search/portion';
 import { queueState } from '@/features/search/queue';
+import { readAnswer } from '@/features/search/queueView';
 import { createRequest } from '@/features/search/requests';
 import { setSearchSettings } from '@/features/search/settings';
 import type { SessionUser } from '@/lib/auth';
@@ -24,7 +27,17 @@ const made = vi.hoisted(() => ({
   later: [] as unknown[],
   /** what `after` throws instead of keeping a task */
   laterFails: null as Error | null,
+  /** stands in for the portion, for the tests that decide how long it takes */
+  portion: null as (() => Promise<PortionReport>) | null,
 }));
+vi.mock(import('@/features/search/portion'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, runPortion: (...args) => (made.portion ? made.portion() : actual.runPortion(...args)) };
+});
+vi.mock(import('@/features/search/cleanup'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, cleanupIfDue: vi.fn(actual.cleanupIfDue) };
+});
 vi.mock(import('@/lib/auth'), async (importOriginal) => ({
   ...(await importOriginal()),
   getCurrentUser: async () => made.user,
@@ -72,6 +85,8 @@ beforeEach(async () => {
   made.user = { id: 1, login: 'boss', name: 'Boss', isHost: false, roomId: db.roomId, roomName: 'Room A' };
   made.later = [];
   made.laterFails = null;
+  made.portion = null;
+  vi.mocked(cleanupIfDue).mockClear();
 });
 
 afterEach(async () => {
@@ -133,7 +148,7 @@ describe('POST /api/search/portion: refusals', () => {
   async function expectRefusal(response: Response, status: number, error: string): Promise<void> {
     expect(response.status).toBe(status);
     expect(await response.json()).toEqual({ ok: false, error });
-    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('cache-control')).toBe('no-store, no-transform');
     expect(ai.calls).toHaveLength(0);
     expect(await queueState(db, Date.now())).toEqual(WAITING);
     expect(made.later).toHaveLength(0);
@@ -179,7 +194,7 @@ describe('POST /api/search/portion', () => {
     const response = await POST(portionRequest(headers));
 
     expect(response.status).toBe(200);
-    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('cache-control')).toBe('no-store, no-transform');
     expect(await response.json()).toEqual({
       ok: true,
       data: { screened: 1, reviewed: 1, stopped: null, queue: { ...WAITING, waitingItems: 0 } },
@@ -208,7 +223,7 @@ describe('POST /api/search/portion', () => {
 
       expect(response.status).toBe(500);
       expect(await response.json()).toEqual({ ok: false, error: 'common.errors.unknown' });
-      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.headers.get('cache-control')).toBe('no-store, no-transform');
       expect(logged).toHaveBeenCalledOnce();
       expect(made.later).toHaveLength(0);
     } finally {
@@ -261,5 +276,148 @@ describe('POST /api/search/portion', () => {
 
   it('has the time to finish the calls a portion starts last', () => {
     expect(maxDuration * 1000).toBeGreaterThan(PORTION_MS + AI_TIMEOUT_MS);
+  });
+});
+
+describe('POST /api/search/portion: a portion that takes long', () => {
+  const REPORT: PortionReport = { screened: 1, reviewed: 0, stopped: null, queue: { ...WAITING, waitingItems: 0 } };
+  let logged: MockInstance<typeof console.error>;
+
+  beforeEach(() => {
+    // Only the timers: the database and the form are read for real.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    logged.mockRestore();
+    vi.useRealTimers();
+  });
+
+  /** A request whose portion has started and ends when the test says. */
+  async function startPortion() {
+    const portion = Promise.withResolvers<PortionReport>();
+    const started = Promise.withResolvers<void>();
+    made.portion = () => {
+      started.resolve();
+      return portion.promise;
+    };
+    const answer = { response: null as Response | null };
+    const pending = POST(portionRequest()).then((response) => (answer.response = response));
+    await started.promise;
+    return { portion, pending, answer };
+  }
+
+  const sweep = () => (made.later[0] as () => Promise<void>)();
+  const text = (chunk: { value?: Uint8Array }) => new TextDecoder().decode(chunk.value);
+
+  it('answers a portion done within 10 s with nothing but the JSON', async () => {
+    const { portion, pending, answer } = await startPortion();
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(answer.response).toBeNull();
+    portion.resolve(REPORT);
+
+    const response = await pending;
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store, no-transform');
+    expect(await response.text()).toBe(JSON.stringify({ ok: true, data: REPORT }));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('sends a space at the 10th second and every 10 s after, then the report', async () => {
+    const { portion, pending, answer } = await startPortion();
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(answer.response).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(answer.response).not.toBeNull();
+
+    const response = await pending;
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/json');
+    expect(response.headers.get('cache-control')).toBe('no-store, no-transform');
+    const copy = response.clone();
+    const reader = response.body!.getReader();
+    expect(text(await reader.read())).toBe(' ');
+
+    let second: string | null = null;
+    const next = reader.read().then((chunk) => (second = text(chunk)));
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(second).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await next).toBe(' ');
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    portion.resolve(REPORT);
+    expect(text(await reader.read())).toBe(JSON.stringify({ ok: true, data: REPORT }));
+    expect((await reader.read()).done).toBe(true);
+    const body: unknown = await copy.json();
+    expect(body).toEqual({ ok: true, data: REPORT });
+    expect(readAnswer(body)).toEqual({ type: 'report', report: REPORT });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('tells a late failure in the body alone, logs it once and starts no cleanup', async () => {
+    const { portion, pending } = await startPortion();
+    await vi.advanceTimersByTimeAsync(15_000);
+    const response = await pending;
+    const broken = new Error('broken portion');
+    portion.reject(broken);
+
+    const body: unknown = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store, no-transform');
+    expect(body).toEqual({ ok: false, error: 'common.errors.unknown' });
+    expect(readAnswer(body)).toEqual({ type: 'refused', error: 'common.errors.unknown' });
+    await sweep();
+    expect(cleanupIfDue).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledExactlyOnceWith(broken);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('sweeps once, and only after the portion has ended', async () => {
+    const { portion, pending } = await startPortion();
+    await vi.advanceTimersByTimeAsync(15_000);
+    const response = await pending;
+    expect(made.later).toHaveLength(1);
+    const swept = sweep();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cleanupIfDue).not.toHaveBeenCalled();
+
+    portion.resolve(REPORT);
+    await swept;
+
+    expect(cleanupIfDue).toHaveBeenCalledOnce();
+    await response.text();
+  });
+
+  it('finishes and sweeps after the page is closed, writing to nobody', async () => {
+    const { portion, pending } = await startPortion();
+    await vi.advanceTimersByTimeAsync(15_000);
+    const reader = (await pending).body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    expect(vi.getTimerCount()).toBe(0);
+    const swept = sweep();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(cleanupIfDue).not.toHaveBeenCalled();
+
+    portion.resolve(REPORT);
+    await swept;
+
+    expect(cleanupIfDue).toHaveBeenCalledOnce();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it('gives a late report even when the cleanup cannot be arranged', async () => {
+    made.laterFails = new Error('nowhere to wait');
+    const { portion, pending } = await startPortion();
+    await vi.advanceTimersByTimeAsync(10_000);
+    const response = await pending;
+    portion.resolve(REPORT);
+
+    expect(await response.json()).toEqual({ ok: true, data: REPORT });
+    expect(logged).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^search: /), made.laterFails);
   });
 });
