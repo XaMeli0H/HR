@@ -1,0 +1,728 @@
+import { and, eq } from 'drizzle-orm';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { BaseDb, Db } from '@/db';
+import { searchItems, searchMatches, searchRequests, searchSources, users } from '@/db/schema';
+import { addTestRoom, createBaseTestDb } from '@/test/db';
+import { DAY_MS, FINDING_TTL_MS, RATING_REASON_MAX } from './const';
+import {
+  FINDINGS_PAGE,
+  findingCounts,
+  hideMatch,
+  listFindings,
+  listRejected,
+  promoteItem,
+  rateMatch,
+  REJECTED_PAGE,
+  type FindingsFilter,
+  type RejectedFilter,
+} from './findings';
+import { foldText } from './text';
+
+const NOW = Date.UTC(2026, 11, 29, 12);
+const LATER = NOW + DAY_MS;
+
+let base: BaseDb;
+let a: Db;
+let b: Db;
+let userA: number;
+let userB: number;
+let sourceA: number;
+let sourceB: number;
+let requestA: number;
+let requestB: number;
+let serial = 0;
+
+async function addUser(db: Db, name: string): Promise<number> {
+  const [row] = await db
+    .insert(users)
+    .values({ login: name.toLowerCase(), name, passwordHash: 'x', roomId: db.roomId })
+    .returning({ id: users.id });
+  return row.id;
+}
+
+async function addSource(db: Db, title: string): Promise<number> {
+  const [row] = await db
+    .insert(searchSources)
+    .values({ roomId: db.roomId, kind: 'manual', externalId: title.toLowerCase(), title, createdAt: NOW })
+    .returning({ id: searchSources.id });
+  return row.id;
+}
+
+async function addRequest(db: Db, title: string, extra: Partial<typeof searchRequests.$inferInsert> = {}): Promise<number> {
+  const [row] = await db
+    .insert(searchRequests)
+    .values({
+      roomId: db.roomId,
+      kind: 'other',
+      title,
+      text: title,
+      brief: { looking: title, author: '', geography: '', languages: '', extract: [] },
+      createdAt: NOW,
+      updatedAt: NOW,
+      ...extra,
+    })
+    .returning({ id: searchRequests.id });
+  return row.id;
+}
+
+type ItemExtra = Partial<typeof searchItems.$inferInsert>;
+
+/** A first advert the screen has already been through. */
+async function addItem(db: Db, sourceId: number, extra: ItemExtra = {}): Promise<number> {
+  serial += 1;
+  const text = extra.text === undefined ? `Advert number ${serial}` : extra.text;
+  const [row] = await db
+    .insert(searchItems)
+    .values({
+      roomId: db.roomId,
+      sourceId,
+      externalId: `e${serial}`,
+      receivedAt: NOW - DAY_MS,
+      textHash: `h${serial}`,
+      screenState: 'done',
+      expiresAt: NOW + 10 * DAY_MS,
+      ...extra,
+      text,
+      folded: text === null ? null : foldText(text),
+    })
+    .returning({ id: searchItems.id });
+  return row.id;
+}
+
+type MatchExtra = Partial<typeof searchMatches.$inferInsert>;
+
+/** A reviewed pair that fits, unless told otherwise. */
+async function addMatch(db: Db, requestId: number, itemId: number, extra: MatchExtra = {}): Promise<number> {
+  const [row] = await db
+    .insert(searchMatches)
+    .values({
+      roomId: db.roomId,
+      requestId,
+      itemId,
+      reason: 'screen',
+      state: 'done',
+      verdict: 'fits',
+      requestVersion: 1,
+      createdAt: NOW,
+      reviewedAt: NOW,
+      expiresAt: NOW + 30 * DAY_MS,
+      ...extra,
+    })
+    .returning({ id: searchMatches.id });
+  return row.id;
+}
+
+/** A finding of request A with an advert of its own. */
+async function addFinding(match: MatchExtra = {}, item: ItemExtra = {}) {
+  const itemId = await addItem(a, sourceA, item);
+  return { itemId, matchId: await addMatch(a, requestA, itemId, match) };
+}
+
+async function matchRow(id: number) {
+  const [row] = await base.select().from(searchMatches).where(and(eq(searchMatches.id, id), eq(searchMatches.roomId, a.roomId)));
+  return row;
+}
+
+async function pairRows(db: Db, itemId: number) {
+  return db.select().from(searchMatches).where(and(eq(searchMatches.roomId, db.roomId), eq(searchMatches.itemId, itemId)));
+}
+
+const found = async (filter: Partial<FindingsFilter> = {}, db: Db = a) =>
+  (await listFindings(db, { show: 'new', ...filter }, 1, NOW)).rows.map((row) => row.id);
+const rejected = async (filter: RejectedFilter = {}, db: Db = a) =>
+  (await listRejected(db, filter, 1, NOW)).rows.map((row) => row.itemId);
+
+beforeEach(async () => {
+  base = await createBaseTestDb();
+  a = await addTestRoom(base, 'A');
+  b = await addTestRoom(base, 'B');
+  userA = await addUser(a, 'Anna');
+  userB = await addUser(b, 'Boris');
+  sourceA = await addSource(a, 'Group');
+  sourceB = await addSource(b, 'Other group');
+  requestA = await addRequest(a, 'Flat');
+  requestB = await addRequest(b, 'Welder');
+});
+
+describe('listFindings', () => {
+  it('takes reviewed fits and maybe, and whatever a person rated good', async () => {
+    const fits = await addFinding();
+    const maybe = await addFinding({ verdict: 'maybe' });
+    await addFinding({ verdict: 'no' });
+    await addFinding({ state: 'waiting' });
+    await addFinding({ state: 'error', verdict: null });
+    const byHand = await addFinding({ state: 'waiting', verdict: null, rating: 'good', ratedAt: NOW, expiresAt: null });
+
+    expect((await found()).sort()).toEqual([fits.matchId, maybe.matchId].sort());
+    expect(await found({ show: 'good' })).toEqual([byHand.matchId]);
+  });
+
+  it('keeps a finding whose advert has run out, and drops one that has run out itself', async () => {
+    const alive = await addFinding({}, { expiresAt: NOW - 1 });
+    await addFinding({ expiresAt: NOW });
+    await addFinding({ expiresAt: NOW - 1, rating: 'good' });
+
+    expect(await found()).toEqual([alive.matchId]);
+    expect(await found({ show: 'good' })).toEqual([]);
+  });
+
+  it('splits by rating and the hidden flag', async () => {
+    const fresh = await addFinding();
+    const good = await addFinding({ rating: 'good', ratedAt: NOW, expiresAt: null });
+    const bad = await addFinding({ rating: 'bad', ratedAt: NOW, expiresAt: null });
+    const hiddenNew = await addFinding({ hidden: true });
+    const hiddenGood = await addFinding({ hidden: true, rating: 'good', ratedAt: NOW + 1, expiresAt: null });
+
+    expect(await found()).toEqual([fresh.matchId]);
+    expect(await found({ show: 'good' })).toEqual([good.matchId]);
+    expect(await found({ show: 'bad' })).toEqual([bad.matchId]);
+    expect(await found({ show: 'hidden' })).toEqual([hiddenGood.matchId, hiddenNew.matchId]);
+  });
+
+  it('narrows by request and by verdict', async () => {
+    const other = await addRequest(a, 'Room');
+    const fits = await addFinding();
+    const maybe = await addFinding({ verdict: 'maybe' });
+    const elsewhere = await addMatch(a, other, await addItem(a, sourceA));
+
+    expect((await found({ requestId: other }))).toEqual([elsewhere]);
+    expect(await found({ requestId: requestA, verdict: 'maybe' })).toEqual([maybe.matchId]);
+    expect((await found({ verdict: 'fits' })).sort()).toEqual([fits.matchId, elsewhere].sort());
+  });
+
+  it('orders the new ones by verdict, score, review time and id', async () => {
+    const maybe = await addFinding({ verdict: 'maybe', score: 99 });
+    const noScore = await addFinding({ score: null, reviewedAt: NOW + 5 });
+    const low = await addFinding({ score: 10 });
+    const highFirst = await addFinding({ score: 80 });
+    const highSecond = await addFinding({ score: 80 });
+    const highOld = await addFinding({ score: 80, reviewedAt: NOW - 1 });
+
+    expect(await found()).toEqual(
+      [highSecond, highFirst, highOld, low, noScore, maybe].map((row) => row.matchId),
+    );
+  });
+
+  it('orders the rest by the time of the rating, or of the review without one', async () => {
+    const early = await addFinding({ hidden: true, rating: 'bad', ratedAt: NOW - 10, reviewedAt: NOW + 10 });
+    const unrated = await addFinding({ hidden: true, reviewedAt: NOW - 5 });
+    const late = await addFinding({ hidden: true, rating: 'good', ratedAt: NOW, reviewedAt: NOW - 100 });
+    const tie = await addFinding({ hidden: true, reviewedAt: NOW - 5 });
+
+    expect(await found({ show: 'hidden' })).toEqual([late, tie, unrated, early].map((row) => row.matchId));
+  });
+
+  it('reads the pages in the database and clamps the number', async () => {
+    for (let i = 0; i < FINDINGS_PAGE + 2; i++) await addFinding({ score: i });
+
+    const first = await listFindings(a, { show: 'new' }, 1, NOW);
+    expect(first).toMatchObject({ total: FINDINGS_PAGE + 2, page: 1, pageCount: 2 });
+    expect(first.rows).toHaveLength(FINDINGS_PAGE);
+    const beyond = await listFindings(a, { show: 'new' }, 99, NOW);
+    expect(beyond.page).toBe(2);
+    expect(beyond.rows.map((row) => row.score)).toEqual([1, 0]);
+    expect((await listFindings(a, { show: 'new' }, Number.NaN, NOW)).page).toBe(1);
+    expect((await listFindings(a, { show: 'new' }, -3, NOW)).page).toBe(1);
+    expect(await listFindings(a, { show: 'bad' }, 4, NOW)).toEqual({ rows: [], total: 0, page: 1, pageCount: 1 });
+  });
+
+  it('gives the whole finding', async () => {
+    const answers = [{ conditionId: 1, kind: 'must' as const, text: 'Two rooms', answer: 'yes' as const, quote: '2 rooms' }];
+    const { itemId, matchId } = await addFinding(
+      {
+        score: 70,
+        explanation: 'why',
+        toClarify: 'price',
+        answers,
+        facts: [{ key: 'price', value: '300' }],
+        contacts: [{ type: 'phone', value: '+37360000000' }],
+        rating: 'good',
+        ratingReason: 'nice',
+        ratedByUserId: userA,
+        ratedAt: NOW,
+        expiresAt: null,
+      },
+      { authorName: 'Ion', url: 'https://example.com/1', postedAt: NOW - 2 * DAY_MS, similar: true },
+    );
+
+    const [finding] = (await listFindings(a, { show: 'good' }, 1, NOW)).rows;
+    expect(finding).toEqual({
+      id: matchId,
+      itemId,
+      request: { id: requestA, title: 'Flat', kind: 'other', state: 'active' },
+      reason: 'screen',
+      state: 'done',
+      verdict: 'fits',
+      score: 70,
+      explanation: 'why',
+      toClarify: 'price',
+      answers,
+      facts: [{ key: 'price', value: '300' }],
+      contacts: [{ type: 'phone', value: '+37360000000' }],
+      rating: 'good',
+      ratingReason: 'nice',
+      ratedByName: 'Anna',
+      ratedAt: NOW,
+      hidden: false,
+      outdated: false,
+      text: expect.stringContaining('Advert number'),
+      authorName: 'Ion',
+      url: 'https://example.com/1',
+      postedAt: NOW - 2 * DAY_MS,
+      receivedAt: NOW - DAY_MS,
+      source: { id: sourceA, title: 'Group', url: null, kind: 'manual' },
+      otherSources: 0,
+      similar: true,
+    });
+  });
+
+  it('gives empty lists and an empty text for what is not there yet', async () => {
+    await addFinding({ state: 'waiting', verdict: null, rating: 'good', requestVersion: null }, { text: null });
+
+    const [finding] = (await listFindings(a, { show: 'good' }, 1, NOW)).rows;
+    expect(finding).toMatchObject({ answers: [], facts: [], contacts: [], text: '', ratedByName: null, outdated: false });
+  });
+
+  it('marks a review made under older conditions', async () => {
+    const changed = await addRequest(a, 'Changed', { version: 3 });
+    await addMatch(a, changed, await addItem(a, sourceA), { requestVersion: 2 });
+
+    expect((await listFindings(a, { show: 'new' }, 1, NOW)).rows[0].outdated).toBe(true);
+  });
+
+  it('counts the other sources that brought the same advert, each once', async () => {
+    const { itemId } = await addFinding();
+    const second = await addSource(a, 'Second');
+    const third = await addSource(a, 'Third');
+    for (const source of [sourceA, second, second, third]) await addItem(a, source, { sameAsId: itemId, text: null });
+
+    expect((await listFindings(a, { show: 'new' }, 1, NOW)).rows[0].otherSources).toBe(2);
+  });
+});
+
+describe('findingCounts', () => {
+  it('counts each request by where the finding is shown', async () => {
+    const other = await addRequest(a, 'Room');
+    await addRequest(a, 'Empty');
+    await addFinding();
+    await addFinding();
+    await addFinding({ rating: 'good', expiresAt: null });
+    await addFinding({ rating: 'bad' });
+    await addFinding({ rating: 'bad', hidden: true });
+    await addFinding({ verdict: 'no' });
+    await addFinding({ expiresAt: NOW });
+    await addMatch(a, other, await addItem(a, sourceA), { hidden: true });
+
+    expect(await findingCounts(a, NOW)).toEqual(
+      new Map([
+        [requestA, { new: 2, good: 1, bad: 1, hidden: 1 }],
+        [other, { new: 0, good: 0, bad: 0, hidden: 1 }],
+      ]),
+    );
+  });
+});
+
+describe('listRejected', () => {
+  it('shows screened first adverts that are still kept and found nothing', async () => {
+    const screenedOut = await addItem(a, sourceA);
+    const gaveUp = await addItem(a, sourceA, { screenState: 'error', receivedAt: NOW });
+    await addItem(a, sourceA, { screenState: 'waiting' });
+    await addItem(a, sourceA, { screenState: 'taken' });
+    await addItem(a, sourceA, { expiresAt: NOW });
+    await addItem(a, sourceA, { sameAsId: screenedOut, text: null });
+    await addFinding();
+
+    const page = await listRejected(a, {}, 1, NOW);
+    expect(page.rows.map((row) => [row.itemId, row.failed, row.reviews])).toEqual([
+      [gaveUp, true, []],
+      [screenedOut, false, []],
+    ]);
+  });
+
+  it('gives the advert with what the reviews said', async () => {
+    const other = await addRequest(a, 'Room');
+    const itemId = await addItem(a, sourceA, { authorName: 'Ion', url: 'https://example.com/2', postedAt: NOW - 5 });
+    const second = await addSource(a, 'Second');
+    await addItem(a, second, { sameAsId: itemId, text: null });
+    const failed = await addMatch(a, other, itemId, { state: 'error', verdict: null });
+    const turnedDown = await addMatch(a, requestA, itemId, { verdict: 'no', explanation: 'no rooms' });
+
+    const [row] = (await listRejected(a, {}, 1, NOW)).rows;
+    expect(row).toEqual({
+      itemId,
+      text: expect.stringContaining('Advert number'),
+      authorName: 'Ion',
+      url: 'https://example.com/2',
+      postedAt: NOW - 5,
+      receivedAt: NOW - DAY_MS,
+      source: { id: sourceA, title: 'Group', url: null, kind: 'manual' },
+      otherSources: 1,
+      similar: false,
+      failed: false,
+      reviews: [
+        { matchId: turnedDown, requestId: requestA, requestTitle: 'Flat', state: 'done', explanation: 'no rooms' },
+        { matchId: failed, requestId: other, requestTitle: 'Room', state: 'error', explanation: null },
+      ],
+    });
+  });
+
+  it('holds back an advert with a pair still waiting for review', async () => {
+    const other = await addRequest(a, 'Room');
+    const waiting = await addItem(a, sourceA);
+    await addMatch(a, requestA, waiting, { verdict: 'no' });
+    await addMatch(a, other, waiting, { state: 'waiting', verdict: null });
+    const taken = await addItem(a, sourceA);
+    await addMatch(a, requestA, taken, { state: 'taken', verdict: null });
+
+    expect(await rejected()).toEqual([]);
+    expect(await rejected({ requestId: requestA })).toEqual([waiting]);
+  });
+
+  it('does not wait for the review of an archived request', async () => {
+    const archived = await addRequest(a, 'Archived', { state: 'archived' });
+    const itemId = await addItem(a, sourceA);
+    await addMatch(a, requestA, itemId, { verdict: 'no' });
+    await addMatch(a, archived, itemId, { state: 'waiting', verdict: null });
+
+    expect(await rejected()).toEqual([itemId]);
+    expect(await rejected({ requestId: requestA })).toEqual([itemId]);
+  });
+
+  it('waits for the review of a paused request', async () => {
+    const paused = await addRequest(a, 'Paused', { state: 'paused' });
+    const itemId = await addItem(a, sourceA);
+    await addMatch(a, requestA, itemId, { verdict: 'no' });
+    await addMatch(a, paused, itemId, { state: 'waiting', verdict: null });
+
+    expect(await rejected()).toEqual([]);
+  });
+
+  it('shows a finding of one request among the rejected of another only under its filter', async () => {
+    const other = await addRequest(a, 'Room');
+    const itemId = await addItem(a, sourceA, { seenBy: [requestA, other] });
+    await addMatch(a, requestA, itemId);
+
+    expect(await rejected()).toEqual([]);
+    expect(await rejected({ requestId: requestA })).toEqual([]);
+    expect(await rejected({ requestId: other })).toEqual([itemId]);
+  });
+
+  it('takes for a request what was reviewed and turned down or only screened for it', async () => {
+    const other = await addRequest(a, 'Room');
+    const turnedDown = await addItem(a, sourceA, { receivedAt: NOW - 1 });
+    const match = await addMatch(a, requestA, turnedDown, { verdict: 'no' });
+    await addMatch(a, other, turnedDown, { verdict: 'no' });
+    const failed = await addItem(a, sourceA, { receivedAt: NOW - 2 });
+    await addMatch(a, requestA, failed, { state: 'error', verdict: null });
+    const screened = await addItem(a, sourceA, { receivedAt: NOW - 3, seenBy: [other, requestA] });
+    const elsewhere = await addItem(a, sourceA, { seenBy: [other] });
+    await addMatch(a, other, elsewhere, { verdict: 'no' });
+    await addItem(a, sourceA);
+
+    const page = await listRejected(a, { requestId: requestA }, 1, NOW);
+    expect(page.rows.map((row) => row.itemId)).toEqual([turnedDown, failed, screened]);
+    expect(page.total).toBe(3);
+    expect(page.rows[0].reviews.map((review) => review.matchId)).toEqual([match]);
+  });
+
+  it('looks for every word, folded, taking % _ and \\ literally', async () => {
+    const flat = await addItem(a, sourceA, { text: 'Сдаётся КВАРТИРА в центре, скидка 10%', receivedAt: NOW });
+    const snake = await addItem(a, sourceA, { text: 'write to ivan_petrov, path c:\\flat' });
+    await addItem(a, sourceA, { text: 'Сдается дом, 100 евро, ivanXpetrov' });
+
+    expect(await rejected({ query: 'квартира СДАЁТСЯ' })).toEqual([flat]);
+    expect(await rejected({ query: '10%' })).toEqual([flat]);
+    expect(await rejected({ query: 'ivan_petrov' })).toEqual([snake]);
+    expect(await rejected({ query: 'c:\\flat' })).toEqual([snake]);
+    expect(await rejected({ query: 'квартира гараж' })).toEqual([]);
+    expect(await rejected({ query: '   ' })).toHaveLength(3);
+  });
+
+  it('uses no more than ten words of the query', async () => {
+    const item = await addItem(a, sourceA, { text: 'one two three four five six seven eight nine ten' });
+
+    expect(await rejected({ query: 'one two three four five six seven eight nine ten absent' })).toEqual([item]);
+  });
+
+  it('orders by arrival and reads pages', async () => {
+    const ids: number[] = [];
+    for (let i = 0; i < REJECTED_PAGE + 1; i++) ids.push(await addItem(a, sourceA, { receivedAt: NOW - 100 }));
+    const newest = await addItem(a, sourceA, { receivedAt: NOW });
+
+    const first = await listRejected(a, {}, 1, NOW);
+    expect(first).toMatchObject({ total: REJECTED_PAGE + 2, page: 1, pageCount: 2 });
+    expect(first.rows.slice(0, 2).map((row) => row.itemId)).toEqual([newest, ids[ids.length - 1]]);
+    const beyond = await listRejected(a, {}, 9, NOW);
+    expect(beyond.page).toBe(2);
+    expect(beyond.rows.map((row) => row.itemId)).toEqual([ids[1], ids[0]]);
+    expect(await listRejected(a, { query: 'absent' }, 3, NOW)).toEqual({ rows: [], total: 0, page: 1, pageCount: 1 });
+  });
+});
+
+describe('rateMatch', () => {
+  it('stores the mark, who gave it and when, and keeps the finding for good', async () => {
+    const { matchId } = await addFinding();
+
+    await rateMatch(a, matchId, 'bad', '  too far  ', userA, LATER);
+
+    expect(await matchRow(matchId)).toMatchObject({
+      rating: 'bad',
+      ratingReason: 'too far',
+      ratedByUserId: userA,
+      ratedAt: LATER,
+      expiresAt: null,
+    });
+  });
+
+  it('cuts a long reason and drops an empty one', async () => {
+    const { matchId } = await addFinding();
+
+    await rateMatch(a, matchId, 'good', 'word '.repeat(200), userA, NOW);
+    const reason = (await matchRow(matchId)).ratingReason!;
+    expect(reason.length).toBeLessThanOrEqual(RATING_REASON_MAX);
+    expect(reason.endsWith('word')).toBe(true);
+
+    await rateMatch(a, matchId, 'good', '   ', userA, NOW);
+    expect((await matchRow(matchId)).ratingReason).toBeNull();
+  });
+
+  it('gives an unrated finding its term back by the verdict', async () => {
+    const cleared = { rating: 'none', ratingReason: null, ratedByUserId: null, ratedAt: null };
+    for (const verdict of ['fits', 'maybe'] as const) {
+      const { matchId } = await addFinding({ verdict, rating: 'good', ratingReason: 'x', ratedByUserId: userA, ratedAt: NOW });
+      await rateMatch(a, matchId, 'none', 'ignored', userA, LATER);
+      expect(await matchRow(matchId)).toMatchObject({ ...cleared, expiresAt: LATER + FINDING_TTL_MS });
+    }
+    const { matchId } = await addFinding({ verdict: 'no', rating: 'good', expiresAt: null }, { expiresAt: NOW + 7 });
+    await rateMatch(a, matchId, 'none', null, userA, LATER);
+    expect(await matchRow(matchId)).toMatchObject({ ...cleared, expiresAt: NOW + 7 });
+  });
+
+  it('removes a pair made by hand and not reviewed yet when the person changes their mind', async () => {
+    for (const rating of ['none', 'bad'] as const) {
+      for (const state of ['waiting', 'taken', 'error'] as const) {
+        const { matchId } = await addFinding({ reason: 'manual', state, verdict: null, rating: 'good' });
+        await rateMatch(a, matchId, rating, null, userA, NOW);
+        expect(await matchRow(matchId)).toBeUndefined();
+      }
+    }
+  });
+
+  it('keeps a reviewed manual pair and an unreviewed pair of the screen', async () => {
+    const manual = await addFinding({ reason: 'manual', rating: 'good' });
+    const screen = await addFinding({ state: 'waiting', verdict: null, rating: 'good' });
+
+    await rateMatch(a, manual.matchId, 'bad', null, userA, NOW);
+    await rateMatch(a, screen.matchId, 'bad', null, userA, NOW);
+
+    expect((await matchRow(manual.matchId)).rating).toBe('bad');
+    expect((await matchRow(screen.matchId)).rating).toBe('bad');
+  });
+
+  it('keeps an unreviewed manual pair that is still rated good', async () => {
+    const { matchId } = await addFinding({ reason: 'manual', state: 'waiting', verdict: null, rating: 'good' });
+
+    await rateMatch(a, matchId, 'good', 'close to work', userA, NOW);
+
+    expect(await matchRow(matchId)).toMatchObject({ state: 'waiting', rating: 'good', ratingReason: 'close to work' });
+  });
+
+  it('leaves alone a pair of the screen that is being reviewed', async () => {
+    const held = { reason: 'screen', state: 'taken', attempts: 1, claimToken: 'token', claimUntil: NOW + 5 } as const;
+    for (const rating of ['good', 'bad', 'none'] as const) {
+      const { matchId } = await addFinding({ ...held, verdict: null });
+      await rateMatch(a, matchId, rating, null, userA, NOW);
+      expect(await matchRow(matchId)).toMatchObject({ ...held, rating });
+    }
+  });
+
+  it('gives an unreviewed pair of the screen the term of its advert when unrated', async () => {
+    const { matchId } = await addFinding(
+      { state: 'waiting', verdict: null, rating: 'good', expiresAt: null },
+      { expiresAt: NOW + 7 },
+    );
+
+    await rateMatch(a, matchId, 'none', null, userA, LATER);
+
+    expect(await matchRow(matchId)).toMatchObject({ rating: 'none', expiresAt: NOW + 7 });
+  });
+
+  it('leaves the hidden flag alone', async () => {
+    const { matchId } = await addFinding({ hidden: true });
+
+    for (const rating of ['good', 'none'] as const) {
+      await rateMatch(a, matchId, rating, null, userA, NOW);
+      expect((await matchRow(matchId)).hidden).toBe(true);
+    }
+  });
+
+  it('refuses a pair that is not there', async () => {
+    await expect(rateMatch(a, 999, 'good', null, userA, NOW)).rejects.toMatchObject({ key: 'search.errors.notFound' });
+  });
+});
+
+describe('hideMatch', () => {
+  it('changes the flag only', async () => {
+    const { matchId } = await addFinding({ rating: 'good', ratedAt: NOW, expiresAt: null });
+    const before = await matchRow(matchId);
+
+    await hideMatch(a, matchId, true);
+    expect(await matchRow(matchId)).toEqual({ ...before, hidden: true });
+    await hideMatch(a, matchId, false);
+    expect(await matchRow(matchId)).toEqual(before);
+  });
+
+  it('refuses a pair that is not there', async () => {
+    await expect(hideMatch(a, 999, true)).rejects.toMatchObject({ key: 'search.errors.notFound' });
+  });
+});
+
+describe('promoteItem', () => {
+  it('queues a manual pair rated good, once however often it is asked', async () => {
+    const itemId = await addItem(a, sourceA, { seenBy: [] });
+
+    await promoteItem(a, itemId, requestA, userA, NOW);
+    await promoteItem(a, itemId, requestA, userA, LATER);
+
+    const rows = await pairRows(a, itemId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      requestId: requestA,
+      reason: 'manual',
+      state: 'waiting',
+      verdict: null,
+      rating: 'good',
+      ratedByUserId: userA,
+      ratedAt: LATER,
+      createdAt: NOW,
+      expiresAt: null,
+    });
+    const [item] = await a
+      .select()
+      .from(searchItems)
+      .where(and(eq(searchItems.id, itemId), eq(searchItems.roomId, a.roomId)));
+    expect(item.seenBy).toEqual([]);
+    expect(await found({ show: 'good' })).toEqual([rows[0].id]);
+    expect(await rejected()).toEqual([]);
+  });
+
+  it('rates a reviewed pair without reviewing it again, and brings it out of hiding', async () => {
+    const { itemId, matchId } = await addFinding({ verdict: 'no', rating: 'bad', ratingReason: 'old', hidden: true });
+
+    await promoteItem(a, itemId, requestA, userA, NOW);
+
+    expect(await matchRow(matchId)).toMatchObject({
+      reason: 'screen',
+      state: 'done',
+      verdict: 'no',
+      rating: 'good',
+      ratingReason: null,
+      ratedByUserId: userA,
+      ratedAt: NOW,
+      expiresAt: null,
+      hidden: false,
+    });
+  });
+
+  it('leaves a queued pair where it is', async () => {
+    for (const state of ['waiting', 'taken'] as const) {
+      const held = { state, reason: 'screen' as const, verdict: null, attempts: 2, claimToken: 'token', claimUntil: NOW + 5 };
+      const { itemId, matchId } = await addFinding(held);
+      await promoteItem(a, itemId, requestA, userA, NOW);
+      expect(await matchRow(matchId)).toMatchObject({ ...held, rating: 'good', expiresAt: null });
+    }
+  });
+
+  it('puts a failed pair back in the queue', async () => {
+    const { itemId, matchId } = await addFinding({
+      state: 'error',
+      verdict: null,
+      attempts: 3,
+      claimToken: 'token',
+      claimUntil: NOW,
+    });
+
+    await promoteItem(a, itemId, requestA, userA, NOW);
+
+    expect(await matchRow(matchId)).toMatchObject({
+      reason: 'manual',
+      state: 'waiting',
+      attempts: 0,
+      claimToken: null,
+      claimUntil: null,
+      rating: 'good',
+    });
+  });
+
+  it('returns to the rejected ones a failed pair taken and then turned down', async () => {
+    const { itemId, matchId } = await addFinding({ state: 'error', verdict: null });
+
+    await promoteItem(a, itemId, requestA, userA, NOW);
+    await rateMatch(a, matchId, 'bad', null, userA, NOW);
+
+    expect(await matchRow(matchId)).toBeUndefined();
+    expect(await rejected()).toEqual([itemId]);
+  });
+
+  it('takes a paused request and refuses an archived one', async () => {
+    const paused = await addRequest(a, 'Paused', { state: 'paused' });
+    const archived = await addRequest(a, 'Archived', { state: 'archived' });
+    const itemId = await addItem(a, sourceA);
+
+    await promoteItem(a, itemId, paused, userA, NOW);
+    await expect(promoteItem(a, itemId, archived, userA, NOW)).rejects.toMatchObject({ key: 'search.errors.archived' });
+    expect((await pairRows(a, itemId)).map((row) => row.requestId)).toEqual([paused]);
+  });
+
+  it('takes only a first advert, and only what is there', async () => {
+    const first = await addItem(a, sourceA);
+    const repeat = await addItem(a, sourceA, { sameAsId: first, text: null });
+    const notFound = { key: 'search.errors.notFound' };
+
+    await expect(promoteItem(a, repeat, requestA, userA, NOW)).rejects.toMatchObject(notFound);
+    await expect(promoteItem(a, 999, requestA, userA, NOW)).rejects.toMatchObject(notFound);
+    await expect(promoteItem(a, first, 999, userA, NOW)).rejects.toMatchObject(notFound);
+  });
+});
+
+describe('two rooms', () => {
+  let itemA: number;
+  let matchA: number;
+  let rejectedA: number;
+
+  beforeEach(async () => {
+    ({ itemId: itemA, matchId: matchA } = await addFinding());
+    rejectedA = await addItem(a, sourceA, { seenBy: [requestA, requestB] });
+  });
+
+  it('do not see each other in the lists and the counts', async () => {
+    const own = await addItem(b, sourceB);
+    const match = await addMatch(b, requestB, own);
+
+    expect(await found()).toEqual([matchA]);
+    expect(await found({}, b)).toEqual([match]);
+    expect(await found({ requestId: requestA }, b)).toEqual([]);
+    expect([...(await findingCounts(b, NOW)).keys()]).toEqual([requestB]);
+    expect(await rejected()).toEqual([rejectedA]);
+    expect(await rejected({}, b)).toEqual([]);
+    expect((await listRejected(b, {}, 1, NOW)).total).toBe(0);
+    expect(await rejected({ requestId: requestA }, b)).toEqual([]);
+    expect(await rejected({ requestId: requestB }, b)).toEqual([]);
+  });
+
+  it('do not touch each other through the actions', async () => {
+    const notFound = { key: 'search.errors.notFound' };
+    const before = await matchRow(matchA);
+    const ownItem = await addItem(b, sourceB);
+
+    await expect(rateMatch(b, matchA, 'bad', null, userB, NOW)).rejects.toMatchObject(notFound);
+    await expect(rateMatch(b, matchA, 'none', null, userB, NOW)).rejects.toMatchObject(notFound);
+    await expect(hideMatch(b, matchA, true)).rejects.toMatchObject(notFound);
+    await expect(promoteItem(b, itemA, requestB, userB, NOW)).rejects.toMatchObject(notFound);
+    await expect(promoteItem(b, ownItem, requestA, userB, NOW)).rejects.toMatchObject(notFound);
+
+    expect(await matchRow(matchA)).toEqual(before);
+    expect(await pairRows(a, itemA)).toHaveLength(1);
+    expect(await pairRows(b, ownItem)).toEqual([]);
+  });
+});
