@@ -260,7 +260,7 @@ describe('whose words the bar says', () => {
     disabled: false,
     failed: false,
     unreadable: false,
-    silent: false,
+    silent: true,
     lost: false,
     offline: false,
   };
@@ -292,7 +292,14 @@ describe('whose words the bar says', () => {
   it('tells the host in Russian what to do', async () => {
     const { search } = await loadMessages('ru');
     expect(search.queue).toMatchObject({
+      state: {
+        busy: 'Сервис ИИ сейчас не отвечает. Продолжим сами через минуту',
+        silent:
+          'Сервис ИИ несколько раз подряд не ответил. Разбор остановлен, чтобы не тратить деньги впустую — объявления никуда не делись. Сообщите хосту: причина записана в журнале сервера',
+      },
       hostState: {
+        silent:
+          'Сервис ИИ несколько раз подряд не ответил. Разбор остановлен, чтобы не тратить деньги впустую — объявления никуда не делись. Причина — в журнале сервера, строка «search: ai call failed». Возможно, у сервера нет выхода в интернет',
         noKey:
           'Разбор не начат: к программе не подключён ключ ИИ. Добавьте ключ в переменные окружения сервера: ANTHROPIC_API_KEY',
         auth: 'Разбор остановлен: сервис ИИ не принял ключ. Проверьте ключ: переменная окружения ANTHROPIC_API_KEY',

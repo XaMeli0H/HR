@@ -111,11 +111,11 @@
       "refused": "The review has stopped: the AI service rejected the call. Contact the host: the cause is written in the server log, the account may be out of money",
       "unknownModel": "The review has stopped: the program does not know the prices of the AI model. Contact the host",
       "limit": "The review has stopped: what is left of the monthly limit is not enough for the next AI call. The host can raise the limit",
-      "busy": "The AI service is overloaded right now. The review will go on by itself in a minute",
+      "busy": "The AI service is not responding right now. The review will go on by itself in a minute",
       "disabled": "Search is not turned on for this room",
       "failed": "The AI could not be reached. The adverts are not lost",
       "unreadable": "The AI gave unclear answers several times in a row. The review has stopped so as not to waste money — the adverts are not lost",
-      "silent": "The AI service did not answer several times in a row. The review has stopped so as not to waste money — the adverts are not lost",
+      "silent": "The AI service did not answer several times in a row. The review has stopped so as not to waste money — the adverts are not lost. Contact the host: the cause is written in the server log",
       "lost": "The connection was interrupted. The adverts are not lost, and the review will go on by itself in a minute",
       "offline": "The connection was interrupted several times in a row. The review has stopped, but the adverts are not lost"
     },
@@ -125,7 +125,8 @@
       "spendLimit": "The review has stopped: the AI service account is out of money or has reached its limit. Top up the account or raise the limit in your Anthropic account",
       "refused": "The review has stopped: the AI service rejected the call. The cause is in the server log, the line “search: ai call failed”. The Anthropic account may be out of money",
       "unknownModel": "The review has stopped: the program does not know the prices of the AI model. Tell the developer",
-      "limit": "The review has stopped: what is left of the monthly limit is not enough for the next AI call."
+      "limit": "The review has stopped: what is left of the monthly limit is not enough for the next AI call.",
+      "silent": "The AI service did not answer several times in a row. The review has stopped so as not to waste money — the adverts are not lost. The cause is in the server log, the line “search: ai call failed”. The server may have no access to the internet"
     },
     "waiting": "Waiting for review: {count, number}",
     "waitingFirst": "Waiting for review: {count, number}.",

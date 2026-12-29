@@ -32,12 +32,49 @@ const failure = (reason: AiFailure, spent: Failure['spent']): Failure => ({ ok: 
 
 /** Codes of Node and of its `fetch` that mean no connection was opened, so no request left. */
 const NEVER_CONNECTED: readonly string[] = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT'];
+/**
+ * Codes of a certificate that was not accepted. It is checked during the handshake, before a byte
+ * of the request is written.
+ */
+const BAD_CERTIFICATE: readonly string[] = [
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'CERT_REVOKED',
+  'CERT_UNTRUSTED',
+  'CERT_REJECTED',
+  'CERT_SIGNATURE_FAILURE',
+  'CERT_CHAIN_TOO_LONG',
+  'INVALID_CA',
+  'INVALID_PURPOSE',
+  'PATH_LENGTH_EXCEEDED',
+  'HOSTNAME_MISMATCH',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+];
+/**
+ * What `fetch` says when a proxy turns the CONNECT down, so there is no way to the service. Its code
+ * is that of any abort, after which the request may have left: only the words tell them apart.
+ */
+const PROXY_REFUSAL = /^Proxy response \(\d{3}\) !== 200 when HTTP Tunneling$/;
 /** How far down the chain of causes to look; a chain may run in a circle. */
 const MAX_CAUSES = 5;
 
+function proxyRefusal(error: unknown, depth = 0): string | undefined {
+  if (!(error instanceof Error) || depth > MAX_CAUSES) return undefined;
+  if ('code' in error && error.code === 'UND_ERR_ABORTED' && PROXY_REFUSAL.test(error.message)) return error.message;
+  return proxyRefusal(error.cause, depth + 1);
+}
+
 function neverConnected(error: unknown, depth = 0): boolean {
   if (!(error instanceof Error) || depth > MAX_CAUSES) return false;
-  if ('code' in error && typeof error.code === 'string' && NEVER_CONNECTED.includes(error.code)) return true;
+  if ('code' in error && typeof error.code === 'string') {
+    if (NEVER_CONNECTED.includes(error.code) || BAD_CERTIFICATE.includes(error.code)) return true;
+  }
+  if (proxyRefusal(error) !== undefined) return true;
   if ('syscall' in error && error.syscall === 'connect') return true;
   // one error per address tried: every one of them must have failed to connect
   if (error instanceof AggregateError && error.errors.length > 0) {
@@ -107,7 +144,7 @@ function logError(error: unknown, reason: AiFailure): void {
     type: api?.type != null ? logText(api.type) : error instanceof Error ? error.name : typeof error,
     code: api?.errorCode ?? causeCode(error),
     requestId: api?.requestID ?? undefined,
-    message: logText(words),
+    message: logText(proxyRefusal(error) ?? words),
   });
 }
 
@@ -202,7 +239,8 @@ async function connectingFetch(url: string | URL | Request, init?: RequestInit):
     // The library looks for "timed out" in the words only, so the code may stay: it names the cause
     // in the words the library makes and in the log. `syscall` keeps the proof for `neverConnected`.
     if (neverConnected(error)) {
-      throw Object.assign(new Error('no connection'), { code: causeCode(error), syscall: 'connect' });
+      // The words of a proxy stay: its code alone does not say who aborted.
+      throw Object.assign(new Error(proxyRefusal(error) ?? 'no connection'), { code: causeCode(error), syscall: 'connect' });
     }
     throw error;
   }

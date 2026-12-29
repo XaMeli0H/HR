@@ -18,8 +18,8 @@ export const LONG_PAUSE_MS = 60_000;
 const VAIN_IN_A_ROW = 3;
 
 /**
- * `silent`: the service has been too busy several times in a row; `lost`: the call has been cut off,
- * and is repeated by itself; `offline`: that was the last time in a row.
+ * `silent`: the service has given no answer several times in a row, being too busy or out of reach;
+ * `lost`: the call has been cut off, and is repeated by itself; `offline`: that was the last time in a row.
  */
 type Halt = PortionStop | 'silent' | 'lost' | 'offline';
 
@@ -100,6 +100,7 @@ const HOST_WORDS: ReadonlySet<QueueRow['kind']> = new Set<Halt>([
   'refused',
   'unknownModel',
   'limit',
+  'silent',
 ]);
 
 /** What the person can do about it. A full record, so that a new reason cannot pass unnoticed. */

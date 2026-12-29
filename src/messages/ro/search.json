@@ -111,11 +111,11 @@
       "refused": "Analiza s-a oprit: serviciul de IA a respins solicitarea. Adresați-vă gazdei: cauza este notată în jurnalul serverului, este posibil ca fondurile din cont să se fi epuizat",
       "unknownModel": "Analiza s-a oprit: programul nu cunoaște tarifele modelului de IA. Adresați-vă gazdei",
       "limit": "Analiza s-a oprit: ce a rămas din limita lunară nu ajunge pentru următoarea solicitare către IA. Limita o poate mări gazda",
-      "busy": "Serviciul de IA este supraîncărcat acum. Continuăm automat peste un minut",
+      "busy": "Serviciul de IA nu răspunde acum. Continuăm automat peste un minut",
       "disabled": "Secțiunea „Căutare” nu este activată pentru această cameră",
       "failed": "Programul nu a putut contacta IA. Anunțurile nu s-au pierdut",
       "unreadable": "IA a răspuns neclar de mai multe ori la rând. Analiza s-a oprit ca să nu se cheltuiască banii degeaba — anunțurile nu s-au pierdut",
-      "silent": "Serviciul de IA nu a răspuns de mai multe ori la rând. Analiza s-a oprit ca să nu se cheltuiască banii degeaba — anunțurile nu s-au pierdut",
+      "silent": "Serviciul de IA nu a răspuns de mai multe ori la rând. Analiza s-a oprit ca să nu se cheltuiască banii degeaba — anunțurile nu s-au pierdut. Adresați-vă gazdei: cauza este notată în jurnalul serverului",
       "lost": "Conexiunea s-a întrerupt. Anunțurile nu s-au pierdut, continuăm automat peste un minut",
       "offline": "Conexiunea s-a întrerupt de mai multe ori la rând. Analiza s-a oprit, anunțurile nu s-au pierdut"
     },
@@ -125,7 +125,8 @@
       "spendLimit": "Analiza s-a oprit: contul serviciului de IA a rămas fără bani sau și-a atins limita. Alimentați contul sau măriți limita în contul dvs. Anthropic",
       "refused": "Analiza s-a oprit: serviciul de IA a respins solicitarea. Cauza este în jurnalul serverului, rândul „search: ai call failed”. Este posibil ca fondurile din contul Anthropic să se fi epuizat",
       "unknownModel": "Analiza s-a oprit: programul nu cunoaște tarifele modelului de IA. Anunțați dezvoltatorul",
-      "limit": "Analiza s-a oprit: ce a rămas din limita lunară nu ajunge pentru următoarea solicitare către IA."
+      "limit": "Analiza s-a oprit: ce a rămas din limita lunară nu ajunge pentru următoarea solicitare către IA.",
+      "silent": "Serviciul de IA nu a răspuns de mai multe ori la rând. Analiza s-a oprit ca să nu se cheltuiască banii degeaba — anunțurile nu s-au pierdut. Cauza este în jurnalul serverului, rândul „search: ai call failed”. Este posibil ca serverul să nu aibă acces la internet"
     },
     "waiting": "În așteptare: {count, number}",
     "waitingFirst": "În așteptare: {count, number}.",

@@ -404,6 +404,33 @@ describe('the log of the server', () => {
 const netError = (code: string, syscall?: string) => Object.assign(new Error(`${syscall ?? 'x'} ${code}`), { code, syscall });
 /** As `fetch` reports it: the reason is in `cause`. */
 const fetchFailed = (cause: unknown) => new TypeError('fetch failed', { cause });
+/** An abort as `fetch` words it: the same name and code whether or not anything had left. */
+const aborted = (words: string) => Object.assign(new Error(words), { name: 'AbortError', code: 'UND_ERR_ABORTED' });
+const proxyWords = (status: number) => `Proxy response (${status}) !== 200 when HTTP Tunneling`;
+/** As seen from `fetch` when a proxy turns the CONNECT down: the abort lies one cause further. */
+const cancelled = (words: string) => Object.assign(new Error('Request was cancelled.', { cause: aborted(words) }), { code: 0 });
+const proxyRefused = (status = 403) => cancelled(proxyWords(status));
+
+/** Codes of a secure connection that was not set up, as Node names them. */
+const BAD_CERTIFICATES = [
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED',
+  'CERT_NOT_YET_VALID',
+  'CERT_REVOKED',
+  'CERT_UNTRUSTED',
+  'CERT_REJECTED',
+  'CERT_SIGNATURE_FAILURE',
+  'CERT_CHAIN_TOO_LONG',
+  'INVALID_CA',
+  'INVALID_PURPOSE',
+  'PATH_LENGTH_EXCEEDED',
+  'HOSTNAME_MISMATCH',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+];
 
 describe('a connection that was never made', () => {
   const looped: Error = new Error('loop');
@@ -417,6 +444,10 @@ describe('a connection that was never made', () => {
     ['any other failure to connect', netError('ENETUNREACH', 'connect')],
     ['several addresses, with a code of their own', Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' })],
     ['several addresses, without one', new AggregateError([netError('ENETUNREACH', 'connect'), netError('ETIMEDOUT', 'connect')])],
+    ['a proxy that turned the CONNECT down with 403', proxyRefused(403)],
+    ['a proxy that turned the CONNECT down with 407', proxyRefused(407)],
+    ['a proxy that turned the CONNECT down with 502', proxyRefused(502)],
+    ...BAD_CERTIFICATES.map((code): [string, Error] => [`the certificate error ${code}`, netError(code)]),
   ])('costs nothing: %s', async (_name, cause) => {
     const error = new APIConnectionError({ message: 'x', cause: fetchFailed(cause) });
     expect(await failing(error)).toEqual({ ok: false, reason: 'network', spent: 'nothing' });
@@ -429,6 +460,7 @@ describe('a connection that was never made', () => {
     ['several errors, not all of connecting', new AggregateError([netError('ECONNREFUSED', 'connect'), netError('ECONNRESET', 'read')])],
     ['no errors at all', new AggregateError([])],
     ['a cause that points at itself', looped],
+    ['an abort with the code of a refusing proxy and other words', cancelled('Request aborted')],
   ])('may have been charged after %s', async (_name, cause) => {
     const error = new APIConnectionError({ message: 'x', cause: fetchFailed(cause) });
     expect(await failing(error)).toEqual({ ok: false, reason: 'network', spent: 'unknown' });
@@ -478,6 +510,8 @@ describe('the real client', () => {
     ['the system gives up connecting', netError('ETIMEDOUT timed out', 'connect'), 'nothing'],
     ['the connection breaks', netError('ECONNRESET', 'read'), 'unknown'],
     ['reading takes too long', netError('ETIMEDOUT', 'read'), 'unknown'],
+    ['the certificate is self-signed', netError('DEPTH_ZERO_SELF_SIGNED_CERT'), 'nothing'],
+    ['the certificate is for another name', netError('ERR_TLS_CERT_ALTNAME_INVALID'), 'nothing'],
   ])('reports the cost when %s', async (_name, cause, spent) => {
     const { ai, fetch } = real(async () => {
       throw fetchFailed(cause);
@@ -491,6 +525,20 @@ describe('the real client', () => {
       ...(lost
         ? { type: 'APIConnectionTimeoutError', message: 'Request to api.anthropic.com timed out' }
         : { type: 'APIConnectionError', code: cause.code, message: `Connection to api.anthropic.com failed: ${cause.code}` }),
+    });
+  });
+
+  // The code alone says "aborted": only the words tell the host that a proxy did it.
+  it('costs nothing and names the proxy in the log when it turns the CONNECT down', async () => {
+    const { ai } = real(async () => {
+      throw fetchFailed(proxyRefused());
+    });
+    expect(await ai.call(call)).toEqual({ ok: false, reason: 'network', spent: 'nothing' });
+    expect(log.mock.calls[0][1]).toEqual({
+      reason: 'network',
+      type: 'APIConnectionError',
+      code: 'UND_ERR_ABORTED',
+      message: proxyWords(403),
     });
   });
 });
