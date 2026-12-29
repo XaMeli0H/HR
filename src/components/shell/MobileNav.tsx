@@ -12,6 +12,7 @@ type MobileNavProps = {
   appName: string;
   roomName: string;
   overdueCount: number;
+  searchEnabled?: boolean;
   /** User controls (theme, scale, language, rooms, sign out), rendered on the server. */
   children: ReactNode;
 };
@@ -23,7 +24,7 @@ type MobileNavProps = {
  * sidebar and the top bar are shown instead (the drawer itself is not hidden there:
  * a modal left open while the window grows must stay visible to be closable).
  */
-export function MobileNav({ appName, roomName, overdueCount, children }: MobileNavProps) {
+export function MobileNav({ appName, roomName, overdueCount, searchEnabled = false, children }: MobileNavProps) {
   const t = useTranslations('nav');
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
@@ -88,7 +89,7 @@ export function MobileNav({ appName, roomName, overdueCount, children }: MobileN
               <X className="size-5" aria-hidden />
             </button>
           </div>
-          <Sidebar overdueCount={overdueCount} drawer />
+          <Sidebar overdueCount={overdueCount} searchEnabled={searchEnabled} drawer />
           <div className="mt-auto border-t pt-3">{children}</div>
         </div>
       </dialog>

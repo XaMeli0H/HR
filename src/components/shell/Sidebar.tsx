@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
 import { useMenuCollapsed } from './MenuShell';
-import { NAV_GROUPS, NAV_ITEMS, type NavItem } from './nav';
+import { NAV_GROUPS, NAV_ITEMS, shownItems, type NavItem } from './nav';
 
 function isActive(pathname: string, href: string) {
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
@@ -56,6 +56,8 @@ type SidebarProps = {
   overdueCount?: number;
   /** In the phone drawer: all items in one plain column, never collapsed. */
   drawer?: boolean;
+  /** Whether the room has the «Search» section. */
+  searchEnabled?: boolean;
 };
 
 /**
@@ -63,7 +65,7 @@ type SidebarProps = {
  * for every heading and only the icons are left, in the very places they had. The name of an item is
  * then shown beside its icon, under the mouse or in keyboard focus.
  */
-export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
+export function Sidebar({ overdueCount = 0, drawer = false, searchEnabled = false }: SidebarProps) {
   const pathname = usePathname();
   const t = useTranslations('nav');
   const collapsed = useMenuCollapsed() && !drawer;
@@ -127,7 +129,7 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
   if (drawer) {
     return (
       <nav aria-label={t('menu')} className="relative flex w-full max-w-full min-w-0 flex-col gap-0.5">
-        {NAV_ITEMS.map(item)}
+        {shownItems(NAV_ITEMS, searchEnabled).map(item)}
       </nav>
     );
   }
@@ -162,7 +164,7 @@ export function Sidebar({ overdueCount = 0, drawer = false }: SidebarProps) {
               />
             </div>
           )}
-          {items.map(item)}
+          {shownItems(items, searchEnabled).map(item)}
         </div>
       ))}
     </nav>

@@ -69,6 +69,7 @@
     "vacancyNotFound": "Vacancy not found",
     "requestRequired": "Choose a request",
     "archived": "The request is archived: bring it back to work first",
+    "changed": "The request has changed since you opened it. Reload the page and make your edits again",
     "pasteEmpty": "Paste the text of the post",
     "tooManyItems": "Too many posts at once: 200 at most",
     "urlInvalid": "The link must start with http:// or https://",
@@ -78,9 +79,20 @@
     "aiBusy": "The AI service is overloaded. Try again in a few minutes",
     "draftFailed": "The AI could not parse the request text. Fill in the conditions by hand",
     "limitRequired": "Enter the monthly spending limit",
-    "limitInvalid": "The limit is a whole number of dollars from 1 to 10,000"
+    "limitInvalid": "The limit is a whole number of dollars from 1 to 10000"
   },
-  "host": {},
+  "host": {
+    "on": "On",
+    "off": "Off",
+    "spent": "Spent {spent} of {limit} this month",
+    "near": "Close to the limit",
+    "reached": "Limit reached",
+    "configure": "Configure",
+    "title": "Search: {name}",
+    "enabled": "Search section is on",
+    "limit": "Monthly AI spending limit, $",
+    "limitHint": "A whole number from 1 to 10000. The review stops when what is left is not enough for the next AI call — until the new month or until you raise the limit."
+  },
   "queue": {},
   "findings": {},
   "rejected": {},

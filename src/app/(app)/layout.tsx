@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { AppVersion } from '@/components/shell/AppVersion';
 import { SpeedReporter } from '@/components/shell/SpeedReporter';
 import { countOverdue } from '@/features/deadlines/reminders';
+import { isSearchEnabled } from '@/features/search/guard';
 import { NavProgress } from '@/components/shell/NavProgress';
 import { PageTransition } from '@/components/shell/PageTransition';
 import { MenuShell, MenuToggle } from '@/components/shell/MenuShell';
@@ -21,15 +22,16 @@ const menuWidth =
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { user, room, db } = await currentRoom();
-  const [t, overdueCount, { menuCollapsed }] = await Promise.all([
+  const [t, overdueCount, { menuCollapsed }, searchEnabled] = await Promise.all([
     getTranslations('common'),
     countOverdue(db, today()),
     getPreferences(),
+    isSearchEnabled(db),
   ]);
   return (
     <MenuShell initialCollapsed={menuCollapsed} className="flex min-h-dvh w-full max-w-full min-w-0 flex-col md:flex-row">
       {/* Phone: a slim bar and the menu in a drawer. */}
-      <MobileNav appName={t('appName')} roomName={room.name} overdueCount={overdueCount}>
+      <MobileNav appName={t('appName')} roomName={room.name} overdueCount={overdueCount} searchEnabled={searchEnabled}>
         <UserControls user={user} stacked />
         <AppVersion className="px-2 pt-3" />
       </MobileNav>
@@ -60,7 +62,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </div>
           <MenuToggle />
         </div>
-        <Sidebar overdueCount={overdueCount} />
+        <Sidebar overdueCount={overdueCount} searchEnabled={searchEnabled} />
         <AppVersion className="mt-auto overflow-clip px-2.5 pt-3 whitespace-nowrap group-data-[menu=collapsed]/shell:hidden" />
         <AppVersion short className="-mx-3 mt-auto hidden pt-3 text-center group-data-[menu=collapsed]/shell:block" />
       </aside>

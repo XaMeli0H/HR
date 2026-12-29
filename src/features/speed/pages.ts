@@ -18,6 +18,7 @@ export const PAGE_NAMES: Record<string, string> = {
   '/vacancies/new': 'vacancyNew',
   '/vacancies/[id]': 'vacancy',
   '/vacancies/[id]/edit': 'vacancyEdit',
+  '/search': 'search',
   '/expenses': 'expenses',
   '/commission': 'commission',
   '/deadlines': 'deadlines',

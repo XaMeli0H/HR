@@ -23,6 +23,7 @@
   "allFast": "Toate paginile se deschid sub o secundă",
   "back": "Înapoi la camere",
   "pages": {
+    "search": "Căutare",
     "home": "Pagina principală",
     "candidates": "Candidați: listă",
     "candidateNew": "Candidat nou",

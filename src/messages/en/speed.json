@@ -23,6 +23,7 @@
   "allFast": "Every page opens in under a second",
   "back": "Back to rooms",
   "pages": {
+    "search": "Search",
     "home": "Dashboard",
     "candidates": "Candidates: list",
     "candidateNew": "New candidate",
