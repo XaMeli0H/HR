@@ -1,13 +1,10 @@
 import { createHash } from 'node:crypto';
-import { foldText } from './text';
+import { foldText, LINE_BREAK } from './text';
 
 /*
  * Fingerprints by which a repeated advert is recognised without a model. Reposts change
  * the phone, the link, the punctuation; the words stay.
  */
-
-/* Folding turns a line break into a space, and a price would run into the phone on the next line. */
-export const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
 
 type Finder = {
   pattern: RegExp;

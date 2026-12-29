@@ -6,9 +6,10 @@ import { searchItems, searchMatches, searchRequests, searchSources } from '@/db/
 import { AppError } from '@/lib/action';
 import { AUTHOR_NAME_MAX, ITEM_TTL_MS, MAX_PASTE_ITEMS, MAX_TEXT_LENGTH, MIN_TEXT_LENGTH, URL_MAX } from './const';
 import { countForSource } from './counters';
-import { captionLinks, fingerprint, LINE_BREAK } from './fingerprint';
+import { captionLinks, fingerprint } from './fingerprint';
+import { splitPasted } from './paste';
 import type { PasteInput } from './pasteSchema';
-import { foldText } from './text';
+import { foldText, tidyText, visibleText } from './text';
 import { utcDay } from './time';
 import type { SearchItem } from './types';
 
@@ -27,6 +28,8 @@ const IMMEDIATE = { behavior: 'immediate' } as const;
 const QUERY_CHUNK = 500;
 /** How many adverts, with their texts, go into one insert. */
 const INSERT_CHUNK = 50;
+/** The id of the one source all unnamed pastes share. */
+const UNNAMED_PASTE = '-';
 
 export type IngestPlace = {
   kind: SearchSourceKind;
@@ -87,12 +90,6 @@ function chunks<T>(list: readonly T[], size: number): T[][] {
   return parts;
 }
 
-/*
- * Characters nobody sees. Commands to the model are hidden in them, and with them a text does not
- * match the quotes made from it. The joiners inside emoji (U+200C, U+200D) are left alone.
- */
-const INVISIBLE = /[\u00AD\u200B\u2060\uFEFF\u{E0000}-\u{E0FFF}]/gu;
-
 /** A link a source gave is shown to people as it is, so anything but a web link is left out. */
 function cleanUrl(url: string | null | undefined): string | null {
   const trimmed = url?.trim() ?? '';
@@ -108,7 +105,7 @@ function cutText(text: string, limit: number): string {
 
 /** Cleans an advert and takes its fingerprints; null when it is empty, too short or too old. */
 function prepare(item: IngestItem, roomId: number, now: number): Prepared | null {
-  const full = item.text.replace(INVISIBLE, '').trim();
+  const full = tidyText(visibleText(item.text)).trim();
   const postedAt = item.postedAt ?? null;
   if (full.length < MIN_TEXT_LENGTH || (postedAt !== null && postedAt < now - ITEM_TTL_MS)) return null;
   const text = cutText(full, MAX_TEXT_LENGTH);
@@ -119,7 +116,7 @@ function prepare(item: IngestItem, roomId: number, now: number): Prepared | null
     row: {
       roomId,
       externalId: item.externalId,
-      authorName: cutText(item.authorName?.trim() ?? '', AUTHOR_NAME_MAX) || null,
+      authorName: cutText(visibleText(item.authorName ?? '').trim(), AUTHOR_NAME_MAX) || null,
       authorKey: item.authorKey?.trim() || null,
       text,
       folded: foldText(text),
@@ -202,15 +199,17 @@ async function readFirsts(tx: Reader, roomId: number, hashes: string[], now: num
 export async function ingest(db: Db, place: IngestPlace, items: readonly IngestItem[], now: number): Promise<IngestResult> {
   const roomId = db.roomId;
   const prepared = items.map((item) => ({ externalId: item.externalId, advert: prepare(item, roomId, now) }));
+  // It goes to the model along with the advert.
+  const title = visibleText(place.title).trim();
   return db.transaction(async (tx) => {
     const url = place.url === undefined ? undefined : cleanUrl(place.url);
     const [{ sourceId }] = await tx
       .insert(searchSources)
-      .values({ roomId, kind: place.kind, externalId: place.externalId, title: place.title, url, createdAt: now })
+      .values({ roomId, kind: place.kind, externalId: place.externalId, title, url, createdAt: now })
       // drizzle leaves an undefined value out of `set`: the stored link stays
       .onConflictDoUpdate({
         target: [searchSources.roomId, searchSources.kind, searchSources.externalId],
-        set: { title: place.title, url },
+        set: { title, url },
       })
       .returning({ sourceId: searchSources.id });
 
@@ -345,34 +344,24 @@ export async function ingest(db: Db, place: IngestPlace, items: readonly IngestI
   }, IMMEDIATE);
 }
 
-/** A line of nothing but three or more hyphens. A phone turns two typed ones into «—», so that counts for two. */
-function isSeparator(line: string): boolean {
-  return /^[-–]{3,}$/.test(line.replace(/\s+/g, '').replaceAll('—', '--'));
-}
-
-/** Splits pasted text into adverts at the separator lines. */
-export function splitPasted(text: string): string[] {
-  const parts: string[][] = [[]];
-  for (const line of text.split(LINE_BREAK)) {
-    if (isSeparator(line)) parts.push([]);
-    else parts[parts.length - 1].push(line);
-  }
-  return parts.map((lines) => lines.join('\n').trim()).filter((part) => part !== '');
-}
-
 export async function ingestPasted(db: Db, input: PasteInput, now: number): Promise<IngestResult> {
   const parts = splitPasted(input.text);
   if (parts.length === 0) throw new AppError('search.errors.pasteEmpty', 'text');
   if (parts.length > MAX_PASTE_ITEMS) throw new AppError('search.errors.tooManyItems', 'text');
 
-  const title = input.sourceTitle?.trim() ?? '';
-  const authorName = input.authorName?.trim() || null;
+  const title = visibleText(input.sourceTitle ?? '').trim();
+  const authorName = visibleText(input.authorName ?? '').trim() || null;
   // Several adverts under one name are a copied chat, and the name is the chat's: it tells no writer.
   const authorKey = authorName !== null && parts.length === 1 ? `manual:${foldText(authorName)}` : null;
+  // A title of a dash alone folds to the id of the shared source, so it names nothing.
+  const folded = foldText(title);
+  const name = folded === UNNAMED_PASTE ? '' : folded;
+  const link = input.sourceUrl || undefined;
+  // All unnamed pastes share one source, so a link of theirs stays with the adverts themselves.
   return ingest(
     db,
-    { kind: 'manual', externalId: foldText(title) || '-', title, url: input.sourceUrl || undefined },
-    parts.map((text) => ({ externalId: randomUUID(), text, authorName, authorKey })),
+    { kind: 'manual', externalId: name || UNNAMED_PASTE, title: name ? title : '', url: name ? link : undefined },
+    parts.map((text) => ({ externalId: randomUUID(), text, authorName, authorKey, url: name ? undefined : link })),
     now,
   );
 }

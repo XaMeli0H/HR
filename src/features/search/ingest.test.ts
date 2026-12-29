@@ -8,8 +8,7 @@ import { AppError } from '@/lib/action';
 import { addTestRoom, createBaseTestDb } from '@/test/db';
 import { AUTHOR_NAME_MAX, ITEM_TTL_MS, MAX_PASTE_ITEMS, MAX_TEXT_LENGTH, MIN_TEXT_LENGTH } from './const';
 import { contactsHash, textHash } from './fingerprint';
-import { ingest, ingestPasted, splitPasted, type IngestItem, type IngestPlace, type IngestResult } from './ingest';
-import { PASTE_TEXT_MAX } from './pasteSchema';
+import { ingest, ingestPasted, type IngestItem, type IngestPlace, type IngestResult } from './ingest';
 import { foldText } from './text';
 import { utcDay } from './time';
 
@@ -132,9 +131,30 @@ describe('ingest: invisible characters', () => {
   });
 
   it('stay when they join the parts of a sign', async () => {
-    const text = `${TEXT} \u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u2764\uFE0F \u0646\u200C\u0647`;
+    const text = `${TEXT} \u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u2764\uFE0F`;
     await ingest(a, place, [item(text)], NOW);
     expect((await items(a))[0].text).toBe(text);
+  });
+
+  it('are taken out when they steer the writing or stand for nothing', async () => {
+    const hidden = '\u202E\u2066\u2069\u200E\u3164\u115F\uFE00\uFE0F\u{E0100}\u0007\u0085\uD800';
+    await ingest(a, place, [item(`${hidden}${TEXT}${hidden}`)], NOW);
+    expect((await items(a))[0]).toMatchObject({ text: TEXT, folded: foldText(TEXT) });
+  });
+
+  it('do not hide a repeat', async () => {
+    await ingest(a, place, [item(`${TEXT}. ${PHONE}`)], NOW);
+    const disguised = `${TEXT}. ${PHONE}`.split('').join('\u202D\u3164\u0001');
+    const result = await ingest(a, place, [item(disguised)], NOW);
+    expect(result).toMatchObject({ added: 0, repeats: 1, similar: 0 });
+  });
+
+  it('are taken out of the name of the writer and of the source', async () => {
+    const title = '\u202EГруп\u3164па\u0007 ';
+    await ingest(a, { ...place, title }, [item(TEXT, { authorName: ' Ив\u202Eан\u{E0061} ' })], NOW);
+    await ingest(a, elsewhere, [item(`${TEXT} два`, { authorName: ' \u3164\u202E\u0007 ' })], NOW);
+    expect((await items(a)).map((row) => row.authorName)).toEqual(['Иван', null]);
+    expect((await sources(a)).map((source) => source.title).sort()).toEqual(['Other', 'Группа'].sort());
   });
 });
 
@@ -427,6 +447,38 @@ describe('ingest: adverts taken in earlier', () => {
   });
 });
 
+describe('ingest: what a person would not see as it is', () => {
+  it('keeps the lines that other programs break, and knows the repeat with the usual break', async () => {
+    const lines = ['тел. 069123456', '2 комнаты в центре, недорого'];
+    await ingest(a, place, [item(lines.join('\u000B'))], NOW);
+    const [stored] = await items(a);
+    expect(stored).toMatchObject({ text: lines.join('\n'), contactsHash: contactsHash('069123456') });
+    const result = await ingest(a, place, [item(lines.join('\n'))], NOW);
+    expect(result).toMatchObject({ added: 0, repeats: 1, similar: 0 });
+  });
+
+  it('drops an advert of the blank signs of Braille as empty', async () => {
+    const result = await ingest(a, place, [item('\u2800'.repeat(20))], NOW);
+    expect(result).toMatchObject({ added: 0, dropped: 1 });
+  });
+
+  it('does not keep the distance that hides the end of an advert', async () => {
+    const end = 'Звонить вечером';
+    const result = await ingest(a, place, [item(`${TEXT}${'\n'.repeat(MAX_TEXT_LENGTH)}${end}`)], NOW);
+    expect(result).toMatchObject({ added: 1, cut: 0 });
+    expect((await items(a))[0].text).toBe(`${TEXT}\n\n${end}`);
+    const again = await ingest(a, place, [item(`${TEXT}\n\n${end}`)], NOW);
+    expect(again).toMatchObject({ added: 0, repeats: 1, similar: 0 });
+  });
+
+  it('keeps two columns of numbers apart, and knows the repeat written with one space', async () => {
+    await ingest(a, place, [item(`${TEXT}\nКомнат и цена: 2          300 €`)], NOW);
+    expect((await items(a))[0].text).toBe(`${TEXT}\nКомнат и цена: 2   300 €`);
+    const result = await ingest(a, place, [item(`${TEXT}\nКомнат и цена: 2 300 €`)], NOW);
+    expect(result).toMatchObject({ added: 0, repeats: 1, similar: 0 });
+  });
+});
+
 describe('ingest: long texts', () => {
   it('cuts a long advert to the limit', async () => {
     const result = await ingest(a, place, [item('а'.repeat(MAX_TEXT_LENGTH + 10))], NOW);
@@ -600,47 +652,6 @@ describe('ingest: rooms', () => {
   });
 });
 
-describe('splitPasted', () => {
-  it('splits at lines of three or more hyphens or dashes', () => {
-    expect(splitPasted('один\n---\nдва\r\n — — — \r\nтри\n–––––\nчетыре\n-–—\nпять')).toEqual([
-      'один',
-      'два',
-      'три',
-      'четыре',
-      'пять',
-    ]);
-  });
-
-  it('does not split at two dashes or at dashes inside a line', () => {
-    expect(splitPasted('один\n--\nдва --- три\n- - \nконец')).toEqual(['один\n--\nдва --- три\n- - \nконец']);
-  });
-
-  it('counts a long dash for the two hyphens a phone made it of', () => {
-    expect(splitPasted('один\n—-\nдва\n——\nтри')).toEqual(['один', 'два', 'три']);
-    expect(splitPasted('один\n—\nдва\n–-\nтри')).toEqual(['один\n—\nдва\n–-\nтри']);
-  });
-
-  it('knows every kind of line break, and joins the lines of a piece with the usual one', () => {
-    for (const lineBreak of ['\r\n', '\n', '\r', '\u2028', '\u2029']) {
-      const pasted = ['один', 'раз', '---', 'два'].join(lineBreak);
-      expect(splitPasted(pasted), JSON.stringify(lineBreak)).toEqual(['один\nраз', 'два']);
-    }
-  });
-
-  it('splits the largest paste fast, whatever is in it', () => {
-    for (const part of ['\r', '\n', '\u2028', ' ', '\t\r', '-', '—', '- ', '- x', '---\n']) {
-      const started = performance.now();
-      splitPasted(part.repeat(PASTE_TEXT_MAX / part.length));
-      expect(performance.now() - started, JSON.stringify(part)).toBeLessThan(500);
-    }
-  });
-
-  it('drops empty pieces', () => {
-    expect(splitPasted('---\n  один  \n---\n\n---\n')).toEqual(['один']);
-    expect(splitPasted('  \n ')).toEqual([]);
-  });
-});
-
 describe('ingestPasted', () => {
   it('refuses an empty paste', async () => {
     for (const text of ['', '  \n ', '---\n———\n']) {
@@ -676,6 +687,33 @@ describe('ingestPasted', () => {
     await ingestPasted(a, { text: TEXT, authorName: '  ' }, NOW);
     expect(await sources(a)).toEqual([expect.objectContaining({ externalId: '-', title: '', url: null })]);
     expect((await items(a))[0]).toMatchObject({ authorName: null, authorKey: null, url: null, postedAt: null });
+  });
+
+  it('keeps the link of a paste without a title with each of its adverts', async () => {
+    await ingestPasted(a, { text: `${TEXT} один\n---\n${TEXT} два`, sourceUrl: 'https://t.me/a' }, NOW);
+    await ingestPasted(a, { text: `${TEXT} три`, sourceUrl: 'https://t.me/b' }, NOW);
+    expect((await items(a)).map((row) => row.url)).toEqual(['https://t.me/a', 'https://t.me/a', 'https://t.me/b']);
+    expect(await sources(a)).toEqual([expect.objectContaining({ externalId: '-', url: null })]);
+  });
+
+  it('keeps the link of a paste with a title with the source alone', async () => {
+    await ingestPasted(a, { text: TEXT, sourceTitle: 'Группа', sourceUrl: 'https://t.me/g' }, NOW);
+    expect(await sources(a)).toEqual([expect.objectContaining({ url: 'https://t.me/g' })]);
+    expect((await items(a))[0].url).toBeNull();
+  });
+
+  it('takes a title of one dash for none', async () => {
+    await ingestPasted(a, { text: `${TEXT} один` }, NOW);
+    await ingestPasted(a, { text: `${TEXT} два`, sourceTitle: '—', sourceUrl: 'https://t.me/dash' }, NOW);
+    expect(await sources(a)).toEqual([expect.objectContaining({ externalId: '-', title: '', url: null })]);
+    expect((await items(a)).map((row) => row.url)).toEqual([null, 'https://t.me/dash']);
+  });
+
+  it('takes a name and a title of unseen signs alone for none', async () => {
+    const unseen = ' \u3164\u202E\u0007 ';
+    await ingestPasted(a, { text: TEXT, authorName: unseen, sourceTitle: unseen }, NOW);
+    expect(await sources(a)).toEqual([expect.objectContaining({ externalId: '-', title: '' })]);
+    expect((await items(a))[0]).toMatchObject({ authorName: null, authorKey: null });
   });
 
   it('does not take the name over several adverts for their writer', async () => {

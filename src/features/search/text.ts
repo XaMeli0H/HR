@@ -5,6 +5,48 @@ const QUOTES = /[«»“”„‟″]/g;
 const APOSTROPHES = /[‘’‚‛′`]/g;
 const DASHES = /[‐‑‒–—―−]/g;
 
+/* Folding turns a line break into a space, and a price would run into the phone on the next line. */
+export const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/;
+
+/* Line breaks of other programs (PowerPoint puts U+000B for Shift+Enter): removing them would glue the lines. */
+const OTHER_BREAKS = /[\u000B\u000C\u0085]/g;
+/* The blank Braille sign: it looks like a space, and Unicode does not count it as one. */
+const BLANK_SIGN = /\u2800/g;
+/* What shows nothing: ignorable code points, control characters, halves of a surrogate pair. */
+const UNSEEN = /(?![\t\n\r\u200D\uFE0F])[\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cs}]/gu;
+/* The two signs some emoji are made with; where they make none, they are unseen too. */
+const REPEATED_MARKS = /([\u200D\uFE0F])\1+/g;
+const STRAY_MARKS =
+  /(?<!\p{Extended_Pictographic})(?!(?<=[0-9#*])\uFE0F\u20E3)\uFE0F|(?<!\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?)\u200D|\u200D(?!\p{Extended_Pictographic})/gu;
+
+/**
+ * A text without what a person does not see in it: a command to the model can be hidden there.
+ * Only the marks that make an emoji or a keycap stay, one at each place.
+ */
+export function visibleText(text: string): string {
+  return text
+    .replace(OTHER_BREAKS, '\n')
+    .replace(BLANK_SIGN, ' ')
+    .replace(UNSEEN, '')
+    .replace(REPEATED_MARKS, '$1')
+    .replace(STRAY_MARKS, '');
+}
+
+const WIDE_GAP = /[^\S\n\r\u2028\u2029]{4,}/g;
+/* Four or more line breaks with nothing but spaces between; CRLF is one break and is never taken apart. */
+const TALL_GAP =
+  /(?:\r\n|\r(?!\n)|[\n\u2028\u2029])(?:[^\S\n\r\u2028\u2029]*(?:\r\n|\r(?!\n)|[\n\u2028\u2029])){3,}/g;
+
+/**
+ * A text without long empty stretches: far below them a person would not look for what the
+ * model reads all the same. Spaces go first, or the search for empty lines would take
+ * quadratic time on a long run of spaces.
+ */
+export function tidyText(text: string): string {
+  // Not one space: the numbers of two columns would read as one, and the original is not kept.
+  return text.replace(WIDE_GAP, '   ').replace(TALL_GAP, '\n\n');
+}
+
 /**
  * A text in the form used for comparing: the stored `folded` column, the check that a
  * quote really is in the advert, the search by words. Wordings a person would call the
@@ -28,7 +70,8 @@ export function foldText(text: string): string {
     .trim();
 }
 
-const CHARACTERS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+/* Made on the first cut: the file goes to the browser too, and an old one has no Intl.Segmenter. */
+let characters: Intl.Segmenter | undefined;
 
 /**
  * The beginning of a text, at most `max` long together with `tail`, which is added only when
@@ -38,8 +81,9 @@ const CHARACTERS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 export function cutText(text: string, max: number, tail = ''): string {
   if (text.length <= max) return text;
   const room = max - tail.length;
+  characters ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
   let end = 0;
-  for (const { index, segment } of CHARACTERS.segment(text)) {
+  for (const { index, segment } of characters.segment(text)) {
     if (index + segment.length > room) break;
     end = index + segment.length;
   }

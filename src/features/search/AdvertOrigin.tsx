@@ -30,7 +30,7 @@ export function AdvertOrigin({ source, url, authorName, postedAt, receivedAt, ot
     <div className="text-muted text-sm wrap-anywhere">
       <p className="flex flex-wrap gap-x-3 gap-y-1">
         {!source.title ? (
-          // Unnamed pastes share one source, so its address is only the latest one's: no link.
+          // Unnamed pastes share one source: a link stays with each advert, the source gets none.
           <span>{words(`sourceKinds.${source.kind}`)}</span>
         ) : sourceUrl ? (
           <a href={sourceUrl} className={LINK} {...OUTSIDE}>
