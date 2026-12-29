@@ -291,7 +291,7 @@ describe('updateRequestAction', () => {
     });
     if (!other.ok) throw new Error(other.error);
 
-    const resumed = resume(kept, other.data, 'en');
+    const resumed = resume(kept, other.data, 'en', []);
     if (!resumed) throw new Error('nothing is given back');
     expect(resumed.outdated).toBe(true);
     expect(

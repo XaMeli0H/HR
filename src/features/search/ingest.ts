@@ -6,10 +6,10 @@ import { searchItems, searchMatches, searchRequests, searchSources } from '@/db/
 import { AppError } from '@/lib/action';
 import { AUTHOR_NAME_MAX, ITEM_TTL_MS, MAX_PASTE_ITEMS, MAX_TEXT_LENGTH, MIN_TEXT_LENGTH, URL_MAX } from './const';
 import { countForSource } from './counters';
-import { captionLinks, fingerprint } from './fingerprint';
+import { fingerprint } from './fingerprint';
 import { splitPasted } from './paste';
 import type { PasteInput } from './pasteSchema';
-import { foldText, tidyText, visibleText } from './text';
+import { cutText, foldText, tidyText, visibleText, writtenLength } from './text';
 import { utcDay } from './time';
 import type { SearchItem } from './types';
 
@@ -57,9 +57,11 @@ export type IngestResult = {
   /** new adverts put in the queue */
   added: number;
   repeats: number;
+  /** stored adverts put back in the queue, each counted once: some active request has not seen them yet */
+  rescreened: number;
   /** empty, too short or too old */
   dropped: number;
-  /** of the added ones: the same text had already come from somebody else */
+  /** of the added ones: the same words were here already, but isRepeat takes them for another advert */
   similar: number;
   /** of the added ones: cut to MAX_TEXT_LENGTH */
   cut: number;
@@ -72,15 +74,13 @@ type First = {
   /** null until it is stored */
   id: number | null;
   row: Pick<SearchItem, 'sourceId' | 'authorKey' | 'contactsHash' | 'similar' | 'screenState' | 'seenBy' | 'expiresAt'>;
-  /** the pages a mere caption leads to; empty for a full text */
-  links: Set<string>;
 };
 
 /** An advert of the batch, ready to be stored as a new one. */
 type Advert = First & { row: typeof searchItems.$inferInsert; cut: boolean };
 
 /** The same before the transaction: the id of its source is not known yet. */
-type Prepared = Pick<Advert, 'links' | 'cut'> & { row: Omit<Advert['row'], 'sourceId'> };
+type Prepared = Pick<Advert, 'cut'> & { row: Omit<Advert['row'], 'sourceId'> };
 
 type Reader = Pick<Db, 'select'>;
 
@@ -96,22 +96,15 @@ function cleanUrl(url: string | null | undefined): string | null {
   return /^https?:\/\//i.test(trimmed) && trimmed.length <= URL_MAX ? trimmed : null;
 }
 
-/** Cuts to the limit without leaving half of a surrogate pair at the end. */
-function cutText(text: string, limit: number): string {
-  if (text.length <= limit) return text;
-  const cut = text.slice(0, limit);
-  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
-}
-
 /** Cleans an advert and takes its fingerprints; null when it is empty, too short or too old. */
 function prepare(item: IngestItem, roomId: number, now: number): Prepared | null {
   const full = tidyText(visibleText(item.text)).trim();
-  const postedAt = item.postedAt ?? null;
-  if (full.length < MIN_TEXT_LENGTH || (postedAt !== null && postedAt < now - ITEM_TTL_MS)) return null;
+  // Cut first, then measured: nothing is left of one sign longer than the limit, a letter under thousands of accents.
   const text = cutText(full, MAX_TEXT_LENGTH);
-  const { textHash, contactsHash, captionLinks: links } = fingerprint(text);
+  const postedAt = item.postedAt ?? null;
+  if (writtenLength(text) < MIN_TEXT_LENGTH || (postedAt !== null && postedAt < now - ITEM_TTL_MS)) return null;
+  const { textHash, contactsHash } = fingerprint(text);
   return {
-    links: new Set(links),
     cut: text.length < full.length,
     row: {
       roomId,
@@ -134,15 +127,15 @@ function prepare(item: IngestItem, roomId: number, now: number): Prepared | null
 }
 
 /** Of two adverts with the same words: is the later one a repeat, not somebody else's advert? */
-function isRepeat({ row, links }: Advert, first: First): boolean {
-  // One writer puts one caption over many offers: what is offered is on the page behind the link.
-  const otherPages = links.size > 0 && first.links.size > 0 && links.isDisjointFrom(first.links);
-  return (
-    (row.authorKey !== null && row.authorKey === first.row.authorKey && !otherPages) ||
-    (row.contactsHash !== null && row.contactsHash === first.row.contactsHash) ||
-    // Nothing tells the writers apart: within one source the same text is the same advert.
-    (row.authorKey === null && row.contactsHash === null && row.sourceId === first.row.sourceId)
-  );
+function isRepeat({ row }: Advert, { row: first }: First): boolean {
+  // One name may be a whole channel's or two people's: with another contact it is another advert. So it is with a
+  // contact the first one lacks: a repeat is kept without its text, and the contact would be lost.
+  if (row.contactsHash !== null) return row.contactsHash === first.contactsHash;
+  if (row.authorKey !== null && row.authorKey === first.authorKey) return true;
+  // Within one source the same text is the same advert when nothing tells the writers apart, or when the first
+  // came without the name known now.
+  const firstUnknown = first.authorKey === null && first.contactsHash === null;
+  return row.sourceId === first.sourceId && (row.authorKey === null || firstUnknown);
 }
 
 /** The stored adverts a new one may repeat, oldest first, under each of the given fingerprints of the words. */
@@ -166,7 +159,6 @@ async function readFirsts(tx: Reader, roomId: number, hashes: string[], now: num
     const rows = await tx
       .select({
         id: searchItems.id,
-        text: searchItems.text,
         textHash: searchItems.textHash,
         sourceId: searchItems.sourceId,
         authorKey: searchItems.authorKey,
@@ -189,14 +181,17 @@ async function readFirsts(tx: Reader, roomId: number, hashes: string[], now: num
         ),
       )
       .orderBy(asc(searchItems.id));
-    for (const { id, text, ...row } of rows) {
-      firsts.get(row.textHash)!.push({ id, row, links: new Set(captionLinks(text ?? '')) });
-    }
+    for (const { id, ...row } of rows) firsts.get(row.textHash)!.push({ id, row });
   }
   return firsts;
 }
 
-export async function ingest(db: Db, place: IngestPlace, items: readonly IngestItem[], now: number): Promise<IngestResult> {
+export async function ingest(
+  db: Db,
+  place: IngestPlace,
+  items: readonly IngestItem[],
+  now: number,
+): Promise<IngestResult> {
   const roomId = db.roomId;
   const prepared = items.map((item) => ({ externalId: item.externalId, advert: prepare(item, roomId, now) }));
   // It goes to the model along with the advert.
@@ -242,6 +237,7 @@ export async function ingest(db: Db, place: IngestPlace, items: readonly IngestI
       received: items.length,
       added: 0,
       repeats: 0,
+      rescreened: 0,
       dropped: 0,
       similar: 0,
       cut: 0,
@@ -299,6 +295,7 @@ export async function ingest(db: Db, place: IngestPlace, items: readonly IngestI
     }
     result.added = added.length;
     result.repeats = repeats.length;
+    result.rescreened = backToScreen.length;
 
     for (const part of chunks(added, INSERT_CHUNK)) {
       const stored = await tx
@@ -353,8 +350,8 @@ export async function ingestPasted(db: Db, input: PasteInput, now: number): Prom
   const writer = visibleText(input.authorName ?? '').trim();
   // A dash alone is how people fill a field they have nothing for: it names neither a writer nor a source.
   const authorName = writer && foldText(writer) !== UNNAMED_PASTE ? writer : null;
-  // Several adverts under one name are a copied chat, and the name is the chat's: it tells no writer.
-  const authorKey = authorName !== null && parts.length === 1 ? `manual:${foldText(authorName)}` : null;
+  // Several adverts under one name of the field are a copied chat, and the name is the chat's: it tells no writer.
+  const fieldKey = authorName !== null && parts.length === 1 ? `manual:${foldText(authorName)}` : null;
   // The dash also folds to the id of the shared source.
   const folded = foldText(title);
   const name = folded === UNNAMED_PASTE ? '' : folded;
@@ -363,7 +360,13 @@ export async function ingestPasted(db: Db, input: PasteInput, now: number): Prom
   return ingest(
     db,
     { kind: 'manual', externalId: name || UNNAMED_PASTE, title: name ? title : '', url: name ? link : undefined },
-    parts.map((text) => ({ externalId: randomUUID(), text, authorName, authorKey, url: name ? undefined : link })),
+    parts.map(({ text, author }) => ({
+      externalId: randomUUID(),
+      text,
+      authorName: author ?? authorName,
+      authorKey: author === null ? fieldKey : `manual:${foldText(author)}`,
+      url: name ? undefined : link,
+    })),
     now,
   );
 }

@@ -186,6 +186,7 @@ describe('ingest: a new advert', () => {
       similar: 0,
       cut: 0,
       known: 0,
+      rescreened: 0,
     });
     expect(await items(a)).toEqual([
       expect.objectContaining({
@@ -292,12 +293,9 @@ describe('ingest: repeats', () => {
   });
 
   it('ties an advert that repeats two others to the older one, stored earlier or new', async () => {
-    const two = () => [
-      item(`${TEXT}. +373 69 123 456`, { authorKey: 'tg:1' }),
-      item(`${TEXT}. +373 79 000 111`, { authorKey: 'tg:2' }),
-    ];
-    // the phone of the first one from the writer of the second
-    const both = () => item(`${TEXT}. +373 69 123 456`, { authorKey: 'tg:2' });
+    const two = () => [item(TEXT), item(`${TEXT}. +373 79 000 111`, { authorKey: 'tg:2' })];
+    // The first one came without a writer, the second is by the same one.
+    const both = () => item(TEXT, { authorKey: 'tg:2' });
     await ingest(a, place, two(), NOW);
     await ingest(a, place, [both()], NOW);
     await ingest(b, place, [...two(), both()], NOW);
@@ -305,6 +303,34 @@ describe('ingest: repeats', () => {
       const [first, , repeat] = await items(db);
       expect(repeat.sameAsId).toBe(first.id);
     }
+  });
+
+  it('does not take the same text with another contact for a repeat, even under one name', async () => {
+    const number = '+373 69 123 456';
+    const advert = (contact: string) => item(`${TEXT}. ${contact}`, { authorKey: 'tg:1' });
+    await ingest(a, place, [advert(number)], NOW);
+    for (const contact of ['+373 79 000 111', '@ivan', 'a@b.md', 'https://t.me/ivan', `${number}, @anna`]) {
+      const result = await ingest(a, place, [advert(contact)], NOW);
+      expect(result, contact).toMatchObject({ added: 1, repeats: 0, similar: 1 });
+    }
+    expect(await ingest(a, place, [advert(number), advert('')], NOW)).toMatchObject({ added: 0, repeats: 2 });
+  });
+
+  it('keeps an advert that names a contact the first one had not', async () => {
+    await ingest(a, place, [item(TEXT, { authorKey: 'tg:1' })], NOW);
+    const result = await ingest(a, place, [item(`${TEXT}. +373 69 123 456`, { authorKey: 'tg:1' })], NOW);
+    expect(result).toMatchObject({ added: 1, repeats: 0, similar: 1 });
+    expect((await items(a))[1].text).toContain('+373 69 123 456');
+  });
+
+  it('knows the text that came without a writer when it comes again with one', async () => {
+    const signed = () => [item(TEXT, { authorKey: 'tg:1' })];
+    await ingest(a, place, [item(TEXT)], NOW);
+    expect(await ingest(a, place, signed(), NOW)).toMatchObject({ added: 0, repeats: 1 });
+    expect(await ingest(a, elsewhere, signed(), NOW)).toMatchObject({ added: 1, similar: 1 });
+    // Its contacts told the writer of the first one: it may be somebody else.
+    await ingest(b, place, [item(`${TEXT}. +373 69 123 456`)], NOW);
+    expect(await ingest(b, place, signed(), NOW)).toMatchObject({ added: 1, similar: 1 });
   });
 
   it('does not repeat an expired first one', async () => {
@@ -337,18 +363,19 @@ describe('ingest: one caption under different links', () => {
     expect(rows[3].sameAsId).toBe(rows[1].id);
   });
 
-  it('is a repeat when a page is the same, or one of the two leads to no page', async () => {
+  it('is a repeat under the same link, or without one', async () => {
     await ingest(a, place, [caption(PAGE)], NOW);
-    for (const links of [PAGE, `${OTHER_PAGE} ${PAGE}`, '', 'https://t.me/ivan', '+373 69 123 456']) {
-      expect(await ingest(a, place, [caption(links)], NOW), links).toMatchObject({ added: 0, repeats: 1 });
+    for (const link of [PAGE, '']) {
+      expect(await ingest(a, place, [caption(link)], NOW), link).toMatchObject({ added: 0, repeats: 1 });
     }
   });
 
-  it('does not make a full text another advert', async () => {
+  it('is another advert however long the text is', async () => {
     const words = `${TEXT}. ${'Две комнаты, ремонт, мебель. '.repeat(8)}`;
     const full = (link: string) => item(words + link, { authorKey: 'tg:1' });
     await ingest(a, place, [full(PAGE)], NOW);
-    expect(await ingest(a, place, [full(OTHER_PAGE)], NOW)).toMatchObject({ added: 0, repeats: 1 });
+    expect(await ingest(a, place, [full(OTHER_PAGE)], NOW)).toMatchObject({ added: 1, repeats: 0, similar: 1 });
+    expect(await ingest(a, place, [full(PAGE)], NOW)).toMatchObject({ added: 0, repeats: 1 });
   });
 });
 
@@ -370,7 +397,9 @@ describe('ingest: a batch', () => {
     ];
     const results: IngestResult[] = [];
     const trips = await roundTrips(async () => results.push(await ingest(a, elsewhere, batch, NOW)));
-    expect(results).toEqual([expect.objectContaining({ received: 200, added: 100, repeats: 100, similar: 50 })]);
+    expect(results).toEqual([
+      expect.objectContaining({ received: 200, added: 100, repeats: 100, similar: 50, rescreened: 50 }),
+    ]);
     expect((await items(a)).filter((row) => row.similar)).toHaveLength(100);
     expect((await items(a)).filter((row) => row.screenState === 'waiting')).toHaveLength(150);
     expect(trips).toBeGreaterThan(0);
@@ -480,22 +509,46 @@ describe('ingest: what a person would not see as it is', () => {
 });
 
 describe('ingest: long texts', () => {
-  it('cuts a long advert to the limit', async () => {
+  it('cuts a long advert between words, and knows it when it comes again', async () => {
+    // The limit falls inside the phone, and what is left of the number would pass for another one.
+    const words = 'а'.repeat(MAX_TEXT_LENGTH - 11);
+    const advert = () => item(`${words} +37369123456`);
+    expect(await ingest(a, place, [advert()], NOW)).toMatchObject({ added: 1, cut: 1 });
+    expect((await items(a))[0]).toMatchObject({
+      text: words,
+      folded: foldText(words),
+      textHash: textHash(words),
+      contactsHash: null,
+    });
+    expect(await ingest(a, place, [advert()], NOW)).toMatchObject({ added: 0, repeats: 1, similar: 0, cut: 0 });
+  });
+
+  it('cuts a word longer than the limit at the limit', async () => {
     const result = await ingest(a, place, [item('а'.repeat(MAX_TEXT_LENGTH + 10))], NOW);
     expect(result).toMatchObject({ added: 1, cut: 1 });
     expect((await items(a))[0].text).toBe('а'.repeat(MAX_TEXT_LENGTH));
   });
 
-  it('does not leave half of a surrogate pair', async () => {
-    const head = 'а'.repeat(MAX_TEXT_LENGTH - 1);
-    await ingest(a, place, [item(`${head}😀 хвост`)], NOW);
-    expect((await items(a))[0].text).toBe(head);
+  it('does not leave a part of a sign', async () => {
+    for (const sign of ['😀', '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}']) {
+      const head = 'а'.repeat(MAX_TEXT_LENGTH - sign.length + 1);
+      await ingest(a, place, [item(`${head}${sign} хвост`)], NOW);
+      expect((await items(a)).at(-1)?.text, sign).toBe(head);
+    }
   });
 
-  it('does not leave half of a surrogate pair in a long name either', async () => {
+  it('drops an advert of one sign longer than the limit: nothing is left of it', async () => {
+    const result = await ingest(a, place, [item(`а${'\u0301'.repeat(MAX_TEXT_LENGTH)}`)], NOW);
+    expect(result).toMatchObject({ added: 0, dropped: 1, cut: 0 });
+    expect(await items(a)).toEqual([]);
+  });
+
+  it('cuts a long name in the same way', async () => {
     const head = 'я'.repeat(AUTHOR_NAME_MAX - 1);
-    await ingest(a, place, [item(TEXT, { authorName: `${head}😀 хвост` })], NOW);
-    expect((await items(a))[0].authorName).toBe(head);
+    const names = [`${head}😀 хвост`, `${head} Петров`, `${head.slice(3)} Петров`];
+    const adverts = names.map((authorName, i) => item(`${TEXT} номер ${i}`, { authorName }));
+    await ingest(a, place, adverts, NOW);
+    expect((await items(a)).map((row) => row.authorName)).toEqual([head, head, head.slice(3)]);
   });
 });
 
@@ -511,6 +564,7 @@ describe('ingest: sources', () => {
       similar: 0,
       cut: 0,
       known: 0,
+      rescreened: 0,
     });
     const second = await ingest(a, { ...place, title: 'Renamed' }, [], NOW + 1);
     expect(second.sourceId).toBe(first.sourceId);
@@ -573,6 +627,21 @@ describe('ingest: the first one goes back to the screen', () => {
     for (const screenState of ['waiting', 'taken', 'error'] as const) {
       expect(await repeatAfter({ screenState })).toMatchObject({ screenState, attempts: 2, claimToken: 'token' });
     }
+  });
+
+  it('and is counted once, unless it is waiting already', async () => {
+    const adverts = (...words: string[]) => words.map((word) => item(`${TEXT}${word}`, { authorKey: 'tg:1' }));
+    const seen = await addRequest(a);
+    await ingest(a, place, adverts(' два'), NOW);
+    await setItem(a, { screenState: 'done', seenBy: [seen] });
+    expect(await ingest(a, place, adverts('', ' два'), NOW)).toMatchObject({ repeats: 2, rescreened: 0 });
+
+    await addRequest(a);
+    await ingest(a, place, adverts(' три'), NOW);
+    const all = () => adverts('', ' два', ' два', ' три');
+    expect(await ingest(a, place, all(), NOW)).toMatchObject({ added: 0, repeats: 4, rescreened: 2 });
+    expect((await items(a)).filter((row) => row.screenState === 'waiting')).toHaveLength(3);
+    expect(await ingest(a, place, all(), NOW)).toMatchObject({ added: 0, repeats: 4, rescreened: 0 });
   });
 });
 
@@ -653,6 +722,107 @@ describe('ingest: rooms', () => {
 });
 
 describe('ingestPasted', () => {
+  const chat = (day: string) =>
+    [
+      `${TEXT} без имени`,
+      `[${day} 06:35] Мария Попа: ${TEXT} один`,
+      `[${day} 06:36] Ion Rusu: ${TEXT} два`,
+      `[${day} 06:37] —: ${TEXT} три`,
+    ].join('\n');
+  const writers = async () => (await items(a)).map((row) => [row.authorName, row.authorKey]);
+
+  it('gives each message of a copied chat its own writer', async () => {
+    expect(await ingestPasted(a, { text: chat('29.12.2026') }, NOW)).toMatchObject({ received: 4, added: 4 });
+    expect(await writers()).toEqual([
+      [null, null],
+      ['Мария Попа', `manual:${foldText('Мария Попа')}`],
+      ['Ion Rusu', 'manual:ion rusu'],
+      [null, null],
+    ]);
+    expect((await items(a))[1].text).toBe(`${TEXT} один`);
+  });
+
+  it('knows the same chat pasted again, with other times in the headers', async () => {
+    await ingestPasted(a, { text: chat('29.12.2026') }, NOW);
+    expect(await ingestPasted(a, { text: chat('30.12.2026') }, NOW)).toMatchObject({ added: 0, repeats: 4 });
+  });
+
+  it('knows the same chat copied by another program and in another language', async () => {
+    const COOK = 'Ищу работу поваром, опыт пять лет, готова к сменам.';
+    const FLAT = `${TEXT}. ${PHONE}`;
+    const inline = (stamp: string, mark: string) =>
+      `[${stamp}] Мария: ${COOK}\n[${stamp}] Ион: ${mark}${FLAT}\n[${stamp}] Ион: ${mark}`.trim();
+    await ingestPasted(a, { text: inline('29.12.2026 07:16', '[ Фото ]\n') }, NOW);
+    expect(await writers()).toEqual([
+      ['Мария', 'manual:мария'],
+      ['Ион', 'manual:ион'],
+    ]);
+    // A mark stays in the text: it tells that there was a picture.
+    expect((await items(a))[1].text).toBe(`[ Фото ]\n${FLAT}\n[ Фото ]`);
+    for (const again of [
+      inline('29.12.2026, 07:16', '[ Fotografie ]\n'),
+      inline('29/12/2026 07:16', '[ Photo ]\n'),
+      inline('12/29/26 7:16\u202FAM', ''),
+      inline('07:16, 29.12.2026', ''),
+      `Мария, [29.12.2026 07:16]\n${COOK}\n\nИон, [29.12.2026 07:18]\n${FLAT}`,
+    ]) {
+      expect(await ingestPasted(a, { text: again }, NOW), again).toMatchObject({ added: 0, repeats: 2, dropped: 0 });
+    }
+  });
+
+  it('keeps the adverts of one channel apart by their phones', async () => {
+    const post = (text: string) => `[29.12.2026 07:16] Работа Кишинёв: ${text}`;
+    const text = ['069111111', '079222222', '068333333'].map((phone) => post(`Требуется продавец. Тел. ${phone}`));
+    const result = await ingestPasted(a, { text: text.join('\n') }, NOW);
+    expect(result).toMatchObject({ received: 3, added: 3, repeats: 0, similar: 2 });
+    expect(await ingestPasted(a, { text: text.join('\n') }, NOW)).toMatchObject({ added: 0, repeats: 3 });
+  });
+
+  it('stores a message with unclear phones as one advert, with the lines between its texts', async () => {
+    const shares = ['Тел. 069111111', `${TEXT} один`, 'Тел. 079222222', `${TEXT} два`];
+    const paste = (line: string) =>
+      `[29.12.2026 07:16] Ана: ${shares.join(`\n${line}\n`)}\n[29.12.2026 07:18] Ион: ${TEXT} три`;
+    const result = await ingestPasted(a, { text: paste('————————') }, NOW);
+    expect(result).toMatchObject({ received: 2, added: 2, dropped: 0, cut: 0 });
+    expect((await items(a)).map((row) => row.text)).toEqual([shares.join('\n————\n'), `${TEXT} три`]);
+    expect(await writers()).toEqual([
+      ['Ана', 'manual:ана'],
+      ['Ион', 'manual:ион'],
+    ]);
+    expect(await ingestPasted(a, { text: paste('-----') }, NOW)).toMatchObject({ added: 0, repeats: 2 });
+  });
+
+  it('knows an advert pasted alone and then with the whole chat, and the other way round', async () => {
+    const whole = `[29.12.2026 07:16] Мария: ${TEXT} один\n[29.12.2026 07:18] Ион: ${TEXT} два`;
+    await ingestPasted(a, { text: `${TEXT} один` }, NOW);
+    expect(await ingestPasted(a, { text: whole }, NOW)).toMatchObject({ added: 1, repeats: 1, similar: 0 });
+    expect(await ingestPasted(a, { text: `${TEXT} два` }, NOW)).toMatchObject({ added: 0, repeats: 1 });
+  });
+
+  it('does not take the words an answer quotes for those of its writer', async () => {
+    const answer = (words: string) => `[29.12.2026 07:18] Ион в ответ Мария:\n> ${TEXT} один\n${words}`;
+    await ingestPasted(a, { text: `[29.12.2026 07:16] Ион: ${TEXT} два` }, NOW);
+    expect(await ingestPasted(a, { text: answer('Позвоните мне') }, NOW)).toMatchObject({ added: 0, dropped: 1 });
+    expect(await ingestPasted(a, { text: answer(`${TEXT} два`) }, NOW)).toMatchObject({ added: 0, repeats: 1 });
+    expect(await writers()).toEqual(Array(2).fill(['Ион', 'manual:ион']));
+  });
+
+  it('drops a message with nothing but the mark of a file', async () => {
+    const text = `[29.12.2026 07:16] Мария: ${TEXT}\n[29.12.2026 07:18] Пётр: [ Файл : Резюме_Петров_Пётр_2026.pdf ]`;
+    expect(await ingestPasted(a, { text }, NOW)).toMatchObject({ received: 2, added: 1, dropped: 1 });
+  });
+
+  it('gives the name of the field only to the parts that name nobody', async () => {
+    await ingestPasted(a, { text: chat('29.12.2026'), authorName: 'Анна' }, NOW);
+    // Several parts: the name of the field is the chat's and tells no writer.
+    expect((await writers()).map(([name, key]) => [name, key === null])).toEqual([
+      ['Анна', true],
+      ['Мария Попа', false],
+      ['Ion Rusu', false],
+      ['Анна', true],
+    ]);
+  });
+
   it('refuses an empty paste', async () => {
     for (const text of ['', '  \n ', '---\n———\n']) {
       expect(await failure(ingestPasted(a, { text }, NOW))).toEqual({ key: 'search.errors.pasteEmpty', field: 'text' });

@@ -2,7 +2,15 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ClipboardEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { Button, Card, Field, FormError, Input, Textarea, useActionForm } from '@/components/ui';
 import { MAX_PASTE_ITEMS, MAX_TEXT_LENGTH } from './const';
@@ -10,14 +18,17 @@ import { pasteAdvertsAction } from './pasteActions';
 import { PASTE_TEXT_MAX } from './pasteSchema';
 import {
   countAdverts,
+  difference,
   draftKey,
   EMPTY_DRAFT,
   insertSeparator,
   isFull,
+  isSlowToType,
+  pasteBeside,
   pasteOutcome,
   readDraft,
-  separatorPlace,
   storedDraft,
+  willSort,
   type PasteDraft,
 } from './pasteView';
 
@@ -46,6 +57,21 @@ function saveDraft(key: string, draft: PasteDraft) {
   }
 }
 
+/**
+ * Types the new text into the field, so that Ctrl+Z takes it back; false when the browser did not do it
+ * or typing would stop the page.
+ */
+function typeInto(field: HTMLTextAreaElement, text: string): boolean {
+  field.focus();
+  if (field.value === text) return true;
+  const { start, end, typed } = difference(field.value, text);
+  if (isSlowToType(field.value, typed)) return false;
+  field.setSelectionRange(start, end);
+  // Deprecated, but nothing else leaves the browser its undo.
+  document.execCommand(typed === '' ? 'delete' : 'insertText', false, typed);
+  return field.value === text;
+}
+
 const subscribe = () => () => {};
 
 /** `hasActive`: some request is at work and will sort what is pasted. */
@@ -68,12 +94,11 @@ function Form({ hasActive, storageKey }: { hasActive: boolean; storageKey: strin
   const [draft, setDraft] = useState(() => (storageKey === null ? EMPTY_DRAFT : loadDraft(storageKey)));
   const { text } = draft;
   const textRef = useRef<HTMLTextAreaElement>(null);
-  const touched = useRef(false);
   // Until the draft is read the form is about to be made anew: what is put in it now would be lost.
   const waking = storageKey === null;
   // A paste may be huge: typing does not wait for the count, nor for the draft to be stored.
   const deferred = useDeferredValue(draft);
-  const { count, tooLong } = useMemo(() => countAdverts(deferred.text), [deferred.text]);
+  const { count, tooLong, byChat } = useMemo(() => countAdverts(deferred.text), [deferred.text]);
   useEffect(() => {
     // Before the draft is read, the empty form must not wipe it.
     if (storageKey !== null) saveDraft(storageKey, deferred);
@@ -93,16 +118,30 @@ function Form({ hasActive, storageKey }: { hasActive: boolean; storageKey: strin
   });
   const done = !pending && result?.ok ? result.data : null;
 
+  function rewrite(field: HTMLTextAreaElement, next: { text: string; caret: number }) {
+    // The cursor can be set only when the new text is in the field.
+    if (!typeInto(field, next.text)) flushSync(() => setDraft((old) => ({ ...old, text: next.text })));
+    field.setSelectionRange(next.caret, next.caret);
+    // A selection set from a script does not scroll: at the end of a long draft the line would be out of sight.
+    if (next.caret === next.text.length) field.scrollTop = field.scrollHeight;
+  }
+
   function separate() {
     const field = textRef.current;
     if (!field) return;
     // After what is selected: the button takes nothing away.
-    const next = insertSeparator(text, separatorPlace(text, touched.current, field.selectionEnd));
-    if (next.text.length > PASTE_TEXT_MAX) return;
-    // The cursor can be set only when the new text is in the field.
-    flushSync(() => setDraft((old) => ({ ...old, text: next.text })));
-    field.focus();
-    field.setSelectionRange(next.caret, next.caret);
+    const next = insertSeparator(field.value, field.selectionEnd);
+    if (next.text.length <= PASTE_TEXT_MAX) rewrite(field, next);
+  }
+
+  function paste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const field = event.currentTarget;
+    const pasted = event.clipboardData.getData('text/plain');
+    if (field.readOnly || pasted === '') return;
+    const next = pasteBeside(field.value, field.selectionStart, field.selectionEnd, pasted);
+    if (!next) return;
+    event.preventDefault();
+    rewrite(field, next);
   }
 
   const invalid = (name: string) => (fieldError(name) ? true : undefined);
@@ -134,10 +173,8 @@ function Form({ hasActive, storageKey }: { hasActive: boolean; storageKey: strin
               // What is typed while the text is on its way would be cleared with it.
               readOnly={pending || waking}
               aria-invalid={invalid('text')}
-              onFocus={() => {
-                touched.current = true;
-              }}
               onChange={change('text')}
+              onPaste={paste}
             />
           </Field>
           {/* Always there, or it is not read out; the margin takes back the gap while it is empty. */}
@@ -148,11 +185,12 @@ function Form({ hasActive, storageKey }: { hasActive: boolean; storageKey: strin
             <Button variant="secondary" size="sm" disabled={pending} onClick={separate}>
               {t('separator')}
             </Button>
-            {count > 0 && (
-              <p className={count > MAX_PASTE_ITEMS ? 'text-danger text-sm' : 'text-muted text-sm'}>
-                {count > MAX_PASTE_ITEMS ? t('countOver', { count, max: MAX_PASTE_ITEMS }) : t('count', { count })}
-              </p>
-            )}
+            {/* Always there too: whoever does not see the screen hears how the text was parted. */}
+            <p role="status" className={count > MAX_PASTE_ITEMS ? 'text-danger text-sm' : 'text-muted text-sm'}>
+              {count > MAX_PASTE_ITEMS
+                ? t('countOver', { count, max: MAX_PASTE_ITEMS })
+                : count > 0 && t(byChat ? 'countChat' : 'count', { count })}
+            </p>
             {tooLong > 0 && <p className="text-warning text-sm">{t('tooLong', { count: tooLong, max: MAX_TEXT_LENGTH })}</p>}
           </div>
         </div>
@@ -161,12 +199,12 @@ function Form({ hasActive, storageKey }: { hasActive: boolean; storageKey: strin
         <div role="status" aria-live="polite" className="flex flex-col gap-1 text-sm empty:-mt-4">
           {done && (
             <>
-              {pasteOutcome(done).map((line) => (
-                <p key={line.key} className={line.key === 'added' || line.key === 'none' ? 'text-base font-semibold' : 'text-muted'}>
+              {pasteOutcome(done).map((line, i) => (
+                <p key={line.key} className={i === 0 ? 'text-base font-semibold' : 'text-muted'}>
                   {t(`outcome.${line.key}`, { count: line.count, max: MAX_TEXT_LENGTH })}
                 </p>
               ))}
-              {done.added > 0 && (
+              {willSort(done) && (
                 <p className="mt-1">
                   {hasActive ? (
                     <>
@@ -210,7 +248,7 @@ function Form({ hasActive, storageKey }: { hasActive: boolean; storageKey: strin
                 aria-invalid={invalid('sourceUrl')}
               />
             </Field>
-            <Field label={t('authorName')} htmlFor="paste-author" error={fieldError('authorName')} hint={t('authorNameHint')}>
+            <Field label={t('authorName')} htmlFor="paste-author" error={fieldError('authorName')} hint={t(byChat ? 'authorNameChatHint' : 'authorNameHint')}>
               <Input
                 id="paste-author"
                 name="authorName"

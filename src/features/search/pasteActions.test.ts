@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BaseDb, Db } from '@/db';
-import { searchItems, searchSources } from '@/db/schema';
+import { searchItems, searchRequests, searchSources } from '@/db/schema';
 import { createUser } from '@/features/settings/service';
 import type { SessionUser } from '@/lib/auth';
 import { ROOM_FIELD } from '@/lib/room-field';
@@ -57,11 +57,29 @@ describe('pasteAdvertsAction', () => {
     form.set(ROOM_FIELD, String(a.roomId));
     expect(await pasteAdvertsAction(form)).toEqual({
       ok: true,
-      data: { received: 2, added: 1, repeats: 0, dropped: 1, similar: 0, cut: 0 },
+      data: { received: 2, added: 1, repeats: 0, dropped: 1, similar: 0, cut: 0, rescreened: 0 },
     });
     expect(await count(a)).toEqual([1, 1]);
     expect(await count(b)).toEqual([0, 0]);
     expect(revalidatePath).toHaveBeenCalledWith('/search', 'layout');
+  });
+
+  it('says how many of the repeats go back to the queue for a new request', async () => {
+    await pasteAdvertsAction({ text: TEXT });
+    await a.update(searchItems).set({ screenState: 'done' }).where(eq(searchItems.roomId, a.roomId));
+    expect(await pasteAdvertsAction({ text: TEXT })).toMatchObject({ ok: true, data: { repeats: 1, rescreened: 0 } });
+    await a.insert(searchRequests).values({
+      roomId: a.roomId,
+      kind: 'other',
+      title: 'Flat',
+      text: 'Flat',
+      brief: { looking: 'flat', author: '', geography: '', languages: '', extract: [] },
+      updatedAt: 1,
+    });
+    expect(await pasteAdvertsAction({ text: TEXT })).toMatchObject({
+      ok: true,
+      data: { added: 0, repeats: 1, rescreened: 1 },
+    });
   });
 
   it('counts a line break as one character, as the field does: a form sends it as two', async () => {

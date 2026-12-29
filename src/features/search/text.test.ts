@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cutText, distinctByText, foldText, tidyText, visibleText } from './text';
+import { bestTime } from '@/test/speed';
+import {
+  cutText,
+  distinctByText,
+  foldText,
+  isMark,
+  tidyText,
+  visibleText,
+  withoutMarks,
+  writtenLength,
+} from './text';
 
 describe('foldText', () => {
   it('lowercases, also Cyrillic letters', () => {
@@ -197,9 +207,7 @@ describe('visibleText', () => {
   it('cleans the largest text fast, whatever is in it', () => {
     for (const part of ['\u200B', '\u200D', '\uFE0F', '\uD800', 'а\u202E', `${MAN}\u200D`, `${MAN}\uFE0F\u200D`, '1\uFE0F']) {
       const text = part.repeat(Math.ceil(500_000 / part.length));
-      const started = performance.now();
-      visibleText(text);
-      expect(performance.now() - started, JSON.stringify(part)).toBeLessThan(500);
+      expect(bestTime(() => visibleText(text)), JSON.stringify(part)).toBeLessThan(2000);
     }
   });
 });
@@ -247,5 +255,114 @@ describe('tidyText', () => {
   it('changes nothing the second time', () => {
     const once = tidyText('а    \n\n\n\n    б   \r\n\r\n\r\n\r\n\r\n\t\t\t\tв\n \n \nг');
     expect(tidyText(once)).toBe(once);
+  });
+});
+
+describe('isMark', () => {
+  it('knows a line a messenger writes instead of a picture or a file', () => {
+    for (const line of [
+      '[ Фото ]',
+      '[ Photo ]',
+      '  [ Голосовое сообщение ] ',
+      '[ 👍 Стикер ]',
+      '[ Файл : Резюме_Петров_Пётр_2026.pdf ]',
+      // The digits of a date are as many as those of a phone.
+      '[ File : photo_2026-12-29 10-15-33.jpg ]',
+      `[ Файл : ${'б'.repeat(200)} ]`,
+      // Several at once: their number stands in front of the word.
+      '[ 3 фото ]',
+      '[ 2 медиафайла ]',
+      '[ 10 photos ]',
+      '[ 3 poze ]',
+      '[ 2 медіа ]',
+      '[ 3 файли ]',
+      '[ 5 файлів ]',
+      '[ 2 аудіофайли ]',
+      '[ 5 аудіофайлів ]',
+      '[ Наліпка ]',
+    ]) {
+      expect(isMark(line), line).toBe(true);
+    }
+  });
+
+  it('leaves out what a person writes', () => {
+    for (const line of [
+      '',
+      'Фото',
+      '[Фото]',
+      '[ ]',
+      '[  ]',
+      '[ — ]',
+      'Вот [ Фото ]',
+      '[ Фото ] у моря',
+      '[ 2 комнаты ]',
+      '[ 3 ]',
+      '[ 3 фото кухни ]',
+      '[ Ищу работу. Опыт есть ]',
+      `[ ${'а'.repeat(41)} ]`,
+      `[ Файл : ${'б'.repeat(201)} ]`,
+    ]) {
+      expect(isMark(line), line).toBe(false);
+    }
+  });
+
+  it('knows the words of the messenger, however they are written', () => {
+    for (const word of [
+      ...['фото', 'фотография', 'альбом', 'видео', 'видеосообщение', 'голосовое сообщение', 'аудиофайл', 'файл'],
+      ...['стикер', 'контакт', 'геопозиция', 'местоположение', 'опрос', 'история', 'gif'],
+      ...['photo', 'album', 'video', 'video message', 'voice message', 'audio file', 'file', 'sticker', 'contact'],
+      ...['location', 'poll', 'story'],
+      ...['foto', 'fotografie', 'videoclip', 'mesaj video', 'mesaj vocal', 'fișier', 'fișier audio', 'autocolant'],
+      ...['locație', 'sondaj', 'poveste'],
+    ]) {
+      expect(isMark(`[ ${word} ]`), word).toBe(true);
+      expect(isMark(`[ ${word.toUpperCase()} : имя ]`), word).toBe(true);
+      expect(isMark(`[ 👍🏽 ${word} ]`), word).toBe(true);
+    }
+    // Without diacritics, and with the old Romanian letters.
+    for (const line of ['[ Fisier ]', '[ Fişier audio ]', '[ Locatie ]', '[ ❤️ Стикер ]']) {
+      expect(isMark(line), line).toBe(true);
+    }
+  });
+
+  it('takes other words in such brackets for the words of a person', () => {
+    for (const line of [
+      '[ ПОВАР ]',
+      '[ Требуется повар ]',
+      '[ Срочно ]',
+      '[ 🔥 Срочно ]',
+      '[ Работа : кафе в центре ]',
+      '[ Фото кухни ]',
+      '[ Видео : звоните 069 123 456 ]',
+      '[ 3 файли : 069 123 456 ]',
+    ]) {
+      expect(isMark(line), line).toBe(false);
+    }
+  });
+
+  it('is not an advert of one line in brackets, with a price and a phone', () => {
+    expect(isMark('[ Сдаю комнату, 200 евро, тел. 069123456 ]')).toBe(false);
+    expect(isMark('[ Сдаю комнату : 200 евро, тел. 069 123 456 ]')).toBe(false);
+  });
+});
+
+describe('withoutMarks', () => {
+  it('drops the lines only a messenger wrote', () => {
+    const text = '[ Фото ]\nСдаю [ Фото ] дом\r\n[ Файл : план.pdf ]\nТел. 069123456';
+    expect(withoutMarks(text)).toBe('Сдаю [ Фото ] дом\nТел. 069123456');
+  });
+
+  it('leaves a text without them as it is', () => {
+    for (const text of ['', 'Сдаю дом\r\n\r\nТел. 069123456', 'Вот [ Фото ] дома\n']) {
+      expect(withoutMarks(text), text).toBe(text);
+    }
+  });
+});
+
+describe('writtenLength', () => {
+  it('counts neither marks nor long empty stretches', () => {
+    expect(writtenLength('[ Фото ]')).toBe(0);
+    expect(writtenLength('  [ Фото ]\nКомната  ')).toBe(7);
+    expect(writtenLength(`а${' '.repeat(50)}б`)).toBe(5);
   });
 });

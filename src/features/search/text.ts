@@ -47,6 +47,62 @@ export function tidyText(text: string): string {
   return text.replace(WIDE_GAP, '   ').replace(TALL_GAP, '\n\n');
 }
 
+/*
+ * What a messenger writes on a line of its own instead of a picture or a file: «[ Фото ]», «[ 3 фото ]»,
+ * «[ Файл : имя ]».
+ */
+const MARK = /^\[ (?:\d{1,3} )?([^\p{N}\p{P}]{1,40})(?: : (.{1,200}))? \]$/u;
+/*
+ * Known by the words: a person puts their own into such brackets too, «[ ПОВАР ]». The English words are from the
+ * source of Telegram Desktop (`lang.strings`, the keys `lng_in_dlg_*`), the others are their usual translations.
+ * The words for several files are taken from the translations of Telegram (translations.telegram.org), not made up.
+ */
+const MARK_WORDS = new Set(
+  [
+    // ru
+    ...['фото', 'фотография', 'альбом', 'видео', 'видеосообщение', 'голосовое сообщение', 'аудиофайл', 'файл'],
+    ...['стикер', 'контакт', 'геопозиция', 'местоположение', 'опрос', 'история', 'gif'],
+    ...['медиафайл', 'медиафайла', 'медиафайлов', 'фотографии', 'фотографий', 'файла', 'файлов'],
+    ...['аудиофайла', 'аудиофайлов'],
+    // uk
+    ...['відео', 'медіа', 'відеоповідомлення', 'голосове повідомлення', 'аудіофайл', 'стікер', 'наліпка'],
+    ...['опитування', 'історія', 'розташування', 'файли', 'файлів', 'аудіофайли', 'аудіофайлів'],
+    // en
+    ...['photo', 'album', 'video', 'video message', 'voice message', 'audio file', 'file', 'sticker', 'contact'],
+    ...['location', 'poll', 'story', 'photos', 'videos', 'files', 'audio files', 'media'],
+    // ro
+    ...['foto', 'fotografie', 'videoclip', 'mesaj video', 'mesaj vocal', 'fișier', 'fișier audio', 'autocolant'],
+    ...['locație', 'sondaj', 'poveste', 'poză', 'poze', 'videoclipuri', 'fișiere', 'articol media', 'articole media'],
+  ].map((word) => foldText(word)),
+);
+const PHONE_LIKE = /\d(?:[ ()-]{0,2}\d){8}/;
+const FILE_NAME_END = /\.\p{L}[\p{L}\p{N}]{1,4}$/u;
+
+/** Is the line a mark a messenger left, not words of the writer? */
+export function isMark(line: string): boolean {
+  const found = MARK.exec(line.trim());
+  // In front of the word for a sticker stands its emoji.
+  if (!found || !MARK_WORDS.has(foldText(found[1].replace(/^\P{L}+/u, '')))) return false;
+  const name = found[2] ?? '';
+  // A phone behind the colon, unless in the name of a file: somebody put an advert into brackets.
+  return !PHONE_LIKE.test(name) || FILE_NAME_END.test(name);
+}
+
+/** The text without the lines only a messenger wrote. */
+export function withoutMarks(text: string): string {
+  // Most adverts have none and are left alone, line breaks and all.
+  if (!text.includes('[ ')) return text;
+  return text
+    .split(LINE_BREAK)
+    .filter((line) => !isMark(line))
+    .join('\n');
+}
+
+/** How much the writer wrote: the measure for what is too short to be an advert. */
+export function writtenLength(text: string): number {
+  return tidyText(withoutMarks(text)).trim().length;
+}
+
 /**
  * A text in the form used for comparing: the stored `folded` column, the check that a
  * quote really is in the advert, the search by words. Wordings a person would call the

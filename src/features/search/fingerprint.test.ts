@@ -1,10 +1,23 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { bestTime } from '@/test/speed';
 import { MAX_TEXT_LENGTH } from './const';
-import { captionLinks, contactsHash, findContacts, fingerprint, textHash } from './fingerprint';
+import { takeContacts } from './contacts';
+import { contactsHash, findContacts, fingerprint, textHash } from './fingerprint';
 import { foldText } from './text';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+describe('takeContacts', () => {
+  it('says whether there is certainly a phone', () => {
+    for (const text of ['+373 69 123 456', 'тел. 069 123 456', '8 (916) 123-45-67', '123456789']) {
+      expect(takeContacts(text).hasPhone, text).toBe(true);
+    }
+    for (const text of ['https://maps.app.goo.gl/abc123', 'hr@firma.md', '@cafe_md', '1500-2000 €', '5/2 1500-2000']) {
+      expect(takeContacts(text).hasPhone, text).toBe(false);
+    }
+  });
+});
 
 describe('findContacts', () => {
   it('normalises links: no protocol, no www, no trailing slashes and punctuation', () => {
@@ -211,21 +224,21 @@ describe('phones among other numbers', () => {
     expect(textHash(text)).toBe(sha256(words || foldText(text)));
   });
 
-  it('reads the longest advert fast, whatever is in it', () => {
+  it('reads a long text fast, whatever is in it', () => {
+    // Far longer than any advert: there a pattern that rescans the text takes many seconds.
+    const length = 30 * MAX_TEXT_LENGTH;
     const parts = '1|1 |1 234|123 |0 |069 |100-|1 000 |1:1|+1|1---|12/05/2026 |12/05/20'.split('|');
     const worst = [
-      ...parts.map((part) => part.repeat(MAX_TEXT_LENGTH / part.length)),
-      `${'1 000'.repeat(1199)}x`,
-      `${'1 '.repeat(2999)}:1`,
-      `069${'.123'.repeat(1499)}`,
-      `069${'.123'.repeat(1498)}.1`,
+      ...parts.map((part) => part.repeat(length / part.length)),
+      `${'1 000'.repeat(length / 5)}x`,
+      `${'1 '.repeat(length / 2)}:1`,
+      `069${'.123'.repeat(length / 4)}`,
+      `069${'.123'.repeat(length / 4)}.1`,
       // one such character folds to four apostrophes
-      `http://${'⁗'.repeat(MAX_TEXT_LENGTH - 8)}x`,
+      `http://${'⁗'.repeat(length)}x`,
     ];
     for (const text of worst) {
-      const start = performance.now();
-      textHash(text);
-      expect(performance.now() - start, text.slice(0, 20)).toBeLessThan(200);
+      expect(bestTime(() => textHash(text)), text.slice(0, 20)).toBeLessThan(2000);
     }
   });
 });
@@ -259,6 +272,29 @@ describe('textHash', () => {
   });
 });
 
+describe('marks of a messenger', () => {
+  const ADVERT = 'Сдаётся светлая квартира в центре города, две комнаты.';
+
+  it('do not change what an advert is known by', () => {
+    for (const contacts of ['', ' Тел. 069111111']) {
+      const plain = fingerprint(`${ADVERT}${contacts}`);
+      // Pasted on a computer in another language, and with a plan of the flat.
+      expect(fingerprint(`[ Фото ]\n${ADVERT}${contacts}`)).toEqual(plain);
+      expect(fingerprint(`[ Photo ]\n${ADVERT}${contacts}\n[ Файл : план.pdf ]`)).toEqual(plain);
+    }
+    expect(fingerprint('[ Фото ]\n069 123 456')).toEqual(fingerprint('069 123 456'));
+  });
+
+  it('may hold a contact', () => {
+    expect(findContacts('[ Файл : 069123456.pdf ]')).toEqual(['p:69123456']);
+    expect(contactsHash(`${ADVERT}\n[ Файл : 069123456.pdf ]`)).toBe(contactsHash('069123456'));
+  });
+
+  it('are not an advert in brackets', () => {
+    expect(textHash('[ Сдаю комнату, 200 евро ]')).toBe(textHash('Сдаю комнату, 200 евро'));
+  });
+});
+
 describe('contactsHash', () => {
   it('is null without contacts', () => {
     expect(contactsHash('Сдаётся квартира в центре, 1500 евро')).toBeNull();
@@ -278,26 +314,11 @@ describe('contactsHash', () => {
   });
 });
 
-describe('captionLinks', () => {
-  it('lists the pages a short text leads to, without links to people', () => {
-    const text = 'Новая вакансия: https://example.com/jobs/1, t.me/jobs/15 и t.me/+AbCd';
-    expect(captionLinks(text)).toEqual(['l:example.com/jobs/1', 'l:t.me/+abcd', 'l:t.me/jobs/15']);
-    expect(captionLinks('Пишите t.me/ivan_1, t.me/ivan?text=привет, wa.me/37369123456, @ivan, a@b.md')).toEqual([]);
-  });
-
-  it('is empty when there are enough words to tell the advert by', () => {
-    const text = (length: number) => `${'а'.repeat(length)}, https://example.com/1`;
-    expect(captionLinks(text(199))).toEqual(['l:example.com/1']);
-    expect(captionLinks(text(200))).toEqual([]);
-  });
-});
-
 describe('fingerprint', () => {
   it('gives everything an advert is known by at once', () => {
     expect(fingerprint('Новая вакансия: https://example.com/jobs/1, +373 69 123 456')).toEqual({
       textHash: sha256('новая вакансия'),
       contactsHash: sha256('l:example.com/jobs/1\np:69123456'),
-      captionLinks: ['l:example.com/jobs/1'],
     });
   });
 
@@ -306,7 +327,6 @@ describe('fingerprint', () => {
     expect(fingerprint('Привет, мир!')).toEqual({
       textHash: sha256('привет мир'),
       contactsHash: null,
-      captionLinks: [],
     });
   });
 });
